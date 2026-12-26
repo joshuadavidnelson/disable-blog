@@ -94,6 +94,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Rebuild the rewrite rules after the plugin is updated.
 - Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
 - Fix a JavaScript error on the Dashboard when no post type supports comments.
+- Update development dependencies (npm) to resolve security advisories
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4
