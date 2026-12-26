@@ -4,8 +4,8 @@ Donate link: https://joshuadnelson.com/donate/
 Tags: disable blog, disable posts, disable blogging, disable settings, remove blog
 Requires at least: 5.9
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 0.5.6
+Tested up to: 7.2
+Stable tag: 0.5.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,6 +86,14 @@ There are numerous filters available to change the way this plugin works. Refer 
 
 
 == Changelog ==
+
+= 0.5.7 =
+- Tested up to WordPress 7.2
+- Turn off the `show_in_abilities` and `randomable` post type arguments for posts. On WordPress 7.2 this keeps posts out of the `core/content-query` ability and stops random content redirects (`/random/`) from revealing post addresses.
+- Turn off WordPress 7.2's random content redirects, and remove the "Random base" field from Settings > Permalinks, when no post type supports them.
+- Rebuild the rewrite rules after the plugin is updated.
+- Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
+- Fix a JavaScript error on the Dashboard when no post type supports comments.
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4
@@ -316,6 +324,9 @@ A bunch of stuff:
 * Hide other post-related reading options, except Search Engine Visibility
 
 == Upgrade Notice ==
+
+= 0.5.7 =
+Tested up to WordPress 7.2. Keeps posts out of two features new in 7.2, the content query ability and random content redirects, and fixes comment counts and a Dashboard JavaScript error.
 
 = 0.5.6 =
 Tested up to WordPress 7.1 and PHP 8.5, with the minimum WordPress and PHP versions now declared in the plugin header. No other change to plugin behavior.

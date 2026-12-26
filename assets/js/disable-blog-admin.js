@@ -11,7 +11,10 @@
 
 					// if we don't support comments, the dashboard welcome panel shouldn't show the comment toggle.
 					if ( typeof dwpb.commentsSupported !== 'undefined' && ! dwpb.commentsSupported ) {
-						document.querySelector('.welcome-icon.welcome-comments').parentNode.classList.add("hidden");
+						var welcomeComments = document.querySelector('.welcome-icon.welcome-comments');
+						if ( welcomeComments ) {
+							welcomeComments.parentNode.classList.add("hidden");
+						}
 					}
 
 					break;
