@@ -5,10 +5,8 @@
  * option is switched on, so a spec can flip one with a single
  * `PUT /wp/v2/settings` instead of a WP-CLI round trip.
  *
- * `tests/e2e/fixtures/` mounts into both the :8888 dev site and the :8889
- * test site (see `.wp-env.json`), but each fixture file is inert unless
- * `DWPB_TEST_FIXTURES` is defined, a constant only the tests environment
- * sets — so a toggle left on has no effect on :8888.
+ * `.wp-env.test.json` mounts `tests/e2e/fixtures/` into the test site and
+ * defines `DWPB_TEST_FIXTURES`, without which each fixture file is inert.
  *
  * A toggle exists only where a spec needs behaviour the plugin cannot reach
  * on its own; for a one-off filter value, prefer `setFilterOverrides()` in

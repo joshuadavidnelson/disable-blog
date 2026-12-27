@@ -1,7 +1,7 @@
 /**
  * WP-CLI bridge for the specs that need genuine command-line semantics —
  * used sparingly, since seeding normally goes through the cheaper
- * `dwpb-test/v1` REST fixture. Always targets the tests instance (:8889).
+ * `dwpb-test/v1` REST fixture. Always targets the test site (:8889).
  */
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -11,7 +11,7 @@ import { expect } from '@playwright/test';
 const execFileAsync = promisify( execFile );
 
 /**
- * Repo root — `wp-env` resolves `.wp-env.json` relative to the process cwd.
+ * Repo root — `wp-env` resolves its config file relative to the process cwd.
  */
 const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
 
@@ -22,9 +22,9 @@ const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
 const WP_ENV_BIN = path.join( REPO_ROOT, 'node_modules', '.bin', 'wp-env' );
 
 /**
- * wp-env service running WP-CLI against the tests site.
+ * wp-env config of the test site.
  */
-export const CLI_CONTAINER = 'tests-cli';
+const WP_ENV_CONFIG = '.wp-env.test.json';
 
 export interface WpCliResult {
 	exitCode: number;
@@ -42,7 +42,7 @@ export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	try {
 		const { stdout, stderr } = await execFileAsync(
 			WP_ENV_BIN,
-			[ 'run', CLI_CONTAINER, '--', 'wp', ...args ],
+			[ `--config=${ WP_ENV_CONFIG }`, 'run', 'cli', '--', 'wp', ...args ],
 			{ cwd: REPO_ROOT, maxBuffer: 10 * 1024 * 1024 }
 		);
 

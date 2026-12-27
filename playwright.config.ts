@@ -10,10 +10,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { ADMIN_STORAGE_STATE } from './tests/e2e/config/roles';
 
 /**
- * Port of the wp-env *tests* instance (see `.wp-env.json`).
- *
- * wp-env 11 defaults `port`/`testsPort` to auto-select, so both are pinned in
- * `.wp-env.json` and the tests port is repeated here for the web server check.
+ * Port of the test site, as set in `.wp-env.test.json`.
  */
 const TESTS_PORT = 8889;
 
@@ -26,7 +23,7 @@ process.env.STORAGE_STATE_PATH ??= ADMIN_STORAGE_STATE;
  * E2E configuration for the Disable Blog plugin.
  *
  * Follows the WordPress core Playwright defaults, with this plugin's own
- * test tree, global setup and the wp-env tests instance as the web server.
+ * test tree, global setup and the wp-env test site as the web server.
  */
 export default defineConfig( {
 	reporter: process.env.CI ? [ [ 'github' ] ] : [ [ 'list' ] ],
@@ -45,7 +42,6 @@ export default defineConfig( {
 
 	// Resolved relative to this config file.
 	globalSetup: './tests/e2e/config/global-setup.ts',
-	globalTeardown: './tests/e2e/config/global-teardown.ts',
 
 	// The suite shares one wp-env site and assumes serial execution.
 	workers: 1,
@@ -71,7 +67,7 @@ export default defineConfig( {
 	},
 
 	webServer: {
-		command: 'npm run env:start',
+		command: 'npm run env:test -- start',
 		port: TESTS_PORT,
 		timeout: 600_000,
 		reuseExistingServer: true,
