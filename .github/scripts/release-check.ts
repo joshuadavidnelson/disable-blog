@@ -7,23 +7,32 @@
  * write to disk, the contents of a file from the pull request.
  */
 
-const { execFileSync } = require( 'node:child_process' );
-const fs = require( 'node:fs' );
-const os = require( 'node:os' );
-const path = require( 'node:path' );
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export interface Result {
+	pass: boolean;
+	title: string;
+	body: string;
+}
+
+type Files = Map<string, string>;
+type Git = ( ...args: string[] ) => string;
 
 // What deploy-readme.yml sends to WordPress.org on every push to stable.
 const README = 'readme.txt';
 const ASSETS = '.wordpress-org/';
 
-const git = ( ...args ) =>
-	execFileSync( 'git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } );
+const gitIn = ( cwd: string ): Git => ( ...args ) =>
+	execFileSync( 'git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } );
 
 /**
  * Every regular file in a commit, as a map of path to blob hash.
  */
-function listFiles( commit ) {
-	const files = new Map();
+function listFiles( git: Git, commit: string ): Files {
+	const files: Files = new Map();
 
 	for ( const entry of git( 'ls-tree', '-r', '-z', commit ).split( '\0' ) ) {
 		const [ , mode, hash, file ] = entry.match( /^(\d+) \w+ (\w+)\t(.+)$/s ) || [];
@@ -43,7 +52,7 @@ function listFiles( commit ) {
  * The deploy action copies the repository with rsync and .distignore. This does
  * the same with empty stand-ins, so the patterns mean the same thing here.
  */
-function listShipped( commit, files ) {
+function listShipped( git: Git, commit: string, files: Files ): Files {
 	const tmp = fs.mkdtempSync( path.join( os.tmpdir(), 'release-check-' ) );
 	const source = path.join( tmp, 'source' );
 	const trunk = path.join( tmp, 'trunk' );
@@ -75,7 +84,7 @@ function listShipped( commit, files ) {
 /**
  * Files that were added, removed or changed between two maps from listFiles().
  */
-function listChanges( before, after ) {
+function listChanges( before: Files, after: Files ): string[] {
 	return [ ...new Set( [ ...before.keys(), ...after.keys() ] ) ]
 		.filter( ( file ) => before.get( file ) !== after.get( file ) )
 		.sort();
@@ -84,10 +93,10 @@ function listChanges( before, after ) {
 /**
  * The three places that hold the released version number.
  */
-function readVersions( commit ) {
+function readVersions( git: Git, commit: string ): Record<string, string> {
 	const plugin = git( 'show', `${ commit }:disable-blog.php` );
 	const readme = git( 'show', `${ commit }:${ README }` );
-	const find = ( text, pattern ) => ( text.match( pattern ) || [] )[ 1 ] || 'missing';
+	const find = ( text: string, pattern: RegExp ) => ( text.match( pattern ) || [] )[ 1 ] || 'missing';
 
 	return {
 		'Version in disable-blog.php': find( plugin, /^ \* Version:\s*([\d.]+)\s*$/m ),
@@ -96,7 +105,7 @@ function readVersions( commit ) {
 	};
 }
 
-function isNewer( version, than ) {
+function isNewer( version: string, than: string ): boolean {
 	const a = version.split( '.' ).map( Number );
 	const b = than.split( '.' ).map( Number );
 
@@ -113,7 +122,7 @@ function isNewer( version, than ) {
  * A Markdown list of files. File names come from the pull request, so anything
  * that could break out of the code formatting is replaced.
  */
-function formatFiles( files ) {
+function formatFiles( files: string[] ): string {
 	const shown = files.slice( 0, 20 ).map( ( file ) => `- \`${ file.replace( /[`\p{C}]/gu, '?' ) }\`` );
 
 	if ( files.length > shown.length ) {
@@ -126,21 +135,20 @@ function formatFiles( files ) {
 /**
  * Checks a pull request's merge commit against the branch it merges into.
  *
- * @param {string}  merge         The merge commit; its first parent is the base.
- * @param {string}  baseBranch    Name of the branch the pull request targets.
- * @param {boolean} baseIsRelease Whether that is the branch releases come from.
- * @return {{pass: boolean, title: string, body: string}} The result.
+ * The merge commit's first parent is that branch. `baseIsRelease` says whether
+ * it is the branch releases come from.
  */
-module.exports = function releaseCheck( merge, baseBranch, baseIsRelease ) {
+export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: boolean, cwd = process.cwd() ): Result {
+	const git = gitIn( cwd );
 	const base = `${ merge }^1`;
-	const filesBefore = listFiles( base );
-	const filesAfter = listFiles( merge );
-	const shipped = listChanges( listShipped( base, filesBefore ), listShipped( merge, filesAfter ) );
+	const filesBefore = listFiles( git, base );
+	const filesAfter = listFiles( git, merge );
+	const shipped = listChanges( listShipped( git, base, filesBefore ), listShipped( git, merge, filesAfter ) );
 	const code = shipped.filter( ( file ) => file !== README );
 	const synced = listChanges( filesBefore, filesAfter ).filter(
 		( file ) => file === README || file.startsWith( ASSETS )
 	);
-	const result = ( pass, title, ...body ) => ( { pass, title, body: body.join( '\n\n' ) } );
+	const result = ( pass: boolean, title: string, ...body: string[] ): Result => ( { pass, title, body: body.join( '\n\n' ) } );
 
 	if ( ! code.length && ! synced.length ) {
 		return result( true, 'No release needed', 'Nothing in this pull request goes to WordPress.org.' );
@@ -155,8 +163,8 @@ module.exports = function releaseCheck( merge, baseBranch, baseIsRelease ) {
 		);
 	}
 
-	const before = readVersions( base );
-	const after = readVersions( merge );
+	const before = readVersions( git, base );
+	const after = readVersions( git, merge );
 	const places = Object.keys( after );
 	const oldVersion = before[ places[ 0 ] ];
 	const newVersion = after[ places[ 0 ] ];
@@ -195,4 +203,4 @@ module.exports = function releaseCheck( merge, baseBranch, baseIsRelease ) {
 		'This only changes the WordPress.org readme or images. They go live as soon as this is merged, without a release.',
 		formatFiles( synced )
 	);
-};
+}

@@ -33,36 +33,5 @@ jobs:
       uses: "actions/github-script@v9"
       with:
         script: |
-          const releaseCheck = require('./.github/scripts/release-check.js');
-          const marker = '<!-- release-check -->';
-          const run = context.payload.workflow_run;
-
-          // The event doesn't name the pull request when it comes from a fork.
-          const pulls = await github.paginate(github.rest.pulls.list, {
-            ...context.repo,
-            state: 'open',
-            head: `${run.head_repository.owner.login}:${run.head_branch}`,
-          });
-
-          for (const pull of pulls.filter(({ head }) => head.sha === run.head_sha)) {
-            // Fetched as data only: never check this out.
-            await exec.exec('git', ['fetch', '--depth=2', 'origin', `+refs/pull/${pull.number}/merge:refs/release-check`]);
-            const { stdout } = await exec.getExecOutput('git', ['rev-parse', 'refs/release-check^2']);
-            if (stdout.trim() !== run.head_sha) {
-              core.info(`#${pull.number} has changed since this run, or has conflicts.`);
-              continue;
-            }
-
-            const base = pull.base.ref;
-            const { pass, title, body } = releaseCheck('refs/release-check', base, base === context.payload.repository.default_branch);
-            const text = `${marker}\n### ${pass ? '✅' : '❌'} ${title}\n\n${body}`;
-
-            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: pull.number });
-            const existing = comments.find((comment) => comment.user?.login === 'github-actions[bot]' && comment.body.startsWith(marker));
-
-            if (!existing) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: pull.number, body: text });
-            } else if (existing.body !== text) {
-              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body: text });
-            }
-          }
+          const { updateComments } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release-check-comment.ts`);
+          await updateComments(github, context);

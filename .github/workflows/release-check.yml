@@ -31,7 +31,7 @@ jobs:
       uses: "actions/github-script@v9"
       with:
         script: |
-          const releaseCheck = require('./.github/scripts/release-check.js');
+          const { releaseCheck } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release-check.ts`);
           const base = context.payload.pull_request.base.ref;
           const { pass, title, body } = releaseCheck('HEAD', base, base === context.payload.repository.default_branch);
 
