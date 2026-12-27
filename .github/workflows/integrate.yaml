@@ -6,6 +6,9 @@ on:
     branches:
       - "stable"
 
+permissions:
+  contents: "read"
+
 jobs:
   syntax-check:
     name: "Syntax check on all PHP versions"
@@ -96,14 +99,35 @@ jobs:
         cache: "npm"
     - name: "Install npm dependencies"
       run: "npm ci"
-    - name: "Audit npm dependencies"
-      run: "npm audit --audit-level=high"
     # Start the environment the way a contributor does, so a wp-env update that
     # breaks `npm run env:start` fails here instead of on someone's machine.
     - name: "Start wp-env"
       run: "npm run env:start"
     - name: "Check the plugin is active in wp-env"
       run: "npx --no-install wp-env run cli wp plugin is-active disable-blog"
+
+  # A job of its own, so a new advisory for a development package doesn't hide
+  # the result of the other checks.
+  dependency-audit:
+    name: "Audit dependencies"
+    runs-on: "ubuntu-latest"
+    steps:
+    - name: "Checkout"
+      uses: "actions/checkout@v7"
+    - name: "Install Node"
+      uses: "actions/setup-node@v7"
+      with:
+        node-version: "24"
+    - name: "Install PHP"
+      uses: "shivammathur/setup-php@v2"
+      with:
+        php-version: "8.4"
+        coverage: "none"
+    - name: "Audit npm dependencies"
+      run: "npm audit --package-lock-only --audit-level=high"
+    - name: "Audit Composer dependencies"
+      if: "${{ !cancelled() }}"
+      run: "composer audit --locked --abandoned=report"
 
   phpunit:
     name: "Run PHPUnit (${{ matrix.php-version }})"

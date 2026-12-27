@@ -69,7 +69,7 @@ jobs:
 
     - name: "Cache the Playwright browser"
       id: "playwright-cache"
-      uses: "actions/cache@v4"
+      uses: "actions/cache@v6"
       with:
         path: "~/.cache/ms-playwright"
         key: "playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}"
@@ -103,35 +103,44 @@ jobs:
     - name: "Browser suite"
       run: "npm run test:e2e"
 
-    # Always, not just on failure: a PHP notice or deprecation usually breaks
-    # no assertion, so on a green run it would otherwise never be seen — and
+    # Also after a failed run, and on a green one: a PHP notice or deprecation
+    # usually breaks no assertion, so it would otherwise never be seen, and
     # catching those across PHP 7.4 to 8.4 is most of why this matrix exists.
+    # Fails if the site can't be reached, so an unread log can't pass as clean.
     - name: "Collect the WordPress debug log"
-      if: always()
-      continue-on-error: true
+      id: "debug-log"
+      if: "${{ !cancelled() && steps.wp-env.outcome == 'success' }}"
       run: |
         mkdir -p artifacts
-        npx wp-env run tests-cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log 2>/dev/null || true
+        npx wp-env run tests-cli -- sh -c 'if [ -f /var/www/html/wp-content/debug.log ]; then cat /var/www/html/wp-content/debug.log; else echo "WordPress wrote no debug log."; fi' > artifacts/debug.log
+        test -s artifacts/debug.log
+        echo "Lines collected: $(wc -l < artifacts/debug.log)"
 
+    # Anything logged from the plugin's own files fails the job. Notices from
+    # WordPress itself, such as the ones 5.9 logs, are only listed.
     - name: "Check the debug log for PHP diagnostics"
-      if: always()
+      if: "${{ !cancelled() && steps.debug-log.outcome == 'success' }}"
       run: |
-        test -s artifacts/debug.log || exit 0
+        grep -E "PHP (Warning|Deprecated|Notice)" artifacts/debug.log | sed -E 's/^\[[^]]*\] //' | sort | uniq -c | head -40 || true
 
-        if grep -qE "PHP (Warning|Deprecated|Notice)" artifacts/debug.log; then
-          echo "::warning title=PHP diagnostics::WP ${{ matrix.wp }} / PHP ${{ matrix.php }} logged PHP diagnostics; see the debug.log artifact."
-          grep -E "PHP (Warning|Deprecated|Notice)" artifacts/debug.log | sort -u | head -40
+        PLUGIN_ERRORS="$(grep -E "PHP (Warning|Deprecated|Notice).*/plugins/disable-blog/" artifacts/debug.log || true)"
+        FATAL_ERRORS="$(grep -E "PHP (Fatal|Parse) error" artifacts/debug.log || true)"
+
+        if [ -n "${PLUGIN_ERRORS}" ]; then
+          echo "::error title=PHP diagnostics::The plugin logged PHP warnings, notices or deprecations."
+          echo "${PLUGIN_ERRORS}" | head -40
         fi
 
-        if grep -q "PHP Fatal error" artifacts/debug.log; then
+        if [ -n "${FATAL_ERRORS}" ]; then
           echo "::error title=PHP fatal::A PHP fatal error was logged during the run."
-          grep "PHP Fatal error" artifacts/debug.log | sort -u | head -20
-          exit 1
+          echo "${FATAL_ERRORS}" | head -20
         fi
+
+        test -z "${PLUGIN_ERRORS}${FATAL_ERRORS}"
 
     - name: "Upload artifacts"
       if: always()
-      uses: "actions/upload-artifact@v4"
+      uses: "actions/upload-artifact@v7"
       with:
         name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
         path: "artifacts/"
