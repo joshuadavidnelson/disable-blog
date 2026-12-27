@@ -316,35 +316,6 @@ function dwpb_test_api_reset_content() {
 }
 
 /**
- * Delete every 'post' in any status, leaving pages/comments/terms alone.
- *
- * Cheaper alternative to /reset-content for specs that only seeded posts.
- *
- * @return array<string, int>
- */
-function dwpb_test_api_delete_all_posts() {
-
-	$post_ids = get_posts(
-		array(
-			'post_type'   => 'post',
-			'post_status' => 'any',
-			'numberposts' => -1, // phpcs:ignore WordPressVIPMinimum.Performance.NoPaging.posts_per_page_numberposts -- cleanup must reach every row on a fixed-size test site.
-			'fields'      => 'ids',
-		)
-	);
-
-	$deleted = 0;
-
-	foreach ( $post_ids as $post_id ) {
-		if ( wp_delete_post( $post_id, true ) ) {
-			++$deleted;
-		}
-	}
-
-	return array( 'deleted' => $deleted );
-}
-
-/**
  * Force-delete a single post (any post type) by id, via wp_delete_post().
  *
  * Backs the TypeScript suite's per-spec afterEach teardown. A missing/
@@ -631,46 +602,6 @@ function dwpb_test_api_widget_state() {
 }
 
 /**
- * Resolve one override spec against one incoming value, via the exact
- * decode/transform functions dwpb-test-filters.php's live registration path
- * calls -- not a copy -- so a spec can probe edge cases without a real hook
- * firing.
- *
- * Deliberately skips the SECURITY GUARD `dwpb_test_filters_register_overrides()`
- * applies to the hook name; that guard is only observable through a real
- * hook, which `filter-overrides-resolver.spec.ts`'s non-probe block covers.
- *
- * dwpb_test_filters_resolve_spec()/transform() live in dwpb-test-filters.php,
- * which loads after this file alphabetically -- safe here since this
- * callback only runs at REST-dispatch time, long after every mu-plugin has
- * loaded.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>
- */
-function dwpb_test_api_resolve_filter_override( WP_REST_Request $request ) {
-
-	$override = $request->get_param( 'override' );
-	$incoming = $request->get_param( 'incoming' );
-
-	$resolved = dwpb_test_filters_resolve_spec( $override );
-
-	if ( null === $resolved ) {
-		return array(
-			'skipped'  => true,
-			'output'   => null,
-			'priority' => null,
-		);
-	}
-
-	return array(
-		'skipped'  => false,
-		'output'   => dwpb_test_filters_transform( $resolved['mode'], $resolved['value'], $incoming ),
-		'priority' => $resolved['priority'],
-	);
-}
-
-/**
  * Register every dwpb-test/v1 route.
  *
  * @return void
@@ -711,19 +642,6 @@ function dwpb_test_api_register_routes() {
 				}
 
 				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Narrower wipe: 'post' type content only.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/delete-all-posts',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_delete_all_posts() );
 			},
 		)
 	);
@@ -963,24 +881,6 @@ function dwpb_test_api_register_routes() {
 			'permission_callback' => 'dwpb_test_api_can_manage',
 			'callback'            => static function () {
 				return rest_ensure_response( dwpb_test_api_widget_state() );
-			},
-		)
-	);
-
-	// Resolve one override spec against one incoming value; see
-	// dwpb_test_api_resolve_filter_override(). No 'args' schema: 'override'/
-	// 'incoming' can legitimately be any JSON type including null, and core's
-	// required-param check uses isset(), which is false for an explicit
-	// null -- 'required' => true would 400 on exactly the null requests this
-	// route exists to accept.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/resolve-filter-override',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_resolve_filter_override( $request ) );
 			},
 		)
 	);

@@ -197,25 +197,6 @@ export async function resetContent( requestUtils: RequestUtils ): Promise< void 
 	} );
 }
 
-/**
- * Delete every `post` in any status, leaving pages/comments/terms alone, via
- * `dwpb-test/v1/delete-all-posts`.
- *
- * A narrower, cheaper sibling of {@link resetContent} for specs that only
- * seeded posts.
- *
- * @param requestUtils Admin request utils.
- * @return Number of posts deleted.
- */
-export async function deleteAllPosts( requestUtils: RequestUtils ): Promise< number > {
-	const response = await requestUtils.rest< { deleted: number } >( {
-		method: 'POST',
-		path: `/${ TEST_API }/delete-all-posts`,
-	} );
-
-	return response.deleted;
-}
-
 export interface SeedPostArgs {
 	title: string;
 	status?: string;

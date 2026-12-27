@@ -175,13 +175,13 @@ CI is unaffected: every job starts on a fresh runner with no database to carry o
 
 **Versions the suite is verified against:** WordPress 5.9 through current, on PHP 7.4 through 8.4 — the plugin's full declared support range. CI runs current WordPress on PHP 8.3 and 8.4, WordPress 5.9 on PHP 7.4 (the declared floor from `readme.txt`), and WordPress `master` on PHP 8.4 as a non-blocking early warning.
 
-One spec has to accommodate older core, commented where it occurs: WordPress 5.9's core `/wp/v2/settings` endpoint does not expose `show_on_front`, `page_on_front` or `page_for_posts`, so reading settings are set through the `dwpb-test/v1` API rather than core REST.
+Two specs have to accommodate older core, commented where it occurs. Core before 6.2 sends the `X-Pingback` header in a way the plugin can't remove, so that check is skipped there. WordPress 5.9's core `/wp/v2/settings` endpoint does not expose `show_on_front`, `page_on_front` or `page_for_posts`, so reading settings are set through the `dwpb-test/v1` API rather than core REST.
 
 **How the test fixtures work:**
 
 The mu-plugins in `tests/e2e/fixtures/` are mapped into `wp-content/mu-plugins` by `.wp-env.json`. Each one declares a `dwpb_test_*` option that specs flip on or off with a single `PUT /wp-json/wp/v2/settings` call, rather than editing files or restarting the environment mid-run.
 
-⚠️ These mu-plugins are mapped into **both** the dev site (`:8888`) and the tests site (`:8889`). Specs always reset the options they flip, but if a spec run is interrupted, a toggle can be left on and bleed into local development on `:8888` as well as the next test run. If local dev starts behaving oddly after running the suite, check the `dwpb_test_*` options.
+These mu-plugins are mapped into both the dev site (`:8888`) and the tests site (`:8889`), but they only act where `DWPB_TEST_FIXTURES` is defined, which `.wp-env.json` does for the tests site alone. Specs always reset the options they flip. If a run is interrupted, a toggle can be left on for the next run on `:8889`; check the `dwpb_test_*` options there if a spec fails unexpectedly.
 
 **Why there is a test API:** the plugin sets `show_in_rest => false` on the `post` post type, so `POST /wp/v2/posts` returns `rest_no_route` and posts cannot be seeded through core REST. The `dwpb-test/v1` mu-plugin namespace (`tests/e2e/fixtures/dwpb-test-api.php`) provides an authenticated back door that calls `wp_insert_post()`/`wp_insert_comment()`/`wp_insert_term()` directly instead. Pages are untouched by the plugin and are seeded normally through core REST.
 

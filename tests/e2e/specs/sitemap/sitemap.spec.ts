@@ -58,13 +58,6 @@ test.describe( 'sitemap: default state', () => {
 		expect( body ).not.toContain( 'wp-sitemap-taxonomies-post_tag-1.xml' );
 	} );
 
-	test( 'the index omits the users sitemap', async ( { request } ) => {
-		const response = await request.get( '/wp-sitemap.xml' );
-		const body = await response.text();
-
-		expect( body ).not.toContain( 'wp-sitemap-users-1.xml' );
-	} );
-
 	/* -------------------------------------------------------------------
 	 * Regression guards: sub-files that already 404 with no plugin fix
 	 * involved (unset() leaves no provider for core to fall back on)

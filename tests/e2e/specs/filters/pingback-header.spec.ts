@@ -1,16 +1,8 @@
 /**
  * `dwpb_remove_pingback_header`, via the generic filter-override mechanism.
  *
- * Two call sites strip the X-Pingback header: `filter_wp_headers()` on
- * `wp_headers`, and `remove_pingback_header_fallback()` on `wp` (added to
- * catch core < 6.2, which sent X-Pingback via a direct `header()` call in
- * `WP::handle_404()` that bypassed `wp_headers` entirely).
- *
- * On the core version this suite runs against, `WP::send_headers()` only
- * ever adds X-Pingback for `is_singular()` requests, and `handle_404()`
- * makes no `header()` call of its own -- so no request can isolate the
- * fallback from `filter_wp_headers()`; the single-page test below covers
- * both call sites at once.
+ * `filter_wp_headers()` strips the X-Pingback header unless the filter
+ * returns false.
  *
  * Control: frontend/search-and-head.spec.ts asserts the header is stripped
  * at the filter's shipped default (`true`).
