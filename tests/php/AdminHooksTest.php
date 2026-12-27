@@ -72,60 +72,6 @@ class AdminHooksTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the WordPress functions dwpb_post_types_with_tax() calls on every invocation,
-	 * regardless of taxonomy or cache state: get_post_types(), wp_cache_get()/wp_cache_set()
-	 * and maybe_serialize(), all called with the ( array(), 'names' ) arguments this file's
-	 * tests always use.
-	 *
-	 * @return void
-	 */
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )->with( array() )->andReturn( 'a:0:{}' );
-	}
-
-	/**
-	 * Forces dwpb_post_types_with_tax( $taxonomy ) to return $return_value, via the
-	 * dwpb_taxonomy_support short-circuit filter -- requires stub_tax_lookup_plumbing() to
-	 * have been called first in the same test.
-	 *
-	 * @param string     $taxonomy     The taxonomy slug ('post_tag' or 'category').
-	 * @param array|bool $return_value The value dwpb_post_types_with_tax() should return.
-	 * @return void
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply( $return_value );
-	}
-
-	/**
-	 * Forces dwpb_post_types_with_feature( $feature ) to return $return_value.
-	 *
-	 * wp_cache_get() returning ANY array (even an empty one) is a cache HIT as far as
-	 * dwpb_post_types_with_feature() is concerned -- it skips get_post_types()/
-	 * post_type_supports() entirely and passes the cached value straight to the
-	 * dwpb_post_types_supporting_{$feature} filter, whose reply IS the function's return
-	 * value regardless of what was "cached".
-	 *
-	 * @param string     $feature      The feature slug (e.g. 'comments').
-	 * @param array|bool $return_value The value dwpb_post_types_with_feature() should return.
-	 * @return void
-	 */
-	private function stub_feature_cache_hit( $feature, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
-		WP_Mock::userFunction( 'wp_cache_get' )
-			->with( "post-types-supporting-{$feature}", 'post-types-by-feature' )
-			->andReturn( array() );
-		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )
-			->with( array(), array() )
-			->reply( $return_value );
-	}
-
-	/**
 	 * Forces remove_writing_options()'s dwpb_remove_options_writing filter to $return_value.
 	 *
 	 * @param bool $return_value The value the filter should reply with.
@@ -159,8 +105,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -186,8 +130,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -210,8 +152,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -236,8 +176,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -261,8 +199,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -290,8 +226,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_dashboard_widgets_keeps_quick_press_when_its_filter_returns_false() {
@@ -303,8 +237,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_dashboard_widgets_keeps_activity_when_its_filter_returns_false() {
@@ -316,8 +248,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -351,8 +281,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -372,8 +300,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -457,8 +383,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_admin_bar_links();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_admin_bar_links_keeps_comments_menu_when_supported_elsewhere() {
@@ -471,8 +395,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_admin_bar_links();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -586,8 +508,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_styles();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -635,8 +555,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_scripts();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -696,8 +614,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->customizer_scripts();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**

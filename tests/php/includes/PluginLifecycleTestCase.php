@@ -448,8 +448,6 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
 
 		$this->invoke_lifecycle_method();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -470,8 +468,6 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
 
 		$this->invoke_lifecycle_method();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_public_static_method_skips_referer_check_and_runs_cleanup_when_fully_validated() {

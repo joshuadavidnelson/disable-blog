@@ -84,37 +84,6 @@ class AdminMiscTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the WordPress functions dwpb_post_types_with_tax() calls on every invocation,
-	 * regardless of taxonomy or cache state: get_post_types(), wp_cache_get()/wp_cache_set()
-	 * and maybe_serialize(), all called with the ( array(), 'names' ) arguments this file's
-	 * tests always use.
-	 *
-	 * @return void
-	 */
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )->with( array() )->andReturn( 'a:0:{}' );
-	}
-
-	/**
-	 * Forces dwpb_post_types_with_tax( $taxonomy ) to return $return_value, via the
-	 * dwpb_taxonomy_support short-circuit filter -- requires stub_tax_lookup_plumbing() to
-	 * have been called first in the same test.
-	 *
-	 * @param string     $taxonomy     The taxonomy slug ('post_tag' or 'category').
-	 * @param array|bool $return_value The value dwpb_post_types_with_tax() should return.
-	 * @return void
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply( $return_value );
-	}
-
-	/**
 	 * Stubs has_front_page()'s two get_option() calls (and the absint() of the second).
 	 *
 	 * @param string $show_on_front The show_on_front option value.
@@ -406,8 +375,6 @@ class AdminMiscTest extends TestCase {
 		WP_Mock::expectActionAdded( 'edit_form_after_title', array( $admin, 'posts_page_notice' ) );
 
 		$admin->update_posts_page_notice();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_update_posts_page_notice_no_op_when_not_editing_the_posts_page() {
@@ -417,8 +384,6 @@ class AdminMiscTest extends TestCase {
 		// remove_action()/add_action() must never be reached: nothing further is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->update_posts_page_notice();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**

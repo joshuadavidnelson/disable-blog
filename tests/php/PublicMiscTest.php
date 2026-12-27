@@ -124,35 +124,6 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the WordPress functions dwpb_post_types_with_tax() calls on every invocation,
-	 * regardless of taxonomy or cache state.
-	 *
-	 * @return void
-	 */
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )->with( array() )->andReturn( 'a:0:{}' );
-	}
-
-	/**
-	 * Forces dwpb_post_types_with_tax( $taxonomy ) to return $return_value, via the
-	 * dwpb_taxonomy_support short-circuit filter -- requires stub_tax_lookup_plumbing() to
-	 * have been called first in the same test.
-	 *
-	 * @param string     $taxonomy     The taxonomy slug ('post_tag' or 'category').
-	 * @param array|bool $return_value The value dwpb_post_types_with_tax() should return.
-	 * @return void
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply( $return_value );
-	}
-
-	/**
 	 * get_disabled_xmlrpc_methods() (private)
 	 */
 
