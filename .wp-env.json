@@ -20,6 +20,8 @@
 	"env": {
 		"tests": {
 			"config": {
+				"WP_DEBUG": true,
+				"WP_DEBUG_DISPLAY": false,
 				"DWPB_TEST_FIXTURES": true
 			}
 		}
