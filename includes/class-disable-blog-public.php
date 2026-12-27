@@ -149,22 +149,24 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * Stop core's canonical redirect on author requests when author archives are disabled.
+	 * Ignore the `author` query parameter when author archives are disabled.
 	 *
-	 * Core sends `/?author=1` to `/author/username/`, which reveals the username
-	 * before redirect_public_pages() can send the visitor to the homepage.
+	 * Core redirects `/?author=1` to `/author/username/`, which reveals the username.
+	 * Without the parameter the request loads as if it weren't in the address, so the
+	 * response doesn't show whether the author exists.
 	 *
 	 * @since 0.5.7
-	 * @param string|false $redirect_url the canonical redirect url.
-	 * @return string|false
+	 * @param array $query_vars the requested query variables.
+	 * @return array
 	 */
-	public function stop_author_canonical_redirect( $redirect_url ) {
+	public function ignore_author_parameter( $query_vars ) {
 
-		if ( is_author() && $this->functions->disable_author_archives() ) {
-			return false;
+		// The admin list tables use the same parameter to filter by author.
+		if ( ! is_admin() && isset( $query_vars['author'] ) && $this->functions->disable_author_archives() ) {
+			unset( $query_vars['author'] );
 		}
 
-		return $redirect_url;
+		return $query_vars;
 	}
 
 	/**

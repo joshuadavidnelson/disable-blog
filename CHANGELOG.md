@@ -3,7 +3,7 @@
 ## 0.5.7
 
 - Fix the homepage returning a 404 when it is set to a post, which other plugins can leave behind. The plugin now treats it as no homepage and asks for a page.
-- Fix `/?author=1` revealing the username when author archives are disabled with `dwpb_disable_author_archives`.
+- Fix `/?author=1` revealing the username when author archives are disabled with `dwpb_disable_author_archives`. The `author` parameter is now ignored.
 - Fix custom post types missing from the list of post types that support comments, which hid their comments from the Comments screen. The list is also no longer kept in persistent object caches.
 
 ## 0.5.6

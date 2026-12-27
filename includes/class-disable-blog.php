@@ -304,8 +304,8 @@ class Disable_Blog {
 		// Redirect Public pages (single posts, archives, etc).
 		$this->loader->add_action( 'template_redirect', $plugin_public, 'redirect_public_pages' );
 
-		// Don't let core's canonical redirect reveal usernames when author archives are disabled.
-		$this->loader->add_filter( 'redirect_canonical', $plugin_public, 'stop_author_canonical_redirect' );
+		// Ignore the `author` query parameter when author archives are disabled.
+		$this->loader->add_filter( 'request', $plugin_public, 'ignore_author_parameter' );
 
 		// A post can't be the homepage, treat it as if no homepage is set.
 		$this->loader->add_filter( 'option_page_on_front', $plugin_public, 'ignore_post_as_front_page' );
