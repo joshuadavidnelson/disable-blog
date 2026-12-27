@@ -3,12 +3,17 @@ on:
   push:
     branches:
     - stable
+    # Only what this workflow sends to WordPress.org, so merging tests or other
+    # development files doesn't start it.
+    paths:
+    - "readme.txt"
+    - ".wordpress-org/**"
 jobs:
   trunk:
     name: Push to trunk
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - name: WordPress.org plugin asset/readme update
       uses: 10up/action-wordpress-plugin-asset-update@stable
       env:
