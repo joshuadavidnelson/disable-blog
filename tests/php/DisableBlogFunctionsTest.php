@@ -268,7 +268,6 @@ class DisableBlogFunctionsTest extends TestCase {
 
 		WP_Mock::onFilter( 'dwpb_pass_query_string_on_redirect' )->with( false )->reply( true );
 		WP_Mock::onFilter( 'dwpb_allowed_query_vars' )->with( array() )->reply( array( 'foo' ) );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'foo' )->andReturn( 'foo' );
 
 		WP_Mock::userFunction( 'add_query_arg' )
 			->once()
@@ -440,8 +439,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions = new Disable_Blog_Functions();
 
 		WP_Mock::onFilter( 'dwpb_allowed_query_vars' )->with( array() )->reply( array( 'foo', 'empty' ) );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'foo' )->andReturn( 'foo' );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'empty' )->andReturn( 'empty' );
 
 		WP_Mock::userFunction( 'add_query_arg' )
 			->once()
@@ -463,7 +460,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions = new Disable_Blog_Functions();
 
 		WP_Mock::onFilter( 'dwpb_allowed_query_vars' )->with( array() )->reply( array( 'zzz' ) );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'zzz' )->andReturn( 'zzz' );
 
 		WP_Mock::userFunction( 'add_query_arg' )->never();
 
@@ -480,7 +476,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions = new Disable_Blog_Functions();
 
 		WP_Mock::onFilter( 'dwpb_allowed_query_vars' )->with( array() )->reply( array() );
-		WP_Mock::userFunction( 'sanitize_key' )->never();
 
 		$this->assertSame( array(), $this->invoke_private( $functions, 'get_allowed_query_vars' ) );
 	}
@@ -493,9 +488,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions = new Disable_Blog_Functions();
 
 		WP_Mock::onFilter( 'dwpb_allowed_query_vars' )->with( array() )->reply( array( 'Foo', '', 'Bar_Baz' ) );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'Foo' )->andReturn( 'foo' );
-		WP_Mock::userFunction( 'sanitize_key' )->with( '' )->andReturn( '' );
-		WP_Mock::userFunction( 'sanitize_key' )->with( 'Bar_Baz' )->andReturn( 'bar_baz' );
 
 		$result = $this->invoke_private( $functions, 'get_allowed_query_vars' );
 

@@ -694,8 +694,8 @@ class PublicRedirectsTest extends TestCase {
 	public function test_modify_query_does_nothing_when_no_condition_matches() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
 		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', false );
+		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
+		$this->stub_post_types_with_tax_result( 'category', array( 'book' ) );
 
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
@@ -705,6 +705,7 @@ class PublicRedirectsTest extends TestCase {
 		$query->shouldNotReceive( 'set' );
 
 		$functions = new Disable_Blog_Public_Functions_Double();
+		$functions->author_archive_post_types_return = array( 'book' );
 		$public    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$this->assertNull( $public->modify_query( $query ) );

@@ -14,8 +14,6 @@ require __DIR__ . '/../../vendor/autoload.php';
 // against a real fixture file instead of a nonexistent WordPress core path.
 define( 'ABSPATH', __DIR__ . '/Support/fixtures/' );
 
-WP_Mock::setUsePatchwork( true );
-
 // Strict mode makes calling a WP function with no WP_Mock::userFunction() stub registered
 // for the CURRENT test throw ExpectationFailedException instead of silently returning null.
 // Without it, a test missing a stub only fails when it's the first test in the run to reach
