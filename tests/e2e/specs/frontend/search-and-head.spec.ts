@@ -20,10 +20,7 @@ import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { coreVersionAtLeast } from '../../config/wp-cli';
-import { ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
-
-// Parent "+ New" dropdown node in the admin bar; only this spec needs it.
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
+import { ADMIN_BAR_NEW_CONTENT, ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
 
 test.describe( 'frontend: search results and wp_head output (default state)', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );

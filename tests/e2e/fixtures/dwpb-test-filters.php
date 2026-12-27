@@ -11,9 +11,6 @@
  *   <bool|int|string>          bare scalar -> the filter returns it verbatim
  *   { "set": <any> }           -> the filter returns the value verbatim
  *   { "append": [ ... ] }      -> array_merge()'d onto the incoming array value
- *   { "remove": [ ... ] }      -> array_diff()'d from the incoming array value
- *
- * Each object form takes an optional "priority" (default 10).
  *
  * Registered at file scope, not deferred to an action: mu-plugins load
  * before regular plugins, so these add_filter() calls are already in place
@@ -60,70 +57,6 @@ function dwpb_test_filters_register_settings() {
 add_action( 'init', 'dwpb_test_filters_register_settings' );
 
 /**
- * Transform an incoming filter value per a decoded override spec.
- *
- * @param string $mode     One of 'set', 'append', 'remove'.
- * @param mixed  $override The spec's override value.
- * @param mixed  $incoming The filter's incoming (first) argument.
- * @return mixed
- */
-function dwpb_test_filters_transform( $mode, $override, $incoming ) {
-
-	if ( 'append' === $mode ) {
-		return array_merge( (array) $incoming, (array) $override );
-	}
-
-	if ( 'remove' === $mode ) {
-		return array_diff( (array) $incoming, (array) $override );
-	}
-
-	return $override;
-}
-
-/**
- * Resolve a decoded override spec into a mode/value/priority triple.
- *
- * @param mixed $spec Decoded override spec: a bare scalar, or an object
- *                     (assoc array) with one of 'set'/'append'/'remove' and
- *                     an optional 'priority'.
- * @return array{mode: string, value: mixed, priority: int}|null Null when
- *                     $spec is an object with none of the recognized keys --
- *                     the caller should skip the entry rather than guess.
- */
-function dwpb_test_filters_resolve_spec( $spec ) {
-
-	$mode     = 'set';
-	$value    = $spec;
-	$priority = 10;
-
-	if ( is_array( $spec ) ) {
-
-		if ( array_key_exists( 'append', $spec ) ) {
-			$mode  = 'append';
-			$value = $spec['append'];
-		} elseif ( array_key_exists( 'remove', $spec ) ) {
-			$mode  = 'remove';
-			$value = $spec['remove'];
-		} elseif ( array_key_exists( 'set', $spec ) ) {
-			$value = $spec['set'];
-		} else {
-			// Unrecognized object shape -- skip rather than guess.
-			return null;
-		}
-
-		if ( isset( $spec['priority'] ) ) {
-			$priority = (int) $spec['priority'];
-		}
-	}
-
-	return array(
-		'mode'     => $mode,
-		'value'    => $value,
-		'priority' => $priority,
-	);
-}
-
-/**
  * Decode `dwpb_test_filter_overrides` and register one filter per entry.
  *
  * get_option() already works this early: wp_not_installed(), which itself
@@ -154,23 +87,15 @@ function dwpb_test_filters_register_overrides() {
 			continue;
 		}
 
-		$resolved = dwpb_test_filters_resolve_spec( $spec );
-
-		if ( null === $resolved ) {
-			continue;
-		}
-
 		add_filter(
 			$hook,
-			static function ( ...$args ) use ( $resolved ) {
-				$incoming = isset( $args[0] ) ? $args[0] : null;
+			static function ( $incoming = null ) use ( $spec ) {
+				if ( isset( $spec['append'] ) ) {
+					return array_merge( (array) $incoming, $spec['append'] );
+				}
 
-				return dwpb_test_filters_transform( $resolved['mode'], $resolved['value'], $incoming );
-			},
-			$resolved['priority'],
-			// A generous accepted_args is safe: WP passes only however many
-			// args the caller's apply_filters() actually supplied.
-			10
+				return is_array( $spec ) ? $spec['set'] : $spec;
+			}
 		);
 	}
 }

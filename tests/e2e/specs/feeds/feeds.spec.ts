@@ -44,6 +44,10 @@ test.describe( 'feeds: default state', () => {
 			title: uniqueTitle( 'feeds post' ),
 		} );
 
+		// Gives the site comments feed a comment on a post, which is what
+		// disable_feed() would redirect without its exception for comments.
+		await content.seedComment( requestUtils, { postId: seededPost.id, approved: true } );
+
 		// 'page' supports comments by default, so its comment feed renders.
 		seededPage = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'feeds page' ),

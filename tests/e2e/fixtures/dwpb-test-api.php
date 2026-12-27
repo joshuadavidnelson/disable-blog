@@ -105,6 +105,7 @@ function dwpb_test_api_setup() {
 	update_option( 'page_on_front', $home_id );
 	update_option( 'page_for_posts', $blog_id );
 	update_option( 'permalink_structure', '/%postname%/' );
+	update_option( 'posts_per_page', 10 );
 	flush_rewrite_rules( false );
 
 	// Not normalized on purpose: home_url() has no trailing slash while

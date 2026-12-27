@@ -19,12 +19,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { MENU_POSTS, MENU_PAGES, MENU_TOOLS, menuLink } from '../../config/admin';
-
-// Scoped to `.wp-submenu`: the top-level Tools anchor also links to
-// tools.php (core duplicates the parent slug in its first submenu item), so
-// an unscoped selector would still match after the submenu entry is removed.
-const TOOLS_AVAILABLE_TOOLS_LINK = '#menu-tools .wp-submenu a[href="tools.php"]';
+import { MENU_AVAILABLE_TOOLS, MENU_POSTS, MENU_PAGES, MENU_TOOLS, menuLink } from '../../config/admin';
 
 test( 'admin: blog items are removed from the admin menu (default state)', async ( {
 	admin,
@@ -35,7 +30,7 @@ test( 'admin: blog items are removed from the admin menu (default state)', async
 	await expect.soft( page.locator( MENU_POSTS ) ).toHaveCount( 0 );
 	await expect.soft( menuLink( page, 'edit-tags.php?taxonomy=category' ) ).toHaveCount( 0 );
 	await expect.soft( menuLink( page, 'edit-tags.php?taxonomy=post_tag' ) ).toHaveCount( 0 );
-	await expect.soft( page.locator( TOOLS_AVAILABLE_TOOLS_LINK ) ).toHaveCount( 0 );
+	await expect.soft( page.locator( MENU_AVAILABLE_TOOLS ) ).toHaveCount( 0 );
 
 	// Controls: the menu rendered, and Tools itself stays.
 	await expect.soft( page.locator( MENU_PAGES ) ).toBeVisible();

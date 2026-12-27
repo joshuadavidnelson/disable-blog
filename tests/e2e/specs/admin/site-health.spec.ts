@@ -27,9 +27,6 @@ import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: site health (default state)', () => {
 	test( 'the REST API check passes', async ( { admin, page } ) => {
-		// The PHP-side loopback request this page performs can be slow.
-		test.setTimeout( 90_000 );
-
 		await admin.visitAdminPage( 'site-health.php' );
 
 		const restAvailabilitySelector =
