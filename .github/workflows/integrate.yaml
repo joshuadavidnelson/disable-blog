@@ -106,36 +106,27 @@ jobs:
       run: "npx --no-install wp-env run cli wp plugin is-active disable-blog"
 
   phpunit:
-    name: "Run PHPUnit"
+    name: "Run PHPUnit (${{ matrix.php-version }})"
     runs-on: "ubuntu-latest"
     strategy:
       matrix:
-        php-versions: ['7.4', '8.4']
+        include:
+        - php-version: "7.4"
+          coverage: "none"
+          script: "test"
+        # Also prints a coverage report.
+        - php-version: "8.4"
+          coverage: "xdebug"
+          script: "test:coverage"
     steps:
     - name: "Checkout"
       uses: "actions/checkout@v7"
     - name: "Install PHP"
       uses: "shivammathur/setup-php@v2"
       with:
-        php-version: ${{ matrix.php-versions }}
-        coverage: "none"
+        php-version: ${{ matrix.php-version }}
+        coverage: ${{ matrix.coverage }}
     - name: "Install dependencies"
       run: "composer install"
     - name: "Run PHPUnit"
-      run: "composer test"
-
-  coverage:
-    name: "Measure test coverage"
-    runs-on: "ubuntu-latest"
-    steps:
-    - name: "Checkout"
-      uses: "actions/checkout@v7"
-    - name: "Install PHP"
-      uses: "shivammathur/setup-php@v2"
-      with:
-        php-version: "8.4"
-        coverage: "xdebug"
-    - name: "Install dependencies"
-      run: "composer install"
-    - name: "Run PHPUnit with coverage"
-      run: "composer test:coverage"
+      run: "composer ${{ matrix.script }}"
