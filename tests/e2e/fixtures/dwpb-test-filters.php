@@ -62,13 +62,6 @@ add_action( 'init', 'dwpb_test_filters_register_settings' );
 /**
  * Transform an incoming filter value per a decoded override spec.
  *
- * Shared with the `dwpb-test/v1/resolve-filter-override` probe route in
- * dwpb-test-api.php, which calls this directly so it exercises the exact
- * same code the live registration below runs -- not a copy. That route's
- * callback only runs at REST-dispatch time, long after every mu-plugin
- * (including this file) has loaded, so it's safe for it to call this despite
- * dwpb-test-api.php loading first alphabetically.
- *
  * @param string $mode     One of 'set', 'append', 'remove'.
  * @param mixed  $override The spec's override value.
  * @param mixed  $incoming The filter's incoming (first) argument.
@@ -89,12 +82,6 @@ function dwpb_test_filters_transform( $mode, $override, $incoming ) {
 
 /**
  * Resolve a decoded override spec into a mode/value/priority triple.
- *
- * Shared by the live registration loop in
- * `dwpb_test_filters_register_overrides()` below and the
- * `dwpb-test/v1/resolve-filter-override` probe route in dwpb-test-api.php, so
- * both decode overrides identically. See {@see dwpb_test_filters_transform()}
- * for why the cross-file load order is safe.
  *
  * @param mixed $spec Decoded override spec: a bare scalar, or an object
  *                     (assoc array) with one of 'set'/'append'/'remove' and

@@ -54,7 +54,7 @@ test.describe( 'admin: pages list table (default state)', () => {
 		);
 	} );
 
-	test( 'editing the posts page shows the plugin notice', async ( {
+	test( 'editing the posts page in the block editor shows no plugin notice', async ( {
 		request,
 		requestUtils,
 	} ) => {

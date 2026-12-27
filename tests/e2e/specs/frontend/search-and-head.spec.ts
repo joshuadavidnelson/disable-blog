@@ -4,7 +4,8 @@
  *
  * `filter_wp_headers()` unsets X-Pingback, which core would otherwise set
  * for a page with open pings -- `pings_open()` has no post-type gating,
- * unlike `comments_open()`.
+ * unlike `comments_open()`. Core before 6.2 sends the header directly instead
+ * of through `wp_headers`, so the plugin can't remove it there.
  */
 
 /**
@@ -18,6 +19,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
+import { coreVersionAtLeast } from '../../config/wp-cli';
 import { ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
 
 // Parent "+ New" dropdown node in the admin bar; only this spec needs it.
@@ -94,6 +96,15 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 
 		expect( body ).toContain( 'rel="https://api.w.org/"' );
 		expect( body ).toContain( 'application/json+oembed' );
+	} );
+
+	test( 'the X-Pingback header is absent', async ( { request } ) => {
+		test.skip( ! ( await coreVersionAtLeast( '6.2' ) ), 'Core sends it directly before 6.2.' );
+
+		const response = await request.get( seededPage.permalink );
+
+		expect( response.status() ).toBe( 200 );
+		expect( response.headers()[ 'x-pingback' ] ).toBeUndefined();
 	} );
 } );
 

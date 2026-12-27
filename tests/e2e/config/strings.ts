@@ -1,7 +1,8 @@
 /**
- * User-facing strings a spec asserts against, fetched from the plugin's own
- * source via `dwpb-test/v1/strings` instead of duplicated as literals, so a
- * wording change can't silently desync the suite. Memoized per run.
+ * User-facing strings a spec asserts against, fetched from
+ * `dwpb-test/v1/strings` so each one is written down once. The fixture holds
+ * hand-copied text: change it there when the plugin's wording changes.
+ * Memoized per run.
  *
  * @see tests/e2e/fixtures/dwpb-test-api.php
  */
