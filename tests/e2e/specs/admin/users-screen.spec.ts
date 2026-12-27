@@ -1,19 +1,6 @@
-/**
- * The Users list table (`users.php`), default plugin state.
- *
- * `user_row_actions()` unsets the `view` row action only when
- * `dwpb_disable_author_archives` is true — false by default, so `view`
- * stays.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { userRowLocator } from '../../config/admin';
 import { pluginStrings } from '../../config/strings';
 
@@ -29,7 +16,6 @@ test.describe( 'admin: users screen (default state)', () => {
 
 		await expect( page.locator( '#posts' ) ).toHaveCount( 0 );
 
-		// The new column's header id is the post type slug itself ('page').
 		await expect( page.locator( 'th#page' ) ).toHaveText( strings.users_pages_column_label );
 	} );
 
@@ -55,7 +41,7 @@ test.describe( 'admin: users screen (default state)', () => {
 
 		await admin.visitAdminPage( 'users.php' );
 
-		// Row actions are hidden until hover, so assert presence, not visibility.
+		// Row actions are hidden until hover.
 		const viewAction = userRowLocator( page, me.id ).locator( '.row-actions .view a' );
 
 		await expect( viewAction ).toHaveCount( 1 );

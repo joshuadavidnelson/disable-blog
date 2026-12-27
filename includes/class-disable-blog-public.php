@@ -151,15 +151,11 @@ class Disable_Blog_Public {
 	/**
 	 * Determine if the current request is a category archive.
 	 *
-	 * `is_category()` alone is unreliable: if 'post' is the only post type
-	 * using the 'category' taxonomy, `modify_taxonomies_arguments()` strips
-	 * its `query_var`, so `is_category()` stays false even though the
-	 * rewrite already matched a category URL. Falls back to the raw
-	 * `category_name`/`cat` query vars, but only when `get_queried_object()`
-	 * is empty -- otherwise a request that legitimately resolved elsewhere
-	 * with an incidental `?cat=` (e.g. `page_for_posts`) would match too.
-	 * Feed requests are excluded so `do_feed()`'s later `dwpb_redirect_feeds`
-	 * filter still gets a chance to run.
+	 * When only posts use categories, the taxonomy has no query var, so
+	 * is_category() is false on a category URL. The raw query vars count only
+	 * without a queried object, because any other page can have `?cat=` in its
+	 * address too. Feeds are left to disable_feed(), which has its own redirect
+	 * filter.
 	 *
 	 * @since 0.5.7
 	 * @return bool
@@ -179,13 +175,8 @@ class Disable_Blog_Public {
 	/**
 	 * Determine if the current request is a post_tag archive.
 	 *
-	 * Unlike 'category', WP_Query resolves `tag`/`tag_id` through a hardcoded
-	 * path rather than the generic per-taxonomy query_var loop that
-	 * {@see self::is_category_archive_request()} works around, so `is_tag()`
-	 * alone is reliable here. The raw query vars and feed exclusion are still
-	 * checked for symmetry and to catch a `tag_id` request `is_tag()` might
-	 * miss, but since `is_tag()` already resolves true on a tag feed, that
-	 * branch is effectively unreachable for real tag requests.
+	 * WordPress recognizes tags without the taxonomy's query var, so is_tag()
+	 * usually suffices. The raw query vars are for a `tag_id` that is_tag() may miss.
 	 *
 	 * @since 0.5.7
 	 * @return bool
@@ -295,8 +286,6 @@ class Disable_Blog_Public {
 	 *
 	 * @since 0.1.0
 	 * @since 0.4.0 add $is_comment_feed variable to feeds and check $is_comment_feed prior to redirect.
-	 * @since 0.5.7 identify post feeds with is_post_feed_request(), which also catches
-	 *              query-string feed URLs on a site with a static front page.
 	 * @param bool $is_comment_feed true if a comment feed.
 	 * @return void
 	 */
@@ -370,13 +359,11 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * Determine if the current feed request is for the site's main 'post'
-	 * feed (e.g. `/feed/` or `/?feed=rss2`), as opposed to a feed scoped to
-	 * a specific singular object or another post type.
+	 * Determine if the current request is for a feed of posts, not one of a single
+	 * page or another post type.
 	 *
-	 * Reads $wp->query_vars (the raw request) rather than $post or $wp_query,
-	 * because a static front page makes WP_Query substitute that page into
-	 * $post even for a plain query-string feed request.
+	 * Reads the raw request, because WordPress puts a static front page into $post
+	 * even when the request is for a feed.
 	 *
 	 * @since 0.5.7
 	 * @global WP $wp The WordPress environment instance for the current request.
@@ -390,8 +377,6 @@ class Disable_Blog_Public {
 			return false;
 		}
 
-		// Any of these present means the request names a specific singular
-		// object (or attachment), not the general 'post' listing feed.
 		$singular_query_vars = array( 'p', 'name', 'pagename', 'page_id', 'attachment', 'attachment_id' );
 
 		foreach ( $singular_query_vars as $var ) {
@@ -400,7 +385,7 @@ class Disable_Blog_Public {
 			}
 		}
 
-		// No post type specified in the request means WP_Query defaults to 'post'.
+		// WordPress defaults to posts.
 		$queried_post_type = isset( $wp->query_vars['post_type'] ) ? $wp->query_vars['post_type'] : '';
 
 		if ( empty( $queried_post_type ) ) {
@@ -491,14 +476,12 @@ class Disable_Blog_Public {
 	 * Get the XML-RPC methods to disable.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 includes 'wp.deleteCategory' and omits the 'system.*' methods,
-	 *              which this filter cannot disable.
 	 * @return array|bool
 	 */
 	private function get_disabled_xmlrpc_methods() {
 
-		// The methods to remove. 'system.*' methods are intentionally omitted:
-		// IXR_Server re-registers them after this filter runs, so removing them here is a no-op.
+		// 'system.*' methods can't be removed here, because IXR_Server adds them back
+		// after this filter runs.
 		$methods_to_remove = array(
 			'wp.getUsersBlogs',
 			'wp.newPost',
@@ -547,10 +530,9 @@ class Disable_Blog_Public {
 		/**
 		 * Filter the methods being disabled by the plugin.
 		 *
-		 * Return false to disable this functionality entirely and keep all methods in place.
-		 *
-		 * Note that WordPress 7.1 removes `pingback.ping` itself on any non-production
-		 * environment, so that one method stays gone there regardless of this filter.
+		 * Return false to disable this functionality entirely and keep all methods in
+		 * place. WordPress 7.1 removes `pingback.ping` itself outside production,
+		 * whatever this filter returns.
 		 *
 		 * @since 0.5.0
 		 * @param array $methods_to_remove an array of all the XMLRPC methods to disable.
@@ -586,12 +568,10 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * Fallback removal of the X-Pingback header for WordPress versions where
-	 * it bypasses the 'wp_headers' filter used by filter_wp_headers().
+	 * Remove the X-Pingback header where it bypasses filter_wp_headers().
 	 *
-	 * Core before 6.2 sends X-Pingback from `WP::handle_404()` with a direct
-	 * header() call. Hooked on 'wp' (not 'send_headers') so this runs after
-	 * handle_404() and can remove it.
+	 * WordPress before 6.2 sends it with header() in `WP::handle_404()`, so this
+	 * runs on 'wp', which fires after that.
 	 *
 	 * @since 0.5.7
 	 * @see Disable_Blog_Public::filter_wp_headers()
@@ -600,7 +580,7 @@ class Disable_Blog_Public {
 	public function remove_pingback_header_fallback() {
 
 		/**
-		 * Same toggle used by filter_wp_headers().
+		 * This filter is documented in filter_wp_headers().
 		 *
 		 * @since 0.4.0
 		 * @param bool $bool True to disable the header, false to keep it.
@@ -694,12 +674,9 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * 404 sitemap sub-file requests for providers this plugin has removed entirely.
+	 * Send a 404 for the sitemap of a provider this plugin has removed.
 	 *
-	 * Before WordPress 7.1.1, core returns without a 404 when a requested
-	 * provider is not registered (e.g. 'users', removed via
-	 * wp_author_sitemaps()), so the request falls through to the normal
-	 * template. From 7.1.1 core 404s it itself.
+	 * Before 7.1.1, WordPress shows a normal page there instead.
 	 *
 	 * @since 0.5.7
 	 * @return void
@@ -708,14 +685,13 @@ class Disable_Blog_Public {
 
 		$sitemap = get_query_var( 'sitemap', '' );
 
-		// Bail on non-sitemap requests, and on 'index' (core's own sitemap-index
-		// route), which isn't a provider name and must stay excluded from the check below.
+		// 'index' is the list of sitemaps, not a provider.
 		if ( empty( $sitemap ) || 'index' === $sitemap ) {
 			return;
 		}
 
 		/**
-		 * Toggle 404-ing sitemap sub-files for providers this plugin has removed.
+		 * Filter whether the sitemap of a removed provider returns a 404.
 		 *
 		 * @since 0.5.7
 		 * @param bool $bool True to 404 removed sitemap providers, defaults to true.
@@ -735,8 +711,7 @@ class Disable_Blog_Public {
 
 		$providers = $server->registry->get_providers();
 
-		// The provider is still registered (e.g. 'posts', 'taxonomies'), so
-		// let core handle it -- it already 404s an unknown subtype on its own.
+		// WordPress handles the providers that are still registered.
 		if ( isset( $providers[ $sitemap ] ) ) {
 			return;
 		}

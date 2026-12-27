@@ -1,30 +1,12 @@
 /**
- * Redirect assertions against the request layer, never against browser
- * navigation — Chromium caches 301s aggressively and can keep serving a
- * stale redirect to `page.goto()` after Reading settings change mid-suite,
- * where a plain `request.get()` with redirect-following disabled always
- * reads what WordPress actually sent back.
- *
- * The `Location` header is compared exactly, with no trailing-slash
- * normalization: page redirects target the site root *with* a slash
- * (`get_permalink( page_on_front )`), feed redirects target it *without*
- * one (`home_url()`) — both correct, so don't trim or append a slash
- * anywhere in this file.
+ * Redirects are checked on the raw response, because Chromium caches 301s and
+ * can replay an old one. `Location` is compared exactly: page redirects end in
+ * a slash and feed redirects don't, and both are correct.
  */
 
 import { expect } from '@playwright/test';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 
-/**
- * Assert that requesting `from` returns exactly `status`, with a `Location`
- * header exactly equal to `to`. Issued with redirect-following disabled, to
- * inspect the redirect response itself rather than wherever it leads.
- *
- * @param request Playwright API request context (the `request` fixture, or `context.request`).
- * @param from    URL (relative or absolute) to request.
- * @param to      Exact expected `Location` header value. Compared verbatim — see the file docblock on trailing slashes.
- * @param status  Expected HTTP status. Defaults to `301`.
- */
 export async function expectRedirect(
 	request: APIRequestContext,
 	from: string,
@@ -48,17 +30,7 @@ export async function expectRedirect(
 	return response;
 }
 
-/**
- * Assert that requesting `url` returns exactly `status`.
- *
- * Also issued with redirect-following disabled, so an unexpected redirect
- * surfaces here as a status mismatch (e.g. expected 200, got 301) rather than
- * being silently followed to whatever page it targets.
- *
- * @param request Playwright API request context.
- * @param url     URL (relative or absolute) to request.
- * @param status  Expected HTTP status.
- */
+/** Doesn't follow redirects, so an unexpected one fails the status check. */
 export async function expectStatus(
 	request: APIRequestContext,
 	url: string,
@@ -79,13 +51,6 @@ export async function expectStatus(
 	return response;
 }
 
-/**
- * Assert that requesting `url` returns a plain `200` — i.e. that Disable
- * Blog is NOT redirecting it.
- *
- * @param request Playwright API request context.
- * @param url     URL (relative or absolute) to request.
- */
 export async function expectNoRedirect(
 	request: APIRequestContext,
 	url: string

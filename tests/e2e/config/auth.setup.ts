@@ -1,12 +1,6 @@
-/**
- * External dependencies
- */
 import { test as setup, expect } from '@playwright/test';
 import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { ADMIN_STORAGE_STATE, ROLE_USERS, storageStatePath } from './roles';
 import type { Role } from './roles';
 
@@ -15,12 +9,8 @@ interface UserRecord {
 }
 
 /**
- * Whether a REST failure means "that login is already taken".
- *
- * `RequestUtils.rest()` throws the parsed error body, so the WordPress error
- * code is on the thrown value.
- *
- * @param error Value thrown by a REST call.
+ * `RequestUtils.rest()` throws the parsed error body, so the code is on the
+ * thrown value.
  */
 function isExistingUserError( error: unknown ): boolean {
 	return (
@@ -31,13 +21,7 @@ function isExistingUserError( error: unknown ): boolean {
 }
 
 /**
- * Create the non-admin role users and persist a signed-in browser state for each.
- *
- * Runs as a Playwright setup project every browser project depends on, so a
- * spec can switch identity via
- * `test.use( { storageState: storageStatePath( 'editor' ) } )` without its own
- * login. Idempotent: existing users are reused, but storage state is always
- * refreshed so cookies are never stale.
+ * The storage state is refreshed on every run, so its cookies are never stale.
  */
 setup( 'create role users and store their authenticated state', async ( {
 	baseURL,
@@ -68,8 +52,8 @@ setup( 'create role users and store their authenticated state', async ( {
 					roles: user.roles,
 				} );
 			} catch ( error ) {
-				// The user exists but the listing missed it — carry on and
-				// refresh its storage state below. Anything else is real.
+				// The user exists but the listing missed it, so carry on and refresh its
+				// storage state.
 				if ( ! isExistingUserError( error ) ) {
 					throw error;
 				}
@@ -84,8 +68,8 @@ setup( 'create role users and store their authenticated state', async ( {
 
 		const storageState = await roleUtils.setupRest();
 
-		// A usable state has session cookies; anything else means the login
-		// silently failed and every spec using this role would be misleading.
+		// No cookies means the login failed without an error, which would mislead every
+		// spec that uses this role.
 		expect( storageState.cookies.length ).toBeGreaterThan( 0 );
 
 		await roleUtils.request.dispose();

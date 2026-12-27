@@ -19,29 +19,25 @@ jobs:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
     runs-on: "ubuntu-latest"
     timeout-minutes: 60
-    # Development WordPress (master) is upstream code that shouldn't
-    # block the rest of the test matrix if it fails.
+    # A failure in unreleased WordPress shouldn't block a pull request.
     continue-on-error: ${{ matrix.wp == 'master' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-        # .wp-env.json phpVersion - parity with local development.
+        # The PHP version of the local environment.
         - wp: "latest"
           php: "8.3"
-        # Top of the supported PHP range.
         - wp: "latest"
           php: "8.4"
-        # The bottom of the supported PHP+WP range.
+        # The oldest supported versions.
         - wp: "5.9"
           php: "7.4"
-        # Development WordPress, for early warning on upstream core changes.
         - wp: "master"
           php: "8.4"
 
     env:
-      # wp-env reads this on every invocation, see
-      # tests/bin/set-core-version.js.
+      # Read by wp-env.
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
 
     steps:
@@ -102,9 +98,8 @@ jobs:
     - name: "Browser suite"
       run: "npm run test:e2e"
 
-    # Always, not just on failure: a PHP notice or deprecation usually breaks
-    # no assertion, so on a green run it would otherwise never be seen — and
-    # catching those across PHP 7.4 to 8.4 is most of why this matrix exists.
+    # A PHP notice or deprecation usually breaks no assertion, so the log is
+    # checked after every run.
     - name: "Collect the WordPress debug log"
       if: always()
       continue-on-error: true

@@ -1,19 +1,6 @@
-/**
- * Redirect filters (`dwpb_redirect_front_end`, `dwpb_redirect_status_code`,
- * `dwpb_pass_query_string_on_redirect` + `dwpb_allowed_query_vars`,
- * `dwpb_front_end_redirect_url`), toggled via `setFilterOverrides()` rather
- * than plugin defaults. Assertions run request-layer, same reasoning as
- * `redirects.spec.ts`.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -57,7 +44,7 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 			dwpb_redirect_front_end: false,
 		} );
 
-		// Confirms the page actually rendered, not merely that the redirect vanished.
+		// Shows that the page rendered.
 		const response = await expectStatus( request, seededPost.permalink, 200 );
 		const body = await response.text();
 
@@ -76,8 +63,7 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 		request,
 		requestUtils,
 	} ) => {
-		// 200 is outside the 300-399 range get_redirect_status_code() allows,
-		// so it clamps back to 301 rather than passing 200 to wp_safe_redirect().
+		// 200 isn't a redirect status, so the plugin falls back to 301.
 		await setFilterOverrides( requestUtils, {
 			dwpb_redirect_status_code: 200,
 		} );
@@ -94,7 +80,6 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 			dwpb_allowed_query_vars: { set: [ 'utm_source' ] },
 		} );
 
-		// Allow-lists only 'utm_source'; 'evil' must be dropped.
 		await expectRedirect(
 			request,
 			`${ seededPost.permalink }?utm_source=x&evil=1`,
@@ -106,8 +91,6 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 		request,
 		requestUtils,
 	} ) => {
-		// homeUrl carries no trailing slash, so the target is a plain
-		// concatenation -- matches home_url( $path ) server-side.
 		const landingUrl = `${ homeUrl }${ LANDING_PATH }`;
 
 		await setFilterOverrides( requestUtils, {
