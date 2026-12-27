@@ -67,35 +67,9 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Forces dwpb_post_types_with_feature( $feature ) to return $return_value.
-	 *
-	 * wp_cache_get() returning ANY array (even an empty one) is a cache HIT as far as
-	 * dwpb_post_types_with_feature() is concerned -- it skips get_post_types()/
-	 * post_type_supports() entirely and passes the cached value straight to the
-	 * dwpb_post_types_supporting_{$feature} filter, whose reply IS the function's return
-	 * value regardless of what was "cached".
-	 *
-	 * @param string     $feature      The feature slug (e.g. 'comments').
-	 * @param array|bool $return_value The value dwpb_post_types_with_feature() should return.
-	 * @return void
-	 */
-	private function stub_feature_cache_hit( $feature, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
-		WP_Mock::userFunction( 'wp_cache_get' )
-			->with( "post-types-supporting-{$feature}", 'post-types-by-feature' )
-			->andReturn( array() );
-		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )
-			->with( array(), array() )
-			->reply( $return_value );
-	}
-
-	/**
 	 * Builds a $wpdb double whose get_results() answers $rows and whose ->comments /
 	 * ->posts table-name properties are set, exactly as get_comment_counts()'s SQL string
 	 * interpolation reads them.
-	 *
-	 * A plain declared class (rather than Mockery::mock()) so phpstan can see the
-	 * ->comments/->posts properties and the get_results() method for itself.
 	 *
 	 * @param array $rows The rows get_results() should return.
 	 * @return void
@@ -634,16 +608,7 @@ class AdminCommentsTest extends TestCase {
 	 * Makes the next `new WP_Query( $args )` call return an instance whose ->posts is
 	 * $posts, and records the constructor args into $captured_args by reference.
 	 *
-	 * Uses Mockery::mock( 'overload:WP_Query' ) rather than a same-named fixture class: a
-	 * real `class WP_Query` declared in tests/php/ would be picked up by phpstan.neon.dist's
-	 * directory scan and shadow the real WP_Query stub phpstan resolves from
-	 * szepeviktor/phpstan-wordpress when analysing includes/class-disable-blog-admin.php's own
-	 * WP_Query usage (see class-wp-post-stub.php's docblock for the same reasoning). An
-	 * overload mock is instead defined purely at runtime, so phpstan's static scan never sees
-	 * it -- but that also means the instance handed back for the ->posts assignment below is
-	 * only known to phpstan as Mockery\MockInterface, which declares no ->posts property.
-	 * There is no supported way to type that without the disallowed phpstan-mockery
-	 * extension; see this file's scoped phpstan.neon.dist ignores for the resulting errors.
+	 * An overload mock, so WP_Query exists only in the isolated process of the test using it.
 	 *
 	 * @param array      $posts         The posts array the query should report.
 	 * @param array|null $captured_args Set by reference to the args WP_Query was constructed with.
