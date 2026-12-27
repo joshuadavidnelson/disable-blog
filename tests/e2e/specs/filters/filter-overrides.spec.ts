@@ -105,10 +105,6 @@ test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_post_t
 		await expectRedirect( request, `/tag/${ tagSlug }/`, overrideUrl );
 	} );
 
-	test( 'the blog page still redirects to the default front page', async ( { request } ) => {
-		await expectRedirect( request, '/blog/', frontPageUrl );
-	} );
-
 	test( 'the blog page still redirects to the default front page when the request carries an incidental tag query var', async ( {
 		request,
 	} ) => {

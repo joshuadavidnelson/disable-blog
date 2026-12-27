@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// Inert without DWPB_TEST_FIXTURES: this mu-plugin also mounts on the :8888 dev site.
+// Inert outside the test site: only .wp-env.test.json defines DWPB_TEST_FIXTURES.
 if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }
@@ -45,10 +45,12 @@ function dwpb_test_api_default_category_id() {
 /**
  * Describe a post's status-relevant state for the /post-state route.
  *
- * @param int $post_id Post ID.
+ * @param WP_REST_Request $request Full request object.
  * @return array<string, mixed>|WP_Error
  */
-function dwpb_test_api_describe_post_state( $post_id ) {
+function dwpb_test_api_describe_post_state( WP_REST_Request $request ) {
+
+	$post_id = (int) $request['id'];
 	$post = get_post( $post_id );
 
 	if ( ! $post ) {
@@ -67,6 +69,27 @@ function dwpb_test_api_describe_post_state( $post_id ) {
 }
 
 /**
+ * Create a published page, or put an existing one back to its title and status.
+ *
+ * @param string $title Page title.
+ * @param string $slug  Page slug.
+ * @return int Page ID, 0 on failure.
+ */
+function dwpb_test_api_ensure_page( $title, $slug ) {
+	$page = get_page_by_path( $slug, OBJECT, 'page' );
+
+	return wp_insert_post(
+		array(
+			'ID'          => $page ? $page->ID : 0,
+			'post_title'  => $title,
+			'post_name'   => $slug,
+			'post_type'   => 'page',
+			'post_status' => 'publish',
+		)
+	);
+}
+
+/**
  * Idempotently seed the Home/Blog pages and the reading settings that point
  * at them. Safe to call again mid-run to self-heal a reading-settings change
  * made by another spec.
@@ -75,77 +98,8 @@ function dwpb_test_api_describe_post_state( $post_id ) {
  */
 function dwpb_test_api_setup() {
 
-	// Home page: create or fix status/title.
-	$home_page = get_page_by_path( 'home', OBJECT, 'page' );
-
-	if ( ! $home_page ) {
-		$home_id = wp_insert_post(
-			array(
-				'post_title'  => 'Home',
-				'post_name'   => 'home',
-				'post_type'   => 'page',
-				'post_status' => 'publish',
-			),
-			true
-		);
-
-		if ( is_wp_error( $home_id ) ) {
-			return $home_id;
-		}
-	} else {
-		$home_id = $home_page->ID;
-
-		if ( 'publish' !== $home_page->post_status || 'Home' !== $home_page->post_title ) {
-			$updated = wp_update_post(
-				array(
-					'ID'          => $home_id,
-					'post_title'  => 'Home',
-					'post_status' => 'publish',
-				),
-				true
-			);
-
-			if ( is_wp_error( $updated ) ) {
-				return $updated;
-			}
-		}
-	}
-
-	// Blog page: create or fix status/title.
-	$blog_page = get_page_by_path( 'blog', OBJECT, 'page' );
-
-	if ( ! $blog_page ) {
-		$blog_id = wp_insert_post(
-			array(
-				'post_title'  => 'Blog',
-				'post_name'   => 'blog',
-				'post_type'   => 'page',
-				'post_status' => 'publish',
-			),
-			true
-		);
-
-		if ( is_wp_error( $blog_id ) ) {
-			return $blog_id;
-		}
-	} else {
-		$blog_id = $blog_page->ID;
-
-		if ( 'publish' !== $blog_page->post_status || 'Blog' !== $blog_page->post_title ) {
-			$updated = wp_update_post(
-				array(
-					'ID'          => $blog_id,
-					'post_title'  => 'Blog',
-					'post_status' => 'publish',
-				),
-				true
-			);
-
-			if ( is_wp_error( $updated ) ) {
-				return $updated;
-			}
-		}
-	}
+	$home_id = dwpb_test_api_ensure_page( 'Home', 'home' );
+	$blog_id = dwpb_test_api_ensure_page( 'Blog', 'blog' );
 
 	update_option( 'show_on_front', 'page' );
 	update_option( 'page_on_front', $home_id );
@@ -322,11 +276,12 @@ function dwpb_test_api_reset_content() {
  * already-deleted id is not an error — it reports `deleted => false` with
  * HTTP 200, so a spec's own cleanup can't fail this route's teardown.
  *
- * @param int $post_id Post ID.
+ * @param WP_REST_Request $request Full request object.
  * @return array<string, mixed>
  */
-function dwpb_test_api_delete_post( $post_id ) {
+function dwpb_test_api_delete_post( WP_REST_Request $request ) {
 
+	$post_id = (int) $request['id'];
 	if ( ! get_post( $post_id ) ) {
 		return array(
 			'deleted' => false,
@@ -349,11 +304,12 @@ function dwpb_test_api_delete_post( $post_id ) {
  * only has to track ids. A missing/already-deleted id reports
  * `deleted => false` with HTTP 200, matching dwpb_test_api_delete_post().
  *
- * @param int $term_id Term ID.
+ * @param WP_REST_Request $request Full request object.
  * @return array<string, mixed>
  */
-function dwpb_test_api_delete_term( $term_id ) {
+function dwpb_test_api_delete_term( WP_REST_Request $request ) {
 
+	$term_id = (int) $request['id'];
 	$term = get_term( $term_id );
 
 	if ( ! $term instanceof WP_Term ) {
@@ -383,8 +339,8 @@ function dwpb_test_api_create_post( WP_REST_Request $request ) {
 
 	$post_args = array(
 		'post_title'  => (string) $request->get_param( 'title' ),
-		'post_status' => (string) $request->get_param( 'status' ),
-		'post_type'   => (string) $request->get_param( 'post_type' ),
+		'post_status' => (string) ( $request['status'] ?? 'publish' ),
+		'post_type'   => (string) ( $request['post_type'] ?? 'post' ),
 	);
 
 	if ( null !== $request->get_param( 'content' ) ) {
@@ -546,44 +502,6 @@ function dwpb_test_api_create_term( WP_REST_Request $request ) {
 }
 
 /**
- * User-facing strings asserted by specs, kept in one place so no spec ever
- * hardcodes plugin copy inline.
- *
- * Only `users_pages_column_label` is derived at runtime; the rest are
- * hand-copied literals that must be kept in sync manually, since the plugin
- * echoes/wp_die()s/localizes that copy inline rather than exposing an
- * accessor.
- *
- * @return array<string, string>
- */
-function dwpb_test_api_strings() {
-
-	// Mirrors Disable_Blog_Admin::manage_users_columns(), which sets the
-	// column header to the 'page' post type's own label object.
-	$page_type_object         = get_post_type_object( 'page' );
-	$users_pages_column_label = isset( $page_type_object->labels->name ) ? $page_type_object->labels->name : '';
-
-	return array(
-		// Disable_Blog_Admin::admin_notices(), the "no static front page" branch.
-		'no_front_page_notice'      => __( 'Disable Blog is not fully active until a static page is selected for the site\'s homepage.', 'disable-blog' ),
-		// Disable_Blog_Admin::admin_notices(), the "front page === posts page" branch.
-		'front_equals_posts_notice' => __( 'Disable Blog requires a homepage that is different from the post page. The "posts page" will be redirected to the homepage.', 'disable-blog' ),
-		// Disable_Blog_Admin::posts_page_notice().
-		'posts_page_edit_notice'    => __( 'You are currently editing the page that shows your latest posts, which is redirected to the homepage because the blog is disabled.', 'disable-blog' ),
-		// Disable_Blog_Admin::disable_press_this(). Not passed through __() in
-		// the plugin, so reproduced verbatim rather than translated.
-		'press_this_disabled'       => '"Press This" functionality has been disabled.',
-		// Disable_Blog_Admin::page_post_states().
-		'page_post_state'           => __( 'Redirected to the homepage', 'disable-blog' ),
-		// Disable_Blog_Admin::manage_users_columns().
-		'users_pages_column_label'  => $users_pages_column_label,
-		// Disable_Blog_Admin::customizer_scripts(), localized as
-		// `dwpbCustomizer.homepageSettingsText`.
-		'homepage_settings_text'    => __( 'You can choose what\'s displayed on the homepage of your site. To set a static homepage, create or select the page below.', 'disable-blog' ),
-	);
-}
-
-/**
  * Report the widget classes currently registered with WordPress.
  *
  * `wp-admin/widgets.php` `wp_die()`s in this environment (the pinned theme
@@ -602,287 +520,47 @@ function dwpb_test_api_widget_state() {
 }
 
 /**
- * Register every dwpb-test/v1 route.
+ * Flush rewrite rules, e.g. after a spec changes the permalink structure directly.
+ *
+ * @return array<string, bool>
+ */
+function dwpb_test_api_flush_rewrites() {
+	flush_rewrite_rules( false );
+
+	return array( 'flushed' => true );
+}
+
+/**
+ * Register every dwpb-test/v1 route. Callbacks get the request and may return a WP_Error.
  *
  * @return void
  */
 function dwpb_test_api_register_routes() {
 
-	// Idempotently seed Home/Blog pages + reading settings.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/setup',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				$result = dwpb_test_api_setup();
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
+	$routes = array(
+		'/setup'                   => array( 'POST', 'dwpb_test_api_setup' ),
+		'/reset-content'           => array( 'POST', 'dwpb_test_api_reset_content' ),
+		'/post/(?P<id>\d+)'       => array( 'DELETE', 'dwpb_test_api_delete_post' ),
+		'/term/(?P<id>\d+)'       => array( 'DELETE', 'dwpb_test_api_delete_term' ),
+		'/create-post'             => array( 'POST', 'dwpb_test_api_create_post' ),
+		'/create-comment'          => array( 'POST', 'dwpb_test_api_create_comment' ),
+		'/create-term'             => array( 'POST', 'dwpb_test_api_create_term' ),
+		'/post-state/(?P<id>\d+)' => array( 'GET', 'dwpb_test_api_describe_post_state' ),
+		'/flush-rewrites'          => array( 'POST', 'dwpb_test_api_flush_rewrites' ),
+		'/reading-settings'        => array( 'POST', 'dwpb_test_api_set_reading_settings' ),
+		'/widgets'                 => array( 'GET', 'dwpb_test_api_widget_state' ),
 	);
 
-	// Full spec-content wipe: posts, non-Home/Blog pages, comments, non-default terms.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/reset-content',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				$result = dwpb_test_api_reset_content();
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Force-delete a single post/page by id; idempotent, see function docblock.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/post/(?P<id>\d+)',
-		array(
-			'methods'             => 'DELETE',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_delete_post( (int) $request['id'] ) );
-			},
-		)
-	);
-
-	// Force-delete a single term (any taxonomy) by id; idempotent, see function docblock.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/term/(?P<id>\d+)',
-		array(
-			'methods'             => 'DELETE',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_delete_term( (int) $request['id'] ) );
-			},
-		)
-	);
-
-	// Create a post via wp_insert_post(); core REST's /wp/v2/posts is disabled by the plugin.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-post',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'title'          => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'status'         => array(
-					'type'    => 'string',
-					'default' => 'publish',
-				),
-				'content'        => array(
-					'type' => 'string',
-				),
-				'author'         => array(
-					'type' => 'integer',
-				),
-				'comment_status' => array(
-					'type' => 'string',
-				),
-				'ping_status'    => array(
-					'type' => 'string',
-				),
-				'post_type'      => array(
-					'type'    => 'string',
-					'default' => 'post',
-				),
-				'post_date'      => array(
-					'type' => 'string',
-				),
-				'categories'     => array(
-					'type'  => 'array',
-					'items' => array( 'type' => 'integer' ),
-				),
-				'tags'           => array(
-					'type'  => 'array',
-					'items' => array( 'type' => 'integer' ),
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_post( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Create a comment via wp_insert_comment().
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-comment',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'post_id'      => array(
-					'required' => true,
-					'type'     => 'integer',
-				),
-				'content'      => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-				'approved'     => array(
-					'type'    => 'boolean',
-					'default' => true,
-				),
-				'author_name'  => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-				'author_email' => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_comment( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Create a category/post_tag term, optionally assigned to a post.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-term',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'taxonomy'  => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'name'      => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'assign_to' => array(
-					'type' => 'integer',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_term( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Read a post's status-relevant state.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/post-state/(?P<id>\d+)',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_describe_post_state( (int) $request['id'] );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	// Flush rewrite rules, e.g. after a spec changes the permalink structure directly.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/flush-rewrites',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				flush_rewrite_rules( false );
-
-				return rest_ensure_response( array( 'flushed' => true ) );
-			},
-		)
-	);
-
-	// Set reading settings directly; core REST's /wp/v2/settings doesn't expose these keys on WP 5.9.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/reading-settings',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'show_on_front'  => array(
-					'type' => 'string',
-				),
-				'page_on_front'  => array(
-					'type' => 'integer',
-				),
-				'page_for_posts' => array(
-					'type' => 'integer',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_set_reading_settings( $request ) );
-			},
-		)
-	);
-
-	// User-facing strings asserted by specs, read straight from the plugin source.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/strings',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_strings() );
-			},
-		)
-	);
-
-	// Registered widget classes; see dwpb_test_api_widget_state().
-	register_rest_route(
-		'dwpb-test/v1',
-		'/widgets',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_widget_state() );
-			},
-		)
-	);
+	foreach ( $routes as $route => $handler ) {
+		register_rest_route(
+			'dwpb-test/v1',
+			$route,
+			array(
+				'methods'             => $handler[0],
+				'permission_callback' => 'dwpb_test_api_can_manage',
+				'callback'            => $handler[1],
+			)
+		);
+	}
 }
 add_action( 'rest_api_init', 'dwpb_test_api_register_routes' );

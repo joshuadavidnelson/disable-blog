@@ -164,9 +164,9 @@ export async function setReadingSettings(
 		method: 'POST',
 		path: `/${ TEST_API }/reading-settings`,
 		data: {
-			...( undefined !== args.showOnFront && { show_on_front: args.showOnFront } ),
-			...( undefined !== args.pageOnFront && { page_on_front: args.pageOnFront } ),
-			...( undefined !== args.pageForPosts && { page_for_posts: args.pageForPosts } ),
+			show_on_front: args.showOnFront,
+			page_on_front: args.pageOnFront,
+			page_for_posts: args.pageForPosts,
 		},
 	} );
 
@@ -235,21 +235,15 @@ export async function seedPost(
 		path: `/${ TEST_API }/create-post`,
 		data: {
 			title: args.title,
-			...( undefined !== args.status && { status: args.status } ),
-			...( undefined !== args.content && { content: args.content } ),
-			...( undefined !== args.author && { author: args.author } ),
-			...( undefined !== args.commentStatus && {
-				comment_status: args.commentStatus,
-			} ),
-			...( undefined !== args.pingStatus && {
-				ping_status: args.pingStatus,
-			} ),
-			...( undefined !== args.postType && { post_type: args.postType } ),
-			...( undefined !== args.postDate && { post_date: args.postDate } ),
-			...( undefined !== args.categories && {
-				categories: args.categories,
-			} ),
-			...( undefined !== args.tags && { tags: args.tags } ),
+			status: args.status,
+			content: args.content,
+			author: args.author,
+			comment_status: args.commentStatus,
+			ping_status: args.pingStatus,
+			post_type: args.postType,
+			post_date: args.postDate,
+			categories: args.categories,
+			tags: args.tags,
 		},
 	} );
 
@@ -296,16 +290,12 @@ export async function seedPage(
 		data: {
 			title: args.title,
 			status: args.status ?? 'publish',
-			...( undefined !== args.content && { content: args.content } ),
-			...( undefined !== args.author && { author: args.author } ),
-			...( undefined !== args.commentStatus && {
-				comment_status: args.commentStatus,
-			} ),
-			...( undefined !== args.pingStatus && {
-				ping_status: args.pingStatus,
-			} ),
-			...( undefined !== args.parent && { parent: args.parent } ),
-			...( undefined !== args.date && { date: args.date } ),
+			content: args.content,
+			author: args.author,
+			comment_status: args.commentStatus,
+			ping_status: args.pingStatus,
+			parent: args.parent,
+			date: args.date,
 		},
 	} );
 
@@ -341,14 +331,10 @@ export async function seedComment(
 		path: `/${ TEST_API }/create-comment`,
 		data: {
 			post_id: args.postId,
-			...( undefined !== args.content && { content: args.content } ),
-			...( undefined !== args.approved && { approved: args.approved } ),
-			...( undefined !== args.authorName && {
-				author_name: args.authorName,
-			} ),
-			...( undefined !== args.authorEmail && {
-				author_email: args.authorEmail,
-			} ),
+			content: args.content,
+			approved: args.approved,
+			author_name: args.authorName,
+			author_email: args.authorEmail,
 		},
 	} );
 }
@@ -381,7 +367,7 @@ export async function seedTerm(
 		data: {
 			taxonomy: args.taxonomy,
 			name: args.name,
-			...( undefined !== args.assignTo && { assign_to: args.assignTo } ),
+			assign_to: args.assignTo,
 		},
 	} );
 

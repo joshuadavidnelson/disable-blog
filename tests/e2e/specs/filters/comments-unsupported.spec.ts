@@ -37,18 +37,18 @@ test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_commen
 		await resetFilterOverrides( requestUtils );
 	} );
 
-	test( 'the Comments menu is removed', async ( { admin, page } ) => {
+	test( 'the Comments menu and Discussion settings submenu are removed', async ( {
+		admin,
+		page,
+	} ) => {
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		await expect( page.locator( MENU_COMMENTS ) ).toHaveCount( 0 );
-		await expect( page.locator( MENU_PAGES ) ).toBeVisible();
-	} );
+		await expect.soft( page.locator( MENU_COMMENTS ) ).toHaveCount( 0 );
+		await expect.soft( menuLink( page, 'options-discussion.php' ) ).toHaveCount( 0 );
 
-	test( 'the Discussion settings submenu is removed', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
-
-		await expect( menuLink( page, 'options-discussion.php' ) ).toHaveCount( 0 );
-		await expect( page.locator( MENU_SETTINGS ) ).toBeVisible();
+		// Controls: the rest of the menu is untouched.
+		await expect.soft( page.locator( MENU_PAGES ) ).toBeVisible();
+		await expect.soft( page.locator( MENU_SETTINGS ) ).toBeVisible();
 	} );
 
 	test( 'the admin-bar comments bubble is removed', async ( { admin, page } ) => {

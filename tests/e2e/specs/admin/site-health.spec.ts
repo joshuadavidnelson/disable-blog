@@ -23,7 +23,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
  * Internal dependencies
  */
 import { adminUrl } from '../../config/admin';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: site health (default state)', () => {
 	test( 'the REST API check passes', async ( { admin, page } ) => {
@@ -58,15 +58,13 @@ test.describe( 'admin: site health (default state)', () => {
 		).toHaveCount( 0 );
 	} );
 
-	test( 'Press This is disabled', async ( { request, requestUtils } ) => {
-		const strings = await pluginStrings( requestUtils );
-
+	test( 'Press This is disabled', async ( { request } ) => {
 		const response = await request.get( adminUrl( 'press-this.php' ), { maxRedirects: 0 } );
 
 		// wp_die() with no $args defaults to a 500.
 		expect( response.status() ).toBe( 500 );
 
 		const body = await response.text();
-		expect( body ).toContain( strings.press_this_disabled );
+		expect( body ).toContain( STRINGS.press_this_disabled );
 	} );
 } );

@@ -21,7 +21,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
  */
 import { setReadingSettings } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 /**
  * A selector `customizer_styles()` hides only when `has_front_page()` is
@@ -75,16 +75,13 @@ test.describe( 'admin: customizer scripts (default state)', () => {
 	test( 'the customizer script and its localized homepage-settings text are enqueued', async ( {
 		admin,
 		page,
-		requestUtils,
 	} ) => {
 		await admin.visitAdminPage( 'customize.php' );
 
 		const content = await page.content();
-		const strings = await pluginStrings( requestUtils );
-
 		expect( content ).toContain( CUSTOMIZER_SCRIPT_SRC );
 		expect( content ).toContain( 'dwpbCustomizer' );
-		expect( content ).toContain( strings.homepage_settings_text );
+		expect( content ).toContain( STRINGS.homepage_settings_text );
 	} );
 
 	test( 'control: neither is enqueued on an unrelated admin screen', async ( { admin, page } ) => {

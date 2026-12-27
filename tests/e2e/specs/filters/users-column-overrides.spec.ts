@@ -4,10 +4,7 @@
  * Their `dpwb_` prefix is how the plugin spells them, unlike the `dwpb_` it
  * uses everywhere else.
  *
- * Each pair below is proven with the generic filter-override mechanism
- * (whose security guard allows both the `dwpb_` and `dpwb_` prefixes) plus a
- * control test confirming the un-overridden default, so the override
- * assertions can't pass vacuously.
+ * `admin/users-screen.spec.ts` covers the default: no Posts column, a Pages one.
  */
 
 /**
@@ -27,52 +24,18 @@ test.afterEach( async ( { requestUtils } ) => {
 	await resetFilterOverrides( requestUtils );
 } );
 
-test.describe( 'filters: dpwb_disable_user_post_column (users.php Posts column)', () => {
-	test( 'control: the Posts column is removed with no override', async ( {
-		admin,
-		page,
-	} ) => {
-		await admin.visitAdminPage( 'users.php' );
-
-		await expect( page.locator( '#posts' ) ).toHaveCount( 0 );
+test( 'filters: the users.php Posts and Pages columns can be swapped back', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	await setFilterOverrides( requestUtils, {
+		dpwb_disable_user_post_column: false,
+		dpwb_create_user_page_column: false,
 	} );
 
-	test( 'the filter keeps the Posts column when false', async ( {
-		admin,
-		page,
-		requestUtils,
-	} ) => {
-		await setFilterOverrides( requestUtils, {
-			dpwb_disable_user_post_column: false,
-		} );
+	await admin.visitAdminPage( 'users.php' );
 
-		await admin.visitAdminPage( 'users.php' );
-
-		await expect( page.locator( '#posts' ) ).toHaveCount( 1 );
-	} );
-} );
-
-test.describe( 'filters: dpwb_create_user_{$post_type}_column (users.php Pages column)', () => {
-	test( 'control: the Pages column is present with no override', async ( {
-		admin,
-		page,
-	} ) => {
-		await admin.visitAdminPage( 'users.php' );
-
-		await expect( page.locator( 'th#page' ) ).toHaveCount( 1 );
-	} );
-
-	test( 'the filter removes the Pages column when false', async ( {
-		admin,
-		page,
-		requestUtils,
-	} ) => {
-		await setFilterOverrides( requestUtils, {
-			dpwb_create_user_page_column: false,
-		} );
-
-		await admin.visitAdminPage( 'users.php' );
-
-		await expect( page.locator( 'th#page' ) ).toHaveCount( 0 );
-	} );
+	await expect.soft( page.locator( '#posts' ) ).toHaveCount( 1 );
+	await expect.soft( page.locator( 'th#page' ) ).toHaveCount( 0 );
 } );

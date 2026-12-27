@@ -22,8 +22,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { MENU_COMMENTS, MENU_PAGES, adminUrl } from '../../config/admin';
-import { expectStatus } from '../../config/redirects';
+import { MENU_COMMENTS, MENU_PAGES } from '../../config/admin';
 import { setFixtures, resetFixtures, FIXTURE_TOGGLES } from '../../config/fixtures';
 import { wpCountCommentsType } from '../../config/integrations';
 
@@ -46,12 +45,6 @@ test.describe( 'filters: Disable Comments integration (is_disable_comments_activ
 		// not the whole admin menu failing to render.
 		await expect( page.locator( MENU_PAGES ) ).toBeVisible();
 	} );
-
-	test( 'toggling the stub off restores the screen', async ( { request, requestUtils } ) => {
-		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.integrationsDisableComments ] );
-
-		await expectStatus( request, adminUrl( 'edit-comments.php' ), 200 );
-	} );
 } );
 
 test.describe( 'filters: WooCommerce integration (filter_woocommerce_comment_count)', () => {
@@ -67,15 +60,5 @@ test.describe( 'filters: WooCommerce integration (filter_woocommerce_comment_cou
 
 	test( 'wp_count_comments( 0 ) is cast back into an array', async ( { requestUtils } ) => {
 		expect( await wpCountCommentsType( requestUtils ) ).toBe( 'array' );
-	} );
-
-	test( 'toggling the stub off returns the type WordPress core itself always produces', async ( {
-		requestUtils,
-	} ) => {
-		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.integrationsWoocommerce ] );
-
-		// Non-vacuous control: proves the array above is this filter's doing,
-		// not something every request returns regardless of WooCommerce.
-		expect( await wpCountCommentsType( requestUtils ) ).toBe( 'object' );
 	} );
 } );

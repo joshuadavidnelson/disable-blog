@@ -69,77 +69,6 @@ export type FilterOverrideValue =
 	| RemoveFilterOverride;
 
 /**
- * Every `dwpb_`/`dpwb_` filter name this suite has a reason to name, grouped
- * by the `includes/` file that fires it. Literal names are copied straight
- * from that file's `apply_filters()` call; the
- * ones built by string concatenation (`'dwpb_redirect_' . $filtername`,
- * `'dwpb_' . $function`, `"dwpb_disable_{$metabox_id}"`,
- * `"dpwb_create_user_{$post_type}_column"`) are spelled out here as the
- * concrete instances that loop produces, not the template.
- *
- * Not exhaustive — `dpwb_create_user_{$post_type}_column` fires once per
- * post type `user_column_post_types()` reports, and only the `page` instance
- * this suite exercises is listed. Add an entry here when a spec needs a hook
- * that isn't yet one.
- */
-export const KNOWN_HOOKS = [
-	// includes/class-disable-blog-admin.php
-	'dpwb_disable_user_post_column',
-	'dpwb_create_user_page_column', // "dpwb_create_user_{$post_type}_column", post_type = 'page'
-	'dwpb_admin_user_post_types',
-	'dwpb_admin_redirect_url',
-	'dwpb_redirect_admin',
-	'dwpb_redirect_admin_post', // 'dwpb_' . 'redirect_admin_' . 'post'
-	'dwpb_redirect_admin_edit',
-	'dwpb_redirect_admin_post_new',
-	'dwpb_redirect_admin_edit_tags',
-	'dwpb_redirect_admin_edit_comments',
-	'dwpb_redirect_admin_options_discussion',
-	'dwpb_redirect_admin_options_writing',
-	'dwpb_menu_pages_to_remove',
-	'dwpb_menu_subpages_to_remove',
-	'dwpb_remove_options_writing',
-	'dwpb_disable_dashboard_quick_press', // "dwpb_disable_{$metabox_id}", metabox_id = 'dashboard_quick_press'
-	'dwpb_disable_dashboard_activity', // same loop, metabox_id = 'dashboard_activity'
-	'dwpb_unregister_widgets',
-
-	// includes/class-disable-blog-functions.php
-	'dwpb_pass_query_string_on_redirect',
-	'dwpb_allowed_query_vars',
-	'dwpb_redirect_status_code',
-	'dwpb_author_archive_post_types',
-	'dwpb_disable_author_archives',
-	'dwpb_disable_feed',
-
-	// includes/class-disable-blog-public.php
-	'dwpb_redirect_post', // 'dwpb_redirect_' . 'post'
-	'dwpb_redirect_post_tag_archive',
-	'dwpb_redirect_category_archive',
-	'dwpb_redirect_blog_page',
-	'dwpb_redirect_date_archive',
-	'dwpb_redirect_author_archive',
-	'dwpb_redirect_front_end',
-	'dwpb_front_end_redirect_url',
-	'dwpb_redirect_feeds',
-	'dwpb_feed_message',
-	'dwpb_feed_die_message',
-	'dwpb_disabled_xmlrpc_methods',
-	'dwpb_remove_pingback_header',
-	'dwpb_disable_user_sitemap',
-
-	// includes/functions.php
-	'dwpb_taxonomy_support',
-	'dwpb_post_types_supporting_comments', // "dwpb_post_types_supporting_{$feature}", feature = 'comments'
-] as const;
-
-/**
- * A filter name from {@link KNOWN_HOOKS}, for autocomplete — see
- * {@link FilterOverrides} for why an arbitrary string is still accepted
- * alongside it.
- */
-export type KnownHook = ( typeof KNOWN_HOOKS )[ number ];
-
-/**
  * Map of hook name to override spec. Keys must start with `dwpb_` or the
  * plugin's own `dpwb_` typo-prefix (see `"dpwb_create_user_{$post_type}_column"`
  * in class-disable-blog-admin.php) — the fixture silently skips anything
@@ -149,9 +78,7 @@ export type KnownHook = ( typeof KNOWN_HOOKS )[ number ];
  * keeps a plain string assignable too — the fixture reaches hooks (like the
  * per-post-type ones above) this file doesn't enumerate.
  */
-export type FilterOverrides = Partial<
-	Record< KnownHook | ( string & {} ), FilterOverrideValue >
->;
+export type FilterOverrides = Record< string, FilterOverrideValue >;
 
 /**
  * Set one or more filter overrides, via a single `PUT /wp/v2/settings`.
