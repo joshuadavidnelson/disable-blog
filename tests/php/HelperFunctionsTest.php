@@ -26,6 +26,20 @@ class HelperFunctionsTest extends TestCase {
 	}
 
 	/**
+	 * Matches only `false`. A plain ->with( false ) compares loosely, so it would also
+	 * accept an empty array.
+	 *
+	 * @return \Mockery\Matcher\Closure
+	 */
+	private function strict_false() {
+		return Mockery::on(
+			static function ( $value ) {
+				return false === $value;
+			}
+		);
+	}
+
+	/**
 	 * A Mockery argument matcher for an empty array, specifically -- Mockery's default
 	 * `with()` comparison is loose `==`, under which `array() == false` is true, so a bare
 	 * `array()` matcher would silently accept `false` too. Used wherever a call is expected
@@ -247,13 +261,10 @@ class HelperFunctionsTest extends TestCase {
 
 		WP_Mock::userFunction( 'post_type_supports' )->with( 'post', $feature )->andReturn( true );
 
-		// The empty result array is cached as-is; only the value returned to the caller
-		// (and passed to the filter below) is normalized to false. array() == false, so
-		// a plain ->with( array() ) would also accept a regression that cached false
-		// directly -- strict_empty_array() forces ===.
+		// False reads back as a cache miss, so an empty result is worked out again.
 		WP_Mock::userFunction( 'wp_cache_set' )
 			->once()
-			->with( 'post-types-supporting-comments', $this->strict_empty_array(), 'post-types-by-feature' );
+			->with( 'post-types-supporting-comments', $this->strict_false(), 'post-types-by-feature' );
 
 		$this->stub_post_types_supporting_filter( 'dwpb_post_types_supporting_comments', false, array(), false );
 
@@ -394,13 +405,10 @@ class HelperFunctionsTest extends TestCase {
 	public function test_post_types_with_tax_no_matches_returns_false() {
 		$this->stub_tax_cache_key_helpers( 'category' );
 		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
-		// The empty result array is cached as-is; only the value returned to the caller
-		// is normalized to false. array() == false, so a plain ->with( array() ) would
-		// also accept a regression that cached false directly -- strict_empty_array()
-		// forces ===.
+		// False reads back as a cache miss, so an empty result is worked out again.
 		WP_Mock::userFunction( 'wp_cache_set' )
 			->once()
-			->with( $this->tax_cache_key( 'category' ), $this->strict_empty_array(), 'post-types-by-tax' );
+			->with( $this->tax_cache_key( 'category' ), $this->strict_false(), 'post-types-by-tax' );
 
 		WP_Mock::userFunction( 'get_post_types' )
 			->once()
@@ -628,109 +636,79 @@ class HelperFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * The no-match case must return strictly `false`, not the empty array that gets
-	 * cached, on both a cache miss (the negative result is freshly computed) and the
-	 * following cache hit (that same empty array is read back from the cache) -- the
-	 * false-normalisation has to run on both paths for the documented array|bool
-	 * contract to hold. assertSame() is required here: `array() == false`, so
-	 * assertEquals() would not catch a regression that skips the normalisation.
-	 *
-	 * This also asserts what the filter actually RECEIVES as its first argument.
-	 * onFilter()->with() alone cannot tell false from array() apart -- safe_offset()
-	 * casts both to the same '' key -- so a WP_Mock\InvokedFilterValue responder is used
-	 * instead: it still gets invoked with the real arguments regardless of which key
-	 * matched, so the captured value reveals whatever the source actually passed in.
+	 * An empty result must not stick: the first lookup can run before custom post types
+	 * are registered, and a later one has to find them.
 	 *
 	 * @return void
 	 */
-	public function test_post_types_with_feature_no_matches_returns_false_not_array_on_cold_and_warm_cache() {
-		$feature             = 'comments';
-		$args                = array();
-		$seen_filter_values  = array();
+	public function test_post_types_with_feature_finds_a_post_type_registered_after_an_empty_lookup() {
+		$feature = 'comments';
+		$stored  = array();
 
 		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
-
-		// False (a real cache miss) on the first call, then the empty array the first
-		// call's wp_cache_set() stored (a real cache hit) on the second.
-		WP_Mock::userFunction( 'wp_cache_get' )
-			->twice()
-			->with( 'post-types-supporting-comments', 'post-types-by-feature' )
-			->andReturn( false, array() );
+		$this->stub_working_cache( $stored );
 
 		WP_Mock::userFunction( 'get_post_types' )
-			->once()
+			->twice()
 			->with( $this->strict_empty_array(), 'names' )
-			->andReturn( array( 'post' ) );
+			->andReturn( array( 'post' ), array( 'post', 'book' ) );
+		WP_Mock::userFunction( 'post_type_supports' )->andReturn( true );
 
-		WP_Mock::userFunction( 'post_type_supports' )->with( 'post', $feature )->andReturn( true );
+		$this->stub_post_types_supporting_filter( 'dwpb_post_types_supporting_comments', false, array(), false );
+		$this->stub_post_types_supporting_filter( 'dwpb_post_types_supporting_comments', array( 'book' ), array(), array( 'book' ) );
 
-		WP_Mock::userFunction( 'wp_cache_set' )
-			->once()
-			->with( 'post-types-supporting-comments', $this->strict_empty_array(), 'post-types-by-feature' );
-
-		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )
-			->with( false, $args )
-			->reply(
-				new WP_Mock\InvokedFilterValue(
-					function ( $value ) use ( &$seen_filter_values ) {
-						$seen_filter_values[] = $value;
-
-						return $value;
-					}
-				)
-			);
-
-		$cold_result = dwpb_post_types_with_feature( $feature, $args );
-		$warm_result = dwpb_post_types_with_feature( $feature, $args );
-
-		$this->assertFalse( $cold_result );
-		$this->assertFalse( $warm_result );
-		$this->assertSame( array( false, false ), $seen_filter_values );
+		$this->assertFalse( dwpb_post_types_with_feature( $feature ) );
+		$this->assertSame( array( 'book' ), dwpb_post_types_with_feature( $feature ) );
 	}
 
 	/**
-	 * Mirrors test_post_types_with_feature_no_matches_returns_false_not_array_on_cold_and_warm_cache():
-	 * the no-match case must return strictly `false`, not the empty array that gets
-	 * cached, on both a cache miss and the cache hit that reads that empty array back.
+	 * Mirrors test_post_types_with_feature_finds_a_post_type_registered_after_an_empty_lookup().
 	 *
 	 * @return void
 	 */
-	public function test_post_types_with_tax_no_matches_returns_false_not_array_on_cold_and_warm_cache() {
-		$taxonomy  = 'category';
-		$cache_key = $this->tax_cache_key( $taxonomy );
+	public function test_post_types_with_tax_finds_a_post_type_registered_after_an_empty_lookup() {
+		$taxonomy = 'category';
+		$stored   = array();
 
 		$this->stub_tax_cache_key_helpers( $taxonomy );
+		$this->stub_working_cache( $stored );
 
-		// False (a real cache miss) on the first call, then the empty array the first
-		// call's wp_cache_set() stored (a real cache hit) on the second.
-		WP_Mock::userFunction( 'wp_cache_get' )
-			->twice()
-			->with( $cache_key, 'post-types-by-tax' )
-			->andReturn( false, array() );
-
-		// Computed unconditionally on every call regardless of cache state (see the
-		// comment above get_post_types() in the source).
 		WP_Mock::userFunction( 'get_post_types' )
 			->twice()
 			->with( $this->strict_empty_array(), 'names' )
-			->andReturn( array( 'page' ) );
-
+			->andReturn( array( 'post' ), array( 'post', 'book' ) );
 		WP_Mock::userFunction( 'get_object_taxonomies' )
 			->once()
-			->with( 'page', 'names' )
-			->andReturn( array( 'post_tag' ) );
+			->with( 'book', 'names' )
+			->andReturn( array( 'category' ) );
 
-		WP_Mock::userFunction( 'wp_cache_set' )
-			->once()
-			->with( $cache_key, $this->strict_empty_array(), 'post-types-by-tax' );
+		$this->stub_taxonomy_support_filter( $taxonomy, array( 'post' ), array(), 'names', null );
+		$this->stub_taxonomy_support_filter( $taxonomy, array( 'post', 'book' ), array(), 'names', null );
 
-		$this->stub_taxonomy_support_filter( $taxonomy, array( 'page' ), array(), 'names', null );
+		$this->assertFalse( dwpb_post_types_with_tax( $taxonomy ) );
+		$this->assertSame( array( 'book' ), dwpb_post_types_with_tax( $taxonomy ) );
+	}
 
-		$cold_result = dwpb_post_types_with_tax( $taxonomy );
-		$warm_result = dwpb_post_types_with_tax( $taxonomy );
+	/**
+	 * Back wp_cache_get()/wp_cache_set() with an array, so a value one call stores is
+	 * what the next call reads.
+	 *
+	 * @param array $stored Where the cached values are kept.
+	 * @return void
+	 */
+	private function stub_working_cache( array &$stored ) {
+		WP_Mock::userFunction( 'wp_cache_get' )->andReturnUsing(
+			static function ( $key, $group ) use ( &$stored ) {
+				return isset( $stored[ $group ][ $key ] ) ? $stored[ $group ][ $key ] : false;
+			}
+		);
+		WP_Mock::userFunction( 'wp_cache_set' )->andReturnUsing(
+			static function ( $key, $value, $group ) use ( &$stored ) {
+				$stored[ $group ][ $key ] = $value;
 
-		$this->assertFalse( $cold_result );
-		$this->assertFalse( $warm_result );
+				return true;
+			}
+		);
 	}
 
 	/**
@@ -749,11 +727,11 @@ class HelperFunctionsTest extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
 
-		// The array's exact contents depend on whether the comparison below is strict,
-		// which is the very thing under test -- only the type is pinned down here.
+		// What is stored depends on whether the comparison below is strict, which is the
+		// very thing under test, so it is not pinned down here.
 		WP_Mock::userFunction( 'wp_cache_set' )
 			->once()
-			->with( $this->tax_cache_key( $taxonomy ), Mockery::type( 'array' ), 'post-types-by-tax' );
+			->with( $this->tax_cache_key( $taxonomy ), Mockery::any(), 'post-types-by-tax' );
 
 		WP_Mock::userFunction( 'get_post_types' )
 			->once()
