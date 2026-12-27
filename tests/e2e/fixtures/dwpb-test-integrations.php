@@ -23,7 +23,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// Inert without DWPB_TEST_FIXTURES: this mu-plugin also mounts on the :8888 dev site.
+// Inert outside the test site: only .wp-env.test.json defines DWPB_TEST_FIXTURES.
 if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }

@@ -2,7 +2,7 @@ name: "E2E Tests"
 
 on:
   # Every pull request, including ones into another feature branch: this is also
-  # the only check that `npm run env:start` works.
+  # the only check that wp-env still starts.
   pull_request: null
   workflow_dispatch: null
 
@@ -83,17 +83,17 @@ jobs:
         DWPB_WP_VERSION: "${{ matrix.wp }}"
       run: |
         npm run test:e2e:core-version -- "${DWPB_WP_VERSION}"
-        cat .wp-env.override.json || echo "No override written: latest stable."
+        cat .wp-env.test.override.json || echo "No override written: latest stable."
 
-    - name: "Start wp-env"
+    - name: "Start the test site"
       id: wp-env
       timeout-minutes: 30
-      run: "npm run env:start"
+      run: "npm run env:test -- start"
 
     - name: "Report the environment under test"
       run: |
-        npx wp-env run tests-cli -- wp core version
-        npx wp-env run tests-cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
+        npx wp-env --config=.wp-env.test.json run cli -- wp core version
+        npx wp-env --config=.wp-env.test.json run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
 
     - name: "Browser suite"
       run: "npm run test:e2e"
@@ -107,7 +107,7 @@ jobs:
       if: "${{ !cancelled() && steps.wp-env.outcome == 'success' }}"
       run: |
         mkdir -p artifacts
-        npx wp-env run tests-cli -- sh -c 'if [ -f /var/www/html/wp-content/debug.log ]; then cat /var/www/html/wp-content/debug.log; else echo "WordPress wrote no debug log."; fi' > artifacts/debug.log
+        npx wp-env --config=.wp-env.test.json run cli -- sh -c 'if [ -f /var/www/html/wp-content/debug.log ]; then cat /var/www/html/wp-content/debug.log; else echo "WordPress wrote no debug log."; fi' > artifacts/debug.log
         test -s artifacts/debug.log
         echo "Lines collected: $(wc -l < artifacts/debug.log)"
 

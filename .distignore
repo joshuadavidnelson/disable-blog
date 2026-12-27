@@ -15,6 +15,7 @@
 # Development tooling
 /.editorconfig
 /.wp-env.json
+/.wp-env.test.json
 /composer.json
 /composer.lock
 /package.json
@@ -25,6 +26,7 @@
 /playwright.config.ts
 /tsconfig.json
 /.wp-env.override.json
+/.wp-env.test.override.json
 
 # Test suites and e2e output
 /tests/
