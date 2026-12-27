@@ -1,25 +1,11 @@
 /**
- * The author-archive filter pair (`dwpb_disable_author_archives`,
- * `dwpb_author_archive_post_types`), toggled via `setFilterOverrides()`.
- * `dwpb_disable_author_archives` flips the author-archive redirect, the
- * users-screen "view" row action, and the `%author%` permalink tag.
- * `dwpb_author_archive_post_types` (paired with `cptEnabled`) scopes the
- * archive query to the 'news' CPT and re-enables the users sitemap.
- *
- * `wp_author_sitemaps()` disables the users sitemap when EITHER condition is
- * true; the CPT-backed describe block deliberately leaves
- * `dwpb_disable_author_archives` unset so its sitemap test isolates the
- * post-types-empty condition specifically.
+ * The users sitemap is hidden when author archives are disabled or when no post
+ * type opts in. Only the second is tested below, so archives stay enabled
+ * there.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { userRowLocator } from '../../config/admin';
 import { siteConfig, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
@@ -74,7 +60,7 @@ test.describe( 'author archives: disabled (dwpb_disable_author_archives)', () =>
 
 			const row = userRowLocator( page, me.id );
 
-			// Row actions are hidden until hover, so assert DOM presence, not visibility.
+			// Row actions are hidden until hover.
 			await expect( row.locator( '.row-actions .view a' ) ).toHaveCount( 0 );
 			await expect( row.locator( '.row-actions .edit a' ) ).toHaveCount( 1 );
 		} );
@@ -82,8 +68,7 @@ test.describe( 'author archives: disabled (dwpb_disable_author_archives)', () =>
 		test( 'the permalinks screen drops the %author% tag', async ( { admin, page } ) => {
 			await admin.visitAdminPage( 'options-permalink.php' );
 
-			// Scoped to the "Available tags" buttons: the Help tab also
-			// mentions "%author%" in prose.
+			// The Help tab mentions the tag too.
 			const availableTags = page.locator( '.available-structure-tags' );
 			const authorButton = availableTags.locator( 'button', { hasText: '%author%' } );
 
@@ -110,7 +95,7 @@ test.describe( 'author archives: CPT-backed (dwpb_author_archive_post_types)', (
 			dwpb_author_archive_post_types: { set: [ 'news' ] },
 		} );
 
-		// Both authored by the default API user ('admin'), matching /author/admin/ below.
+		// Written by the default API user, whose archive is /author/admin/.
 		post = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'author archive post' ),
 		} );

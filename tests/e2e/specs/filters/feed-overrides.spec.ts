@@ -1,20 +1,6 @@
-/**
- * `dwpb_disable_feed` gates `disable_feeds()`'s "should this feed be
- * disabled at all" check; forced false, `disable_feed()`'s guard clause never
- * matches, so no redirect fires and core renders the feed itself.
- *
- * Control: feeds/feeds.spec.ts asserts the shipped default -- `/feed/` 301s
- * to `home_url()`.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { expectStatus } from '../../config/redirects';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 

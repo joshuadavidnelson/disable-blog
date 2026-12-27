@@ -1,26 +1,10 @@
 /**
- * The `dwpb_disabled_xmlrpc_methods` escape hatch, via `setFilterOverrides()`.
- * Returning `false` from this filter (instead of an array) short-circuits
- * the entire XML-RPC removal loop, restoring every method on the plugin's
- * fixed list — not just the taxonomy-conditional subset
- * `filters/post-type-features.spec.ts` exercises.
- *
- * `demo.sayHello` is used instead of `pingback.ping` to prove the restore:
- * WordPress 7.1 removes `pingback.ping` itself on any non-production
- * environment, so no plugin filter can restore it there.
- *
- * No browser session concept applies to XML-RPC, so this file uses the plain
- * `request` fixture throughout.
+ * Uses `demo.sayHello`, because WordPress 7.1 removes `pingback.ping` itself
+ * outside production.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 import { ADMIN_USERNAME, ADMIN_PASSWORD, callXmlRpc } from '../../config/xmlrpc';
 

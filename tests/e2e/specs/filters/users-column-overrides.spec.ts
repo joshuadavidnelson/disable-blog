@@ -1,20 +1,7 @@
-/**
- * The two filters `manage_users_columns()` fires on `users.php`:
- * `dpwb_disable_user_post_column` and `dpwb_create_user_{$post_type}_column`.
- * Their `dpwb_` prefix is how the plugin spells them, unlike the `dwpb_` it
- * uses everywhere else.
- *
- * `admin/users-screen.spec.ts` covers the default: no Posts column, a Pages one.
- */
+/** The plugin really does spell these two filters `dpwb_`. */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	setFilterOverrides,
 	resetFilterOverrides,

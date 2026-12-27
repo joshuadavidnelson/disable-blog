@@ -1,28 +1,14 @@
 /**
- * Every place the plugin keeps categories or tags because another post type
- * uses them, checked in both directions with a real post type. Each gate below is
- * probed with 'news' using the feature (must be kept) and with 'news' using
- * only the other features (must stay disabled), so a gate that ignores the
- * post type, or reads the wrong feature, fails one of the two.
- *
- * What each kept screen or archive then shows is in cpt-branches.spec.ts. The
- * widget gates are unit tested only: core registers widgets on `init`
- * priority 1, before a post type registered at the usual time exists.
+ * Each gate is checked with a post type that uses the feature and with one that
+ * uses only the other features, so a gate that reads the wrong feature fails
+ * too. The widgets are covered by unit tests only, because WordPress registers
+ * them on `init` priority 1, before the post type exists.
  */
 
-/**
- * External dependencies
- */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig, uniqueTitle, flushRewrites } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { adminUrl, editTagsPhp, termPhp, formTableRow } from '../../config/admin';
@@ -35,7 +21,6 @@ interface Context {
 	terms: Record< string, { termId: number; link: string } >;
 }
 
-/** Whether the feature is available through this gate. */
 type Probe = ( context: Context ) => Promise< boolean >;
 
 const loads =

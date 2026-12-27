@@ -1,29 +1,13 @@
 /**
- * The wp-admin toolbar (`#wpadminbar`), default plugin state.
- *
- * The comments bubble count comes from `filter_wp_count_comments()`, which
- * reads `wp_count_comments()->moderated` (pending, not approved/total), so
- * tests below seed *pending* comments on posts vs. pages to prove the
- * comment-supporting-post-types scoping.
- *
- * Dropdown children (`new-post`/`new-page`) are CSS-hidden until the parent
- * is hovered, so presence is asserted with `toHaveCount()`, not
- * `toBeVisible()`.
+ * The comments bubble counts pending comments only, so these tests seed pending
+ * ones. The dropdown links are hidden until hover, so they are counted rather
+ * than checked for visibility.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * External dependencies
- */
 import type { Page } from '@playwright/test';
 
-/**
- * Internal dependencies
- */
 import {
 	seedPost,
 	seedPage,
@@ -40,11 +24,6 @@ import {
 } from '../../config/admin';
 import { storageStatePath } from '../../config/roles';
 
-/**
- * Read the comments bubble's current numeric label.
- *
- * @param page Page under test, already navigated to an admin screen.
- */
 async function readCommentsBubbleCount( page: Page ): Promise< number > {
 	const text = await page.locator( ADMIN_BAR_COMMENTS_LABEL ).textContent();
 
@@ -57,7 +36,6 @@ test.describe( 'admin: admin bar — New Post (administrator)', () => {
 
 		await expect( page.locator( ADMIN_BAR_NEW_POST ) ).toHaveCount( 0 );
 
-		// Control: proves the "+ New" dropdown itself rendered.
 		await expect( page.locator( ADMIN_BAR_NEW_PAGE ) ).toHaveCount( 1 );
 		await expect( page.locator( ADMIN_BAR_NEW_CONTENT ) ).toBeVisible();
 	} );
@@ -71,8 +49,6 @@ test.describe( 'admin: admin bar — New Post (editor)', () => {
 
 		await expect( page.locator( ADMIN_BAR_NEW_POST ) ).toHaveCount( 0 );
 
-		// Control: editors can also publish pages, so the dropdown rendering
-		// isn't itself role-gated.
 		await expect( page.locator( ADMIN_BAR_NEW_PAGE ) ).toHaveCount( 1 );
 		await expect( page.locator( ADMIN_BAR_NEW_CONTENT ) ).toBeVisible();
 	} );
@@ -127,13 +103,11 @@ test.describe( 'admin: admin bar — comments bubble (administrator)', () => {
 		} );
 
 		test.afterEach( async ( { requestUtils } ) => {
-			// Force-deleting the post/page also deletes its comments.
 			await deletePosts( requestUtils, [ seededPage.id ] );
 		} );
 
 		test( 'page comments are counted in the bubble', async ( { admin, page } ) => {
-			// Control for the sibling describe above: proves the bubble isn't
-			// simply frozen.
+			// Shows that the bubble does change when it should.
 			await admin.visitAdminPage( 'index.php' );
 			const after = await readCommentsBubbleCount( page );
 

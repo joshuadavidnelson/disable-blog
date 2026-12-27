@@ -1,27 +1,10 @@
 /**
- * Settings screens (Reading, Writing, Permalinks) and their notices, default
- * plugin state.
- *
- * On the permalinks screen, available_permalink_structure_tags() drops the
- * %category% button server-side.
- *
- * Default state leaves `%author%` in place (dwpb_disable_author_archives
- * defaults false) while `%category%` goes, which is what makes the author
- * assertions usable as controls.
- *
- * The reading-settings describe restores in afterEach, not the test body: a
- * body is abandoned mid-unwind on timeout, stranding the setting for every
- * later spec.
+ * Settings are restored in `afterEach`, because a test that times out never
+ * reaches its last lines.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { formTableRow, noticeWith } from '../../config/admin';
 import { setReadingSettings, siteConfig } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
@@ -35,14 +18,12 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect.soft( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
 		await expect.soft( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
 
-		// rss_use_excerpt's row has no <label for>, only a <legend>, so match
-		// on its radio inputs instead.
+		// This row has no label.
 		const rssUseExcerptRow = page.locator( 'tr', {
 			has: page.locator( 'input[name="rss_use_excerpt"]' ),
 		} );
 		await expect.soft( rssUseExcerptRow ).toBeHidden();
 
-		// Control: the front-page chooser row is excluded from the hide rule.
 		await expect.soft( page.locator( '#front-static-pages' ) ).toBeVisible();
 	} );
 
@@ -50,7 +31,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 		let previous: ReadingSettings | undefined;
 
 		test.afterEach( async ( { requestUtils } ) => {
-			// Restore the exact prior value rather than re-running setupSite().
 			if ( previous ) {
 				await setReadingSettings( requestUtils, previous );
 				previous = undefined;
@@ -100,8 +80,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 
-			// On options-reading.php the notice tells the user to pick a page
-			// right here rather than linking to Reading Settings.
 			await expect(
 				noticeWith( page, 'Select a page for your homepage below.' )
 			).toBeVisible();
@@ -117,9 +95,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 				showOnFront: 'posts',
 			} ) );
 
-			// post_type=post/no post_type redirects elsewhere via
-			// redirect_admin_edit(), so post_type=page is required to reach
-			// the 'edit' screen base at all.
+			// The posts list redirects.
 			await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
 			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
@@ -133,11 +109,10 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect.soft( formTableRow( page, 'default_post_format' ) ).toBeHidden();
 		await expect.soft( formTableRow( page, 'default_category' ) ).toBeHidden();
 
-		// Removed server-side, not just hidden, hence toHaveCount( 0 ).
 		await expect.soft( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
 		await expect.soft( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
 
-		// Control: modern WordPress has no other row left here to check.
+		// WordPress has no other row left on this screen.
 		await expect
 			.soft( page.getByRole( 'heading', { name: 'Writing Settings' } ) )
 			.toBeVisible();
@@ -149,15 +124,13 @@ test.describe( 'admin: settings screens (default state)', () => {
 	} ) => {
 		await admin.visitAdminPage( 'options-permalink.php' );
 
-		// Scoped to .available-structure-tags: the Help tab also mentions
-		// "%category%" in prose, which an unscoped match would hit too.
+		// The Help tab mentions the tag too.
 		const availableTags = page.locator( '.available-structure-tags' );
 		const categoryButton = availableTags.locator( 'button', { hasText: '%category%' } );
 		const authorButton = availableTags.locator( 'button', { hasText: '%author%' } );
 
 		await expect( categoryButton ).toHaveCount( 0 );
 
-		// Control: author archives stay enabled by default.
 		await expect( authorButton ).toBeVisible();
 	} );
 } );

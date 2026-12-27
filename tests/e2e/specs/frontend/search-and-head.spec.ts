@@ -1,21 +1,10 @@
 /**
- * Search results, `wp_head` output, the `X-Pingback` header, and the
- * front-end admin bar's "New Post" link — default plugin state.
- *
- * `filter_wp_headers()` unsets X-Pingback, which core would otherwise set
- * for a page with open pings -- `pings_open()` has no post-type gating,
- * unlike `comments_open()`. Core before 6.2 sends the header directly instead
- * of through `wp_headers`, so the plugin can't remove it there.
+ * WordPress before 6.2 sends the X-Pingback header in a way the plugin can't
+ * remove.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -25,7 +14,6 @@ import { ADMIN_BAR_NEW_CONTENT, ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '.
 test.describe( 'frontend: search results and wp_head output (default state)', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
-	// Shared needle lets one search query positively match both post and page.
 	const needle = uniqueTitle( 'searchable' );
 	let seededPost: SeededPost;
 	let seededPage: SeededPost;
@@ -38,8 +26,7 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 			title: `${ needle } post`,
 		} );
 
-		// pingStatus 'open' on a page (not a post) so the X-Pingback test
-		// proves a real removal rather than pings already being closed.
+		// A page, because pings stay open there and WordPress would send the header.
 		seededPage = await content.seedPage( requestUtils, {
 			title: `${ needle } page`,
 			pingStatus: 'open',
@@ -86,8 +73,7 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 	test( 'wp_head keeps the generator, REST and oEmbed links', async ( {
 		request,
 	} ) => {
-		// Negative control: header_feeds() doesn't touch these, so guards
-		// against a future over-broad remove_action() widening what's stripped.
+		// Guards against removing more than the feed links.
 		const response = await request.get( '/' );
 		const body = await response.text();
 
@@ -106,19 +92,13 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 } );
 
 test.describe( 'frontend: admin bar (logged in as admin)', () => {
-	// Uses the project's default admin storageState (see playwright.config.ts).
-
 	test( 'the front-end admin bar has no New Post link', async ( { page } ) => {
 		await page.goto( '/' );
 
-		// Both nodes are CSS-hidden until the "+ New" dropdown is
-		// hovered/focused, so assert DOM presence (count) rather than
-		// visibility: remove_node( 'new-post' ) means it never exists at all.
+		// Hidden until the menu is open, so count rather than check visibility.
 		await expect( page.locator( ADMIN_BAR_NEW_POST ) ).toHaveCount( 0 );
 		await expect( page.locator( ADMIN_BAR_NEW_PAGE ) ).toHaveCount( 1 );
 
-		// Confirms the dropdown itself rendered, so the counts above aren't
-		// trivially passing against an admin bar that never loaded.
 		await expect( page.locator( ADMIN_BAR_NEW_CONTENT ) ).toBeVisible();
 	} );
 } );

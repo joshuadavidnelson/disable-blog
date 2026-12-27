@@ -1,7 +1,6 @@
 /**
- * WP-CLI bridge for the specs that need genuine command-line semantics —
- * used sparingly, since seeding normally goes through the cheaper
- * `dwpb-test/v1` REST fixture. Always targets the test site (:8889).
+ * Seed through the test API where possible, which is much faster than starting
+ * WP-CLI.
  */
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -10,20 +9,12 @@ import { expect } from '@playwright/test';
 
 const execFileAsync = promisify( execFile );
 
-/**
- * Repo root — `wp-env` resolves its config file relative to the process cwd.
- */
+/** wp-env looks for its config in the working directory. */
 const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
 
-/**
- * Local `wp-env` binary. Invoked directly rather than through `npx` to skip
- * npx's package resolution on every call.
- */
+/** Skips npx's package lookup on every call. */
 const WP_ENV_BIN = path.join( REPO_ROOT, 'node_modules', '.bin', 'wp-env' );
 
-/**
- * wp-env config of the test site.
- */
 const WP_ENV_CONFIG = '.wp-env.test.json';
 
 export interface WpCliResult {
@@ -32,12 +23,7 @@ export interface WpCliResult {
 	stderr: string;
 }
 
-/**
- * Run a `wp` command inside the tests container. Never throws on a non-zero
- * exit — the caller asserts the returned exit code instead.
- *
- * @param args `wp` arguments, already split (no shell quoting needed).
- */
+/** Never throws on a failed command; callers check the exit code. */
 export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	try {
 		const { stdout, stderr } = await execFileAsync(
@@ -62,12 +48,6 @@ export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	}
 }
 
-/**
- * Run a command and fail loudly if it did not succeed.
- *
- * @param args `wp` arguments.
- * @return Trimmed stdout.
- */
 export async function wpCliOk( args: string[] ): Promise< string > {
 	const result = await wpCli( args );
 
@@ -83,15 +63,8 @@ export async function wpCliOk( args: string[] ): Promise< string > {
 }
 
 /**
- * Assert a `wp-cli` command exited cleanly with no PHP fatal in its output.
- *
- * Exit code alone is not enough: a bare `exit()` anywhere in the PHP that
- * WP-CLI loaded ends the process at 0, taking the command's own success or
- * failure report with it. Specs that care should also assert on the expected
- * stdout.
- *
- * @param result Result of a {@link wpCli} call.
- * @param label  Human-readable label for the assertion failure message.
+ * Exit code 0 isn't enough, because an `exit` in the loaded PHP ends WP-CLI
+ * with 0.
  */
 export function expectCliSuccess( result: WpCliResult, label: string ): void {
 	expect(
@@ -101,12 +74,7 @@ export function expectCliSuccess( result: WpCliResult, label: string ): void {
 	expect( result.stdout + result.stderr ).not.toMatch( /fatal error/i );
 }
 
-/**
- * Whether the tests site runs at least the given WordPress version. Only the
- * numeric `x.y.z` prefix is compared, so `7.2-alpha-61000` counts as 7.2.
- *
- * @param minimum Version to compare against, e.g. `7.1.1`.
- */
+/** Compares only the numeric part, so `7.2-alpha-61000` counts as 7.2. */
 export async function coreVersionAtLeast( minimum: string ): Promise< boolean > {
 	const parse = ( version: string ): number[] =>
 		( version.match( /^\d+(\.\d+)*/ )?.[ 0 ] ?? '0' )
