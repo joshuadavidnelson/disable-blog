@@ -2,7 +2,7 @@ name: "WordPress Tested Up To"
 
 on:
   schedule:
-    # Daily at 06:00 UTC. Scheduled runs only fire from the default branch.
+    # 06:00 UTC. Scheduled runs only start from the default branch.
     - cron: "0 6 * * *"
   workflow_dispatch: null
 
@@ -29,7 +29,6 @@ jobs:
       with:
         node-version: "24"
 
-    # Refuses an empty or malformed API response. Sets the full and minor outputs:
     # readme.txt states the minor release, README.md and .wp-env.json the full one.
     - name: "Resolve latest WordPress version"
       id: "wp"
@@ -41,8 +40,6 @@ jobs:
         MINOR: "${{ steps.wp.outputs.minor }}"
       run: "node .github/scripts/tested-up-to/main.ts update"
 
-    # A pattern that stops matching looks identical to "already up to date", so
-    # check each edit landed and fail loudly if not.
     - name: "Verify the edits landed"
       env:
         FULL: "${{ steps.wp.outputs.full }}"
@@ -52,16 +49,15 @@ jobs:
     - name: "Create pull request"
       uses: "peter-evans/create-pull-request@v7"
       with:
-        # A PR opened with GITHUB_TOKEN will not trigger the Integrate workflow.
-        # Set a WORKFLOW_PAT repo secret to have the checks run on these PRs.
+        # The checks don't run on a pull request opened with GITHUB_TOKEN. For
+        # that, set a WORKFLOW_PAT secret.
         token: "${{ secrets.WORKFLOW_PAT || secrets.GITHUB_TOKEN }}"
         add-paths: |
           readme.txt
           README.md
           .wp-env.json
         base: "stable"
-        # A fixed branch means an already-open PR is updated in place instead of a
-        # second one being opened, and it rolls forward onto later releases.
+        # Always the same branch, so a later release updates the open pull request.
         branch: "bot/wp-tested-up-to"
         delete-branch: true
         commit-message: "Update tested up to WordPress ${{ steps.wp.outputs.full }}"

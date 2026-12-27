@@ -20,7 +20,6 @@ export interface Versions {
 	minor: string;
 }
 
-/** Fetches the latest WordPress release and derives its minor version. */
 export async function resolveLatest( fetchImpl: Fetch = fetch ): Promise<Versions> {
 	const response = await fetchImpl( STABLE_CHECK_URL );
 	if ( ! response.ok ) {
@@ -36,7 +35,6 @@ export async function writeOutputs( outputPath: string, versions: Versions ): Pr
 	await appendFile( outputPath, `full=${ versions.full }\nminor=${ versions.minor }\n` );
 }
 
-/** Reads FULL and MINOR, as the resolve step's outputs pass them in. */
 export function versionsFromEnv( env: NodeJS.ProcessEnv ): Versions {
 	const full = assertVersion( env.FULL ?? '' );
 	const minor = env.MINOR ?? '';

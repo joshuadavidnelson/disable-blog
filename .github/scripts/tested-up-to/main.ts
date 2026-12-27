@@ -1,5 +1,5 @@
 // Usage: node .github/scripts/tested-up-to/main.ts <resolve|update|verify>
-// Runs from the repository root, where the three edited files live.
+// Run it from the repository root.
 import { resolveLatest, updateFiles, verifyFiles, versionsFromEnv, writeOutputs } from './steps.ts';
 
 const command = process.argv[ 2 ];
