@@ -119,6 +119,7 @@ class DisableBlogTest extends TestCase {
 			array( 'admin_notices', $admin, 'admin_notices', 10, 1 ),
 			array( 'load-press-this.php', $admin, 'disable_press_this', 10, 1 ),
 			array( 'widgets_init', $admin, 'remove_widgets', 10, 1 ),
+			array( 'init', $admin, 'remove_shared_widgets', 25, 1 ),
 			array( 'manage_users_columns', $admin, 'manage_users_columns', 10, 1 ),
 			array( 'customize_controls_print_styles', $admin, 'customizer_styles', 999, 1 ),
 			array( 'customize_controls_enqueue_scripts', $admin, 'customizer_scripts', 999, 1 ),
@@ -161,7 +162,7 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 47, array_merge( $actions, $filters ) );
+		$this->assertCount( 48, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {
@@ -183,7 +184,7 @@ class DisableBlogTest extends TestCase {
 		$actions = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'actions' ) );
 		$filters = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'filters' ) );
 
-		$this->assertCount( 16, $actions );
+		$this->assertCount( 17, $actions );
 		$this->assertCount( 11, $filters );
 
 		foreach ( array( 'comments_open', 'pre_get_comments' ) as $hook ) {

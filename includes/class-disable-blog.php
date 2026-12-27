@@ -236,6 +236,9 @@ class Disable_Blog {
 		// Remove Post Related Widgets.
 		$this->loader->add_action( 'widgets_init', $plugin_admin, 'remove_widgets' );
 
+		// Priority 25, after custom post types are registered.
+		$this->loader->add_action( 'init', $plugin_admin, 'remove_shared_widgets', 25 );
+
 		// Filter removal of widgets for some checks.
 		$this->loader->add_filter( 'dwpb_unregister_widgets', $plugin_admin, 'filter_widget_removal', 10, 2 );
 

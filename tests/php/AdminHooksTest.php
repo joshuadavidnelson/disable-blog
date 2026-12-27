@@ -12,6 +12,7 @@ if ( ! defined( 'DWPB_URL' ) ) {
  * @covers Disable_Blog_Admin::remove_menu_pages
  * @covers Disable_Blog_Admin::remove_dashboard_widgets
  * @covers Disable_Blog_Admin::remove_widgets
+ * @covers Disable_Blog_Admin::remove_shared_widgets
  * @covers Disable_Blog_Admin::filter_widget_removal
  * @covers Disable_Blog_Admin::remove_admin_bar_links
  * @covers Disable_Blog_Admin::remove_writing_options
@@ -203,42 +204,43 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_dashboard_widgets();
 	}
 
-	private function widget_class_names() {
+	public function provide_widget_removals() {
 		return array(
-			'WP_Widget_Recent_Comments',
-			'WP_Widget_Tag_Cloud',
-			'WP_Widget_Categories',
-			'WP_Widget_Archives',
-			'WP_Widget_Calendar',
-			'WP_Widget_Links',
-			'WP_Widget_Recent_Posts',
-			'WP_Widget_RSS',
+			'post widgets'   => array(
+				'remove_widgets',
+				array( 'WP_Widget_Archives', 'WP_Widget_Calendar', 'WP_Widget_Links', 'WP_Widget_Recent_Posts', 'WP_Widget_RSS' ),
+			),
+			'shared widgets' => array(
+				'remove_shared_widgets',
+				array( 'WP_Widget_Recent_Comments', 'WP_Widget_Tag_Cloud', 'WP_Widget_Categories' ),
+			),
 		);
 	}
 
-	public function test_remove_widgets_unregisters_every_supported_widget_by_default() {
-		foreach ( $this->widget_class_names() as $widget ) {
+	/**
+	 * @dataProvider provide_widget_removals
+	 */
+	public function test_widget_removal_unregisters_every_widget_by_default( $method, $widgets ) {
+		foreach ( $widgets as $widget ) {
 			WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply( true );
-			WP_Mock::userFunction( 'unregister_widget' )->atLeast()->once()->with( $widget );
+			WP_Mock::userFunction( 'unregister_widget' )->once()->with( $widget );
 		}
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$admin->remove_widgets();
+		$admin->$method();
 	}
 
-	public function test_remove_widgets_dwpb_unregister_widgets_filter_can_keep_one_widget() {
-		foreach ( $this->widget_class_names() as $widget ) {
-			$unregister = 'WP_Widget_Categories' !== $widget;
-			WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply( $unregister );
-			if ( $unregister ) {
-				WP_Mock::userFunction( 'unregister_widget' )->atLeast()->once()->with( $widget );
-			} else {
-				WP_Mock::userFunction( 'unregister_widget' )->never()->with( $widget );
-			}
+	/**
+	 * @dataProvider provide_widget_removals
+	 */
+	public function test_widget_removal_filter_can_keep_one_widget( $method, $widgets ) {
+		foreach ( $widgets as $i => $widget ) {
+			WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply( 0 !== $i );
+			WP_Mock::userFunction( 'unregister_widget' )->times( 0 === $i ? 0 : 1 )->with( $widget );
 		}
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$admin->remove_widgets();
+		$admin->$method();
 	}
 
 	public function test_filter_widget_removal_keeps_categories_widget_when_category_used_elsewhere() {
