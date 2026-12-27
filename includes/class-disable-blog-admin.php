@@ -51,7 +51,7 @@ class Disable_Blog_Admin {
 	 * @since 0.4.0
 	 * @param string                       $plugin_name The name of this plugin.
 	 * @param string                       $version     The version of this plugin.
-	 * @param Disable_Blog_Functions|null  $functions   Optional functions instance, e.g. a test double. Defaults to a new instance.
+	 * @param Disable_Blog_Functions|null  $functions   Optional. Defaults to a new instance.
 	 */
 	public function __construct( $plugin_name, $version, $functions = null ) {
 		$this->plugin_name = $plugin_name;
@@ -247,8 +247,7 @@ class Disable_Blog_Admin {
 				// Check the function for redirect clearance, or custom url.
 				$redirect = $this->$function();
 
-				// Boolean check must precede esc_url_raw(): esc_url_raw( true ) returns
-				// "http://1", which would wrongly be treated as a custom redirect url.
+				// Checked before esc_url_raw(), which turns true into "http://1".
 				if ( true === $redirect ) {
 					$url = $dashboard_url;
 				} elseif ( is_string( $redirect ) && ! empty( $redirect ) ) {
@@ -270,7 +269,7 @@ class Disable_Blog_Admin {
 				 */
 				$redirect_url = apply_filters( $filter, $url );
 
-				// Deprecated alias of dwpb_redirect_admin_tools, kept for back-compat.
+				// The old filter name is still supported.
 				if ( 'tools' === $pagename ) {
 					$redirect_url = apply_filters_deprecated( 'dwpb_redirect_admin_options_tools', array( $redirect_url ), '0.5.7', 'dwpb_redirect_admin_tools' );
 				}
@@ -308,7 +307,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_post() {
 
-		return ( isset( $_GET['post'] ) && 'post' == get_post_type( $_GET['post'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only redirect-target check, not a state-changing form submission, so no nonce applies; $_GET['post'] only reaches get_post_type(), which resolves it via get_post() rather than a query or output, so it needs no extra sanitizing.
+		return ( isset( $_GET['post'] ) && 'post' == get_post_type( $_GET['post'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and get_post_type() only looks the value up.
 	}
 
 	/**
@@ -319,7 +318,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_edit() {
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only redirect-target check, not a state-changing form submission, so no nonce applies.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 		if ( ! isset( $_GET['post_type'] ) || isset( $_GET['post_type'] ) && $_GET['post_type'] == 'post' ) {
 
 			return admin_url( 'edit.php?post_type=page' );
@@ -337,7 +336,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_post_new() {
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only redirect-target check, not a state-changing form submission, so no nonce applies.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 		if ( ( ! isset( $_GET['post_type'] ) || isset( $_GET['post_type'] ) && $_GET['post_type'] == 'post' ) ) {
 
 			return admin_url( 'post-new.php?post_type=page' );
@@ -351,12 +350,11 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the term.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool|string
 	 */
 	public function redirect_admin_term() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only redirect-target check, not a state-changing form submission, so no nonce applies; $_GET['taxonomy'] only reaches dwpb_post_types_with_tax(), which compares it against registered taxonomy names and hashes it into a wp_cache key, never a query or output.
+		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with registered taxonomies.
 	}
 
 	/**
@@ -367,7 +365,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_edit_tags() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only redirect-target check, not a state-changing form submission, so no nonce applies; $_GET['taxonomy'] only reaches dwpb_post_types_with_tax(), which compares it against registered taxonomy names and hashes it into a wp_cache key, never a query or output.
+		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with registered taxonomies.
 	}
 
 	/**
@@ -418,7 +416,6 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the tools.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool
 	 */
 	public function redirect_admin_tools() {
@@ -427,7 +424,7 @@ class Disable_Blog_Admin {
 		 * The isset( $_GET['page'] ) check is to confirm the page
 		 * isn't a 3rd party plugin's option page built into the tools page.
 		 */
-		return ! isset( $_GET['page'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check for a 3rd-party plugin's tools sub-page, not a state-changing form submission, so no nonce applies.
+		return ! isset( $_GET['page'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 	}
 
 	/**
@@ -592,9 +589,6 @@ class Disable_Blog_Admin {
 	 * @uses dwpb_post_types_with_feature()
 	 * @since 0.1.0
 	 * @since 0.4.1 dry out the code with a foreach loop
-	 * @since 0.5.7 covers only the widgets core registers as metaboxes. Recent
-	 *              Drafts renders inside Quick Press, and Incoming Links left
-	 *              core in WordPress 3.8.
 	 * @return void
 	 */
 	public function remove_dashboard_widgets() {
@@ -913,7 +907,7 @@ class Disable_Blog_Admin {
 		$in_post_types = implode( "','", $sanitized_post_types );
 
 		// Grab the comments that are associated with supported post types only.
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- no wpdb schema method covers this comments/posts join, so a direct query is unavoidable; the absence of caching is not, and this result is recomputed on every call; $in_post_types is esc_sql()'d above and comes from dwpb_post_types_with_feature() (get_post_types() output), never request input, so the interpolation is not an injection vector.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WordPress has no function for this count, and the post types are escaped above.
 		$totals = (array) $wpdb->get_results(
 			"SELECT comment_approved, COUNT( * ) AS total
 			FROM {$wpdb->comments}
@@ -1032,21 +1026,21 @@ class Disable_Blog_Admin {
 	public function get_test_rest_availability() {
 
 		$result = array(
-			'label'       => __( 'The REST API is available' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+			'label'       => __( 'The REST API is available' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 			'status'      => 'good',
 			'badge'       => array(
-				'label' => __( 'Performance' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+				'label' => __( 'Performance' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 				'color' => 'blue',
 			),
 			'description' => sprintf(
 				'<p>%s</p>',
-				__( 'The REST API is one way WordPress, and other applications, communicate with the server. One example is the block editor screen, which relies on this to display, and save, your posts and pages.' ) // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+				__( 'The REST API is one way WordPress, and other applications, communicate with the server. One example is the block editor screen, which relies on this to display, and save, your posts and pages.' ) // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 			),
 			'actions'     => '',
 			'test'        => 'rest_availability',
 		);
 
-		$cookies = wp_unslash( $_COOKIE ); // phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___COOKIE -- forwards the current request's cookies to a same-site loopback request; this runs only inside the admin Site Health check, which is never full-page cached.
+		$cookies = wp_unslash( $_COOKIE ); // phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___COOKIE -- passes the user's cookies on to this site, in the admin only.
 		$timeout = 10;
 		$headers = array(
 			'Cache-Control' => 'no-cache',
@@ -1057,7 +1051,7 @@ class Disable_Blog_Admin {
 		$sslverify = apply_filters( 'https_local_ssl_verify', false );
 
 		// Include Basic auth in loopback requests.
-		// phpcs:disable WordPressVIPMinimum.Variables.ServerVariables.BasicAuthentication, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- mirrors core's WP_Site_Health::get_test_rest_availability(), relaying the site's own already-validated Basic Auth credentials to this same-site loopback REST request so password-protected sites still pass the check; there is no external input to sanitize.
+		// phpcs:disable WordPressVIPMinimum.Variables.ServerVariables.BasicAuthentication, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- as in core, passes the credentials on to this site.
 		if ( isset( $_SERVER['PHP_AUTH_USER'] ) && isset( $_SERVER['PHP_AUTH_PW'] ) ) {
 			$headers['Authorization'] = 'Basic ' . base64_encode( wp_unslash( $_SERVER['PHP_AUTH_USER'] ) . ':' . wp_unslash( $_SERVER['PHP_AUTH_PW'] ) );
 		}
@@ -1079,16 +1073,16 @@ class Disable_Blog_Admin {
 		if ( is_wp_error( $r ) ) {
 			$result['status'] = 'critical';
 
-			$result['label'] = __( 'The REST API encountered an error' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+			$result['label'] = __( 'The REST API encountered an error' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 
 			$result['description'] .= sprintf(
 				'<p>%s</p>',
 				sprintf(
 					'%s<br>%s',
-					__( 'The REST API request failed due to an error.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+					__( 'The REST API request failed due to an error.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 					sprintf(
 						/* translators: 1: The WordPress error message. 2: The WordPress error code. */
-						__( 'Error: %1$s (%2$s)' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+						__( 'Error: %1$s (%2$s)' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 						$r->get_error_message(),
 						$r->get_error_code()
 					)
@@ -1097,13 +1091,13 @@ class Disable_Blog_Admin {
 		} elseif ( 200 !== wp_remote_retrieve_response_code( $r ) ) {
 			$result['status'] = 'recommended';
 
-			$result['label'] = __( 'The REST API encountered an unexpected result' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+			$result['label'] = __( 'The REST API encountered an unexpected result' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 
 			$result['description'] .= sprintf(
 				'<p>%s</p>',
 				sprintf(
 					/* translators: 1: The HTTP error code. 2: The HTTP error message. */
-					__( 'The REST API call gave the following unexpected result: (%1$d) %2$s.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+					__( 'The REST API call gave the following unexpected result: (%1$d) %2$s.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 					wp_remote_retrieve_response_code( $r ),
 					esc_html( wp_remote_retrieve_body( $r ) )
 				)
@@ -1114,13 +1108,13 @@ class Disable_Blog_Admin {
 			if ( false !== $json && ! isset( $json['capabilities'] ) ) {
 				$result['status'] = 'recommended';
 
-				$result['label'] = __( 'The REST API did not behave correctly' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+				$result['label'] = __( 'The REST API did not behave correctly' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 
 				$result['description'] .= sprintf(
 					'<p>%s</p>',
 					sprintf(
 						/* translators: %s: The name of the query parameter being tested. */
-						__( 'The REST API did not process the %s query parameter correctly.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- reuses core's own Site Health string verbatim so it inherits core's translation; adding a domain here would orphan it.
+						__( 'The REST API did not process the %s query parameter correctly.' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, so core's translation applies.
 						'<code>context</code>'
 					)
 				);
@@ -1153,21 +1147,10 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Return the post count for a term based by post type.
-	 *
-	 * Memoized per (term_id, taxonomy, post_type) for the life of the request: this hooks
-	 * onto core's `{$taxonomy}_row_actions`, which fires once per term row rendered on
-	 * edit-tags.php, so without memoizing, a full page of terms means a full uncached
-	 * WP_Query per row. The cache group is registered non-persistent, since term post
-	 * counts change whenever a post is edited and must never survive past the request that
-	 * computed them.
-	 *
-	 * The query only needs a total, not the matching posts themselves, so it asks WP_Query
-	 * for a single row and reads found_posts rather than paging through (and counting)
-	 * every matching id.
+	 * Cached, because it runs for every row of the terms list. Uses found_posts, so
+	 * one row is enough.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 memoized per request.
 	 * @param int    $term_id   the current term id.
 	 * @param string $taxonomy  the taxonomy slug.
 	 * @param string $post_type the post type slug.
@@ -1177,18 +1160,12 @@ class Disable_Blog_Admin {
 
 		$cache_group = 'dwpb-term-post-count-by-type';
 
-		// Each component is hashed separately (rather than concatenated raw) so that no
-		// combination of taxonomy/post type values can straddle the '-' delimiter and
-		// collide with a different combination.
+		// Hashed separately, so different arguments can't produce the same key.
 		$cache_key = md5( (string) $term_id ) . '-' . md5( $taxonomy ) . '-' . md5( $post_type );
 
-		// wp_cache_add_non_persistent_groups() is idempotent, so registering it on every
-		// call (rather than tracking "already registered" state) is safe and keeps it
-		// co-located with its first use.
 		wp_cache_add_non_persistent_groups( $cache_group );
 
-		// The $found out-parameter distinguishes a real cached 0 (a term with no matching
-		// posts) from a cache miss, since a plain falsy check can't -- 0 is falsy too.
+		// $found tells a cached 0 from a miss.
 		$count = wp_cache_get( $cache_key, $cache_group, false, $found );
 		if ( $found ) {
 			return $count;
@@ -1200,7 +1177,7 @@ class Disable_Blog_Admin {
 			'post_type'              => $post_type,
 			'no_found_rows'          => false,
 			'update_post_meta_cache' => false,
-			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- counting posts in a term requires a tax_query; the result is memoized per request in a non-persistent group.
+			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- needed to count a term's posts, and cached per request.
 				array(
 					'taxonomy' => $taxonomy,
 					'field'    => 'id',
@@ -1228,8 +1205,7 @@ class Disable_Blog_Admin {
 		/**
 		 * Disable the user post column.
 		 *
-		 * @since 0.5.0
-		 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+		 * @since 0.5.7
 		 * @param bool $bool True to remove the column, defaults to true.
 		 * @return bool
 		 */
@@ -1257,8 +1233,7 @@ class Disable_Blog_Admin {
 			/**
 			 * Create a new column for 'pages' similar to the original 'post' column.
 			 *
-			 * @since 0.5.0
-			 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+			 * @since 0.5.7
 			 * @param bool $bool True to remove the column, defaults to true.
 			 * @return bool
 			 */
@@ -1323,7 +1298,7 @@ class Disable_Blog_Admin {
 					$page_count,
 					sprintf(
 						// translators: %1$s: Number of pieces of content by this author. %2$s and %3$s are the singular and plural names, respectively, for the content type. For example: "1 page by this author" and "2 pages by this author".
-						_n( '%1$s %2$s by this author', '%1$s %3$s by this author', $page_count, 'disable-blog' ), // phpcs:ignore WordPress.WP.I18n.MismatchedPlaceholders -- the singular and plural strings intentionally reference different placeholders (%2$s the singular label, %3$s the plural label), since only one of the two names applies per branch; this is correct _n() usage, not a mismatch.
+						_n( '%1$s %2$s by this author', '%1$s %3$s by this author', $page_count, 'disable-blog' ), // phpcs:ignore WordPress.WP.I18n.MismatchedPlaceholders -- the singular and plural forms name different labels.
 						number_format_i18n( $page_count ),
 						$post_type_obj->labels->singular_name,
 						$post_type_obj->labels->name

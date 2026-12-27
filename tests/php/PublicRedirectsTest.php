@@ -1,14 +1,10 @@
 <?php
 /**
- * Tests for Disable_Blog_Public::redirect_public_pages(), its private archive-detection
- * helpers, and the pre_get_posts query-modification methods.
- *
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
@@ -22,8 +18,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 class PublicRedirectsTest extends TestCase {
 
 	/**
-	 * The global $post as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_post;
@@ -43,14 +37,6 @@ class PublicRedirectsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Invokes a private instance method via Reflection.
-	 *
-	 * @param Disable_Blog_Public $public Instance to invoke on.
-	 * @param string              $method Method name.
-	 * @param array               $args   Positional arguments.
-	 * @return mixed
-	 */
 	private function invoke_private( Disable_Blog_Public $public, $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( $public, $method );
 		$reflection->setAccessible( true );
@@ -58,19 +44,6 @@ class PublicRedirectsTest extends TestCase {
 		return $reflection->invokeArgs( $public, $args );
 	}
 
-	/**
-	 * redirect_public_pages()
-	 */
-
-	/**
-	 * Stubs get_query_var( 'sitemap'/'sitemap-stylesheet' ), is_admin() and
-	 * get_option( 'page_on_front' )/get_permalink() so the function's four early-return
-	 * guards all pass and execution reaches the $public_redirects map.
-	 *
-	 * @param int    $page_on_front_id The page_on_front option value.
-	 * @param string $homepage_url     The url get_permalink() should return for it.
-	 * @return void
-	 */
 	private function stub_guards_pass( $page_on_front_id = 5, $homepage_url = 'https://example.test/' ) {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
@@ -80,13 +53,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Stubs every WordPress function the six $public_redirects array entries call while being
-	 * built -- all six are evaluated unconditionally as part of constructing the array literal,
-	 * regardless of which one (if any) the foreach later breaks on. Defaults make every entry
-	 * false; pass $overrides to make specific ones true.
-	 *
-	 * @param array $overrides Values to override in the default (all-false) condition set.
-	 * @return void
+	 * All six conditions are evaluated on every request, whichever one matches, so
+	 * each needs a stub.
 	 */
 	private function stub_redirect_conditions( array $overrides = array() ) {
 		$c = array_merge(
@@ -129,14 +97,6 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );
 	}
 
-	/**
-	 * Stubs the WordPress functions dwpb_post_types_with_tax() calls on every invocation,
-	 * regardless of taxonomy or cache state: get_post_types(), wp_cache_get()/wp_cache_set()
-	 * and maybe_serialize(), all called with the ( array(), 'names' ) arguments this file's
-	 * tests always use.
-	 *
-	 * @return void
-	 */
 	private function stub_tax_lookup_plumbing() {
 		WP_Mock::userFunction( 'get_post_types' )
 			->with(
@@ -162,13 +122,7 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Forces dwpb_post_types_with_tax( $taxonomy ) to return $return_value, via the
-	 * dwpb_taxonomy_support short-circuit filter -- requires stub_tax_lookup_plumbing() to
-	 * have been called first in the same test.
-	 *
-	 * @param string     $taxonomy     The taxonomy slug ('post_tag' or 'category').
-	 * @param array|bool $return_value The value dwpb_post_types_with_tax() should return.
-	 * @return void
+	 * Needs stub_tax_lookup_plumbing() first.
 	 */
 	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
 		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
@@ -186,23 +140,13 @@ class PublicRedirectsTest extends TestCase {
 			);
 	}
 
-	/**
-	 * Stubs the two filters redirect_public_pages() applies, in order, after the
-	 * $public_redirects loop computes $redirect_url: dwpb_redirect_front_end (unfiltered
-	 * true, so the redirect isn't skipped) and dwpb_front_end_redirect_url (passthrough),
-	 * so $redirect_url reaches $functions->redirect() unmodified by either.
-	 *
-	 * @param string $redirect_url The url expected to reach redirect() unmodified.
-	 * @return void
-	 */
 	private function stub_front_end_redirect_passthrough( $redirect_url ) {
 		$this->stub_filter_strict( 'dwpb_redirect_front_end', true, true );
 		WP_Mock::onFilter( 'dwpb_front_end_redirect_url' )->with( $redirect_url )->reply( $redirect_url );
 	}
 
 	/**
-	 * is_admin() must short-circuit before any other guard, so nothing else can even be
-	 * stubbed for this test -- an unexpected call to an un-mocked WP function fatals.
+	 * Nothing else is stubbed, so any later check would fail.
 	 */
 	public function test_redirect_public_pages_returns_early_when_is_admin() {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
@@ -232,10 +176,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * The guard is a single `||` chain evaluated left to right, so is_admin() and
-	 * get_option( 'page_on_front' ) both run before the sitemap check is ever reached;
-	 * both must resolve false/truthy here so the early return is actually caused by the
-	 * sitemap query var, not by one of the earlier conditions.
+	 * These checks run first, so they must pass for the sitemap check to be
+	 * reached.
 	 */
 	public function test_redirect_public_pages_returns_early_when_sitemap_query_var_present() {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( 'posts' );
@@ -252,9 +194,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Same guard-ordering note as the sitemap test above: is_admin() and
-	 * get_option( 'page_on_front' ) both run first, so both must resolve false/truthy
-	 * for the early return to be caused by the sitemap-stylesheet check specifically.
+	 * These checks run first, so they must pass for the sitemap check to be
+	 * reached.
 	 */
 	public function test_redirect_public_pages_returns_early_when_sitemap_stylesheet_query_var_present() {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
@@ -270,9 +211,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'post' row: singular post, default (unfiltered) redirect url.
-	 */
 	public function test_redirect_public_pages_redirects_singular_post_with_default_url() {
 		global $post;
 		$post = new WP_Post();
@@ -291,9 +229,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * The dwpb_redirect_post filter must be able to override the url that reaches redirect().
-	 */
 	public function test_redirect_public_pages_dwpb_redirect_post_filter_overrides_url() {
 		global $post;
 		$post = new WP_Post();
@@ -312,11 +247,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-post/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * The 'post' row requires BOTH is_singular( 'post' ) AND a real $post global -- proven
-	 * independently of is_singular() by leaving $post null (its set_up() default) while
-	 * is_singular( 'post' ) is stubbed true.
-	 */
 	public function test_redirect_public_pages_no_post_redirect_when_post_global_is_not_a_wp_post_instance() {
 		global $post;
 		$post = null;
@@ -332,9 +262,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'post_tag_archive' row: a tag archive with no other post type using post_tag.
-	 */
 	public function test_redirect_public_pages_redirects_tag_archive_when_no_other_post_types_use_post_tag() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_tag' => true ) );
@@ -369,9 +296,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-tag/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * When another post type also uses post_tag, the tag archive must NOT redirect.
-	 */
 	public function test_redirect_public_pages_no_tag_redirect_when_other_post_types_use_post_tag() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_tag' => true ) );
@@ -386,9 +310,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'category_archive' row: a category archive with no other post type using category.
-	 */
 	public function test_redirect_public_pages_redirects_category_archive_when_no_other_post_types_use_category() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_category' => true ) );
@@ -423,9 +344,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-category/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * When another post type also uses category, the category archive must NOT redirect.
-	 */
 	public function test_redirect_public_pages_no_category_redirect_when_other_post_types_use_category() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_category' => true ) );
@@ -440,9 +358,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'blog_page' row.
-	 */
 	public function test_redirect_public_pages_redirects_blog_home_with_default_url() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_home' => true ) );
@@ -473,9 +388,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-blog/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'date_archive' row.
-	 */
 	public function test_redirect_public_pages_redirects_date_archive_with_default_url() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_date' => true ) );
@@ -506,10 +418,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-date/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * 'author_archive' row: gated by $this->functions->disable_author_archives(), not a plain
-	 * WordPress conditional.
-	 */
 	public function test_redirect_public_pages_redirects_author_archive_when_disable_author_archives_true() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_author' => true ) );
@@ -554,11 +462,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * Break semantics: when two rows are simultaneously true, only the FIRST one declared in
-	 * $public_redirects (here, 'blog_page' before 'date_archive') is used -- proven by giving
-	 * both rows distinct filtered urls and asserting only the earlier one's reaches redirect().
-	 */
 	public function test_redirect_public_pages_only_first_matching_row_wins() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions(
@@ -569,8 +472,7 @@ class PublicRedirectsTest extends TestCase {
 		);
 
 		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog-page-wins/' );
-		// Deliberately not stubbing dwpb_redirect_date_archive: it must never fire, so if it did
-		// its default (unfiltered) passthrough would leak the raw homepage url through instead.
+		// Not stubbed, so the test fails if the loop goes on after the first match.
 		$this->stub_front_end_redirect_passthrough( 'https://example.test/blog-page-wins/' );
 
 		$functions = new Disable_Blog_Public_Functions_Double();
@@ -581,10 +483,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/blog-page-wins/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * dwpb_redirect_front_end toggle: false disables the redirect entirely, even though a row
-	 * matched and a redirect url was computed.
-	 */
 	public function test_redirect_public_pages_dwpb_redirect_front_end_false_skips_redirect_entirely() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_home' => true ) );
@@ -601,8 +499,7 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * dwpb_front_end_redirect_url is a global override applied after the per-page filter and
-	 * after the front-end toggle, so it must win over the per-page filtered value.
+	 * This filter runs last, so it wins over the filter for the page.
 	 */
 	public function test_redirect_public_pages_dwpb_front_end_redirect_url_overrides_final_url() {
 		$this->stub_guards_pass();
@@ -619,10 +516,6 @@ class PublicRedirectsTest extends TestCase {
 
 		$this->assertSame( array( 'https://example.test/global-override/' ), $functions->redirect_calls );
 	}
-
-	/**
-	 * is_category_archive_request() (private)
-	 */
 
 	public function test_is_category_archive_request_true_when_is_category() {
 		WP_Mock::userFunction( 'is_category' )->once()->andReturn( true );
@@ -686,10 +579,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertFalse( $this->invoke_private( $public, 'is_category_archive_request' ) );
 	}
 
-	/**
-	 * is_tag_archive_request() (private)
-	 */
-
 	public function test_is_tag_archive_request_true_when_is_tag() {
 		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( true );
 
@@ -752,10 +641,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertFalse( $this->invoke_private( $public, 'is_tag_archive_request' ) );
 	}
 
-	/**
-	 * modify_query()
-	 */
-
 	public function test_modify_query_returns_early_when_is_admin() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 
@@ -787,11 +672,8 @@ class PublicRedirectsTest extends TestCase {
 		$query->shouldReceive( 'is_tag' )->once()->andReturn( true );
 		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'book' ) );
 
-		// safe_offset( array( 'book' ) ) === safe_offset( 'book' ), so a plain ->with()
-		// match would also route (and silently pass) if the source ever collapsed the
-		// one-element array to the bare string. The InvokedFilterValue responder receives
-		// the real invoked argument regardless of which key matched, so assertSame() below
-		// catches that.
+		// WP_Mock also matches a one-item array with its bare item, so the real
+		// argument is checked.
 		WP_Mock::onFilter( 'dwpb_tag_post_types' )->with( array( 'book' ), $query )->reply(
 			new WP_Mock\InvokedFilterValue(
 				function ( $tag_post_types ) {
@@ -836,11 +718,7 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * The tag branch requires BOTH is_tag() AND a non-empty $tag_post_types -- proven
-	 * independently of is_tag() by holding it true while forcing $tag_post_types empty, so a
-	 * relaxed `||` (which would enter the branch and wrongly strip 'post' from its own tag
-	 * archive) is distinguishable from the real `&&`. Mirrors
-	 * test_modify_query_author_branch_skipped_when_author_post_types_empty() below.
+	 * Without other post types, 'post' must stay in the query.
 	 */
 	public function test_modify_query_tag_branch_skipped_when_tag_post_types_empty() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
@@ -873,11 +751,8 @@ class PublicRedirectsTest extends TestCase {
 		$query->shouldReceive( 'is_category' )->once()->andReturn( true );
 		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'page' ) );
 
-		// safe_offset( array( 'page' ) ) === safe_offset( 'page' ), so a plain ->with()
-		// match would also route (and silently pass) if the source ever collapsed the
-		// one-element array to the bare string. The InvokedFilterValue responder receives
-		// the real invoked argument regardless of which key matched, so assertSame() below
-		// catches that.
+		// WP_Mock also matches a one-item array with its bare item, so the real
+		// argument is checked.
 		WP_Mock::onFilter( 'dwpb_category_post_types' )->with( array( 'page' ), $query )->reply(
 			new WP_Mock\InvokedFilterValue(
 				function ( $category_post_types ) {
@@ -923,11 +798,7 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * The category branch requires BOTH is_category() AND a non-empty $category_post_types --
-	 * proven independently of is_category() by holding it true while forcing
-	 * $category_post_types empty, so a relaxed `||` (which would enter the branch and wrongly
-	 * strip 'post' from its own category archive) is distinguishable from the real `&&`.
-	 * Mirrors test_modify_query_author_branch_skipped_when_author_post_types_empty() below.
+	 * Without other post types, 'post' must stay in the query.
 	 */
 	public function test_modify_query_category_branch_skipped_when_category_post_types_empty() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
@@ -1006,10 +877,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertNull( $public->modify_query( $query ) );
 	}
 
-	/**
-	 * set_post_types_in_query()
-	 */
-
 	public function test_set_post_types_in_query_without_filter_sets_query_and_returns_true() {
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'book' ) );
@@ -1023,11 +890,8 @@ class PublicRedirectsTest extends TestCase {
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'overridden' ) );
 
-		// safe_offset( array( 'book' ) ) === safe_offset( 'book' ), so a plain ->with()
-		// match would also route (and silently pass) if the source ever collapsed the
-		// one-element array to the bare string. The InvokedFilterValue responder receives
-		// the real invoked argument regardless of which key matched, so assertSame() below
-		// catches that.
+		// WP_Mock also matches a one-item array with its bare item, so the real
+		// argument is checked.
 		WP_Mock::onFilter( 'my_filter' )->with( array( 'book' ), $query )->reply(
 			new WP_Mock\InvokedFilterValue(
 				function ( $post_types ) {
@@ -1060,10 +924,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertFalse( $public->set_post_types_in_query( $query, array( 'book' ) ) );
 	}
 
-	/**
-	 * A filter is free to reply with a non-array value; the is_array() guard must stop that
-	 * from ever reaching $query->set(), which requires an array for its 'post_type' value.
-	 */
 	public function test_set_post_types_in_query_returns_false_when_filter_replies_with_non_array() {
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldNotReceive( 'set' );

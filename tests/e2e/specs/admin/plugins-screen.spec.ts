@@ -1,25 +1,12 @@
 /**
- * The plugin's own row on the Plugins screen (`plugins.php`), default plugin
- * state.
- *
- * The second describe block exercises `plugin_links()`'s own
- * `install_plugins` gate directly. Stock WordPress roles grant
- * `install_plugins` and `activate_plugins` together (Administrator only), so
- * an editor never reaches `plugin_links()` at all -- core's own
- * screen-level `activate_plugins` check on `plugins.php` stops them first
- * with a 403. Proving the plugin's own check needs a role that splits the
- * two: `dwpb_activate_only` has `activate_plugins` (clears core's wall) but
- * not `install_plugins` (still blocked by the plugin's own check).
+ * WordPress roles have `install_plugins` and `activate_plugins` together, so
+ * the second group needs a custom role to reach the plugin's own check: with
+ * only `activate_plugins`, the Plugins screen opens but the plugin's links must
+ * not show.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { adminUrl } from '../../config/admin';
 import { PLUGIN_SLUG } from '../../config/roles';
 import { wpCli, wpCliOk } from '../../config/wp-cli';
@@ -30,7 +17,7 @@ test.describe( 'admin: plugins screen row meta (default state)', () => {
 
 		const meta = page.locator( `tr[data-slug="${ PLUGIN_SLUG }"] .plugin-version-author-uri` );
 
-		// Asserted on hrefs (plugin-owned literals), not translated labels.
+		// Links rather than labels, which are translated.
 		await expect(
 			meta.locator( 'a[href="https://wordpress.org/support/plugin/disable-blog/"]' )
 		).toBeVisible();
@@ -55,9 +42,7 @@ test.describe( 'admin: plugins screen — plugin_links() capability gate', () =>
 	const GATE_PASSWORD = 'dwpb-activate-only-password';
 
 	test.beforeAll( async () => {
-		// Tolerates a leftover role/user from a prior run that crashed before
-		// afterAll ran: `wp role create`/`wp user create` exit non-zero (and
-		// wpCliOk() throws) if either already exists, so clear them first.
+		// Creating a role or user fails if one is left from an interrupted run.
 		await wpCli( [ 'user', 'delete', GATE_USERNAME, '--yes' ] );
 		await wpCli( [ 'role', 'delete', GATE_ROLE ] );
 
@@ -82,8 +67,6 @@ test.describe( 'admin: plugins screen — plugin_links() capability gate', () =>
 	test( "activate_plugins without install_plugins clears core's wall but not plugin_links()'s own gate", async ( {
 		request,
 	} ) => {
-		// A raw wp-login.php POST rather than a stored storageState: this role
-		// exists only for this file, so there's nothing to persist.
 		await request.post( '/wp-login.php', {
 			form: {
 				log: GATE_USERNAME,
@@ -96,14 +79,10 @@ test.describe( 'admin: plugins screen — plugin_links() capability gate', () =>
 
 		const response = await request.get( adminUrl( 'plugins.php' ) );
 
-		// Control: core's screen-level activate_plugins check passed -- this is
-		// the real plugin list table, not a 403 permission-error page.
 		expect( response.status() ).toBe( 200 );
 		const body = await response.text();
 		expect( body ).toContain( 'id="the-list"' );
 
-		// plugin_links()'s own install_plugins check: the row-meta links a
-		// signed-in administrator sees (test above) are absent for this role.
 		expect( body ).not.toContain( 'https://wordpress.org/support/plugin/disable-blog/' );
 	} );
 } );

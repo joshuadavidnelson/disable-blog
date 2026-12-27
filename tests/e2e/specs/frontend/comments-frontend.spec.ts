@@ -1,24 +1,10 @@
 /**
- * Front-end comment status on posts vs. pages, default plugin state.
- * `filter_comment_status()` forces `comments_open`/`pings_open` to `false`
- * for 'post' only, and is registered whenever any non-post public type (page,
- * attachment by default) declares comments support — true out of the box.
- *
- * Only the comment-status data layer (comments_open()/pings_open() via
- * postState()) is asserted, not DOM rendering: the active theme (a block
- * theme) queries comments via WP_Comment_Query directly and never applies
- * the comments_array filter, and its page template renders no #commentform,
- * so rendering assertions would be theme artifacts, not plugin behaviour.
+ * Checks the comment status, not the page: the pinned theme shows no comment
+ * form and doesn't use the filters the plugin hooks.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle, postState } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -32,8 +18,7 @@ test.describe( 'frontend: comment status on posts vs. pages (default state)', ()
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// Explicitly seeded 'open' so an observed 'closed' proves the plugin
-		// forced it, not a coincidence of the default already being closed.
+		// Open, so that a closed status can only come from the plugin.
 		seededPost = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'comments post' ),
 			commentStatus: 'open',

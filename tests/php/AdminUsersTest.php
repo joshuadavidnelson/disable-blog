@@ -1,15 +1,10 @@
 <?php
 /**
- * Tests for Disable_Blog_Admin's user-table surface: manage_users_columns(),
- * manage_users_custom_column(), its private user_column_post_types() helper, and
- * user_row_actions().
- *
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 
 /**
@@ -21,9 +16,6 @@ require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 class AdminUsersTest extends TestCase {
 
 	/**
-	 * The global $current_screen as it stood before the test, so it can be restored in
-	 * tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_current_screen;
@@ -42,12 +34,6 @@ class AdminUsersTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Invokes the private user_column_post_types() method via Reflection.
-	 *
-	 * @param Disable_Blog_Admin $admin Instance to invoke on.
-	 * @return array
-	 */
 	private function invoke_user_column_post_types( Disable_Blog_Admin $admin ) {
 		$reflection = new ReflectionMethod( $admin, 'user_column_post_types' );
 		$reflection->setAccessible( true );
@@ -56,16 +42,8 @@ class AdminUsersTest extends TestCase {
 	}
 
 	/**
-	 * Stubs a single-argument filter, asserting via InvokedFilterValue that the real
-	 * argument WP_Mock routed on strictly (===) matches $expected_arg, rather than merely
-	 * matching loosely (==) as safe_offset()'s string-cast routing key would otherwise
-	 * allow -- e.g. bool false, an empty array and '' all safe_offset() to the same key, as
-	 * do a one-element array of a string and that bare string.
-	 *
-	 * @param string $hook         The filter hook name.
-	 * @param mixed  $expected_arg The exact value apply_filters() must be called with.
-	 * @param mixed  $return_value The value the filter should reply with.
-	 * @return void
+	 * WP_Mock compares filter arguments as strings, so the real argument is checked
+	 * too.
 	 */
 	private function stub_strict_filter( $hook, $expected_arg, $return_value ) {
 		WP_Mock::onFilter( $hook )->with( $expected_arg )->reply(
@@ -79,17 +57,8 @@ class AdminUsersTest extends TestCase {
 	}
 
 	/**
-	 * A Mockery matcher asserting the argument is exactly array( $value ), pinning $value
-	 * by identity (===) rather than Mockery's default loose (==) comparison. This is
-	 * distinct from onFilter()'s safe_offset() collision that stub_strict_filter() guards
-	 * against: apply_filters_deprecated() is a plain userFunction(), so its ->with()
-	 * expectation IS Mockery-backed and matches with ==, under which array( true ) ==
-	 * array( 1 ) and array( false ) == array( '' ) both hold -- a plain
-	 * ->with( array( true ) ) therefore still matches a caller that passed array( 1 ) (or
-	 * any other loosely-equal value) instead of the literal boolean it documents.
-	 *
-	 * @param bool $value The exact boolean the single-element array must contain.
-	 * @return Mockery\Matcher\Closure
+	 * Plain with() compares loosely, so it would accept array( 1 ) for array( true
+	 * ).
 	 */
 	private function strict_bool_array( $value ) {
 		return Mockery::on(
@@ -100,21 +69,10 @@ class AdminUsersTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Forces user_column_post_types() to resolve to array( 'page' ): an empty
-	 * dwpb_author_archive_post_types reply (real Disable_Blog_Functions::author_archive_post_types()
-	 * default), merged with 'page', passed through dwpb_admin_user_post_types unchanged.
-	 *
-	 * @return void
-	 */
 	private function stub_default_user_column_post_types() {
 		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array() );
 		$this->stub_strict_filter( 'dwpb_admin_user_post_types', array( 'page' ), array( 'page' ) );
 	}
-
-	/**
-	 * manage_users_columns()
-	 */
 
 	public function test_manage_users_columns_removes_posts_column_and_adds_page_column_by_default() {
 		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
@@ -153,10 +111,6 @@ class AdminUsersTest extends TestCase {
 		$this->assertSame( 'Pages', $result['page'] );
 	}
 
-	/**
-	 * Proves the deprecated dpwb_disable_user_post_column alias actually takes effect:
-	 * overriding the primary filter's reply back to false keeps the posts column.
-	 */
 	public function test_manage_users_columns_deprecated_disable_alias_can_keep_posts_column() {
 		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
 		WP_Mock::userFunction( 'apply_filters_deprecated' )
@@ -184,10 +138,6 @@ class AdminUsersTest extends TestCase {
 		$this->assertArrayNotHasKey( 'page', $result );
 	}
 
-	/**
-	 * Proves the deprecated dpwb_create_user_{$post_type}_column alias actually takes
-	 * effect: the primary filter says yes, but the deprecated alias overrides to no.
-	 */
 	public function test_manage_users_columns_deprecated_create_alias_can_disable_page_column() {
 		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
 		WP_Mock::userFunction( 'apply_filters_deprecated' )
@@ -208,7 +158,6 @@ class AdminUsersTest extends TestCase {
 			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
 			->andReturn( false );
 
-		// get_post_type_object() must never be reached: nothing further is stubbed.
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array( 'posts' => 'Posts' ) );
 
@@ -235,7 +184,6 @@ class AdminUsersTest extends TestCase {
 			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
 			->andReturn( true );
 
-		// get_post_type_object() must never be reached: nothing further is stubbed.
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array() );
 
@@ -262,7 +210,6 @@ class AdminUsersTest extends TestCase {
 			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
 			->andReturn( true );
 
-		// No 'labels' property at all -- isset( $post_type_obj->labels->name ) is false.
 		WP_Mock::userFunction( 'get_post_type_object' )->once()->with( 'page' )->andReturn( new stdClass() );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -308,10 +255,6 @@ class AdminUsersTest extends TestCase {
 		$this->assertSame( 'Books', $result['book'] );
 	}
 
-	/**
-	 * manage_users_custom_column()
-	 */
-
 	public function test_manage_users_custom_column_builds_output_for_matching_post_type() {
 		$this->stub_default_user_column_post_types();
 
@@ -333,10 +276,8 @@ class AdminUsersTest extends TestCase {
 		WP_Mock::userFunction( 'absint' )->once()->with( '3' )->andReturn( 3 );
 		WP_Mock::userFunction( 'number_format_i18n' )->once()->with( 3 )->andReturn( '3' );
 
-		// _n() is one of WP_Mock's hard-coded predefined functions (see
-		// vendor/10up/wp_mock/php/WP_Mock/API/function-mocks.php): it runs its own real
-		// singular/plural selection logic unconditionally and is never routed through
-		// WP_Mock::userFunction(), so it is deliberately left unstubbed here.
+		// WP_Mock defines _n() itself, with real singular and plural selection, and it
+		// can't be stubbed.
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$output = $admin->manage_users_custom_column( 'original', 'page', 42 );
 
@@ -344,11 +285,6 @@ class AdminUsersTest extends TestCase {
 		$this->assertStringContainsString( '3 Pages by this author', $output );
 	}
 
-	/**
-	 * A count of 1 selects _n()'s singular string ( using labels->singular_name ) rather
-	 * than the plural ( using labels->name ), proving both labels are threaded through
-	 * correctly rather than one being used for both.
-	 */
 	public function test_manage_users_custom_column_uses_singular_label_for_count_of_one() {
 		$this->stub_default_user_column_post_types();
 
@@ -380,8 +316,6 @@ class AdminUsersTest extends TestCase {
 	public function test_manage_users_custom_column_returns_output_unchanged_for_non_matching_column() {
 		$this->stub_default_user_column_post_types();
 
-		// get_post_type_object()/count_many_users_posts() must never be reached: nothing
-		// further is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
 		$this->assertSame( 'original', $admin->manage_users_custom_column( 'original', 'unrelated-column', 7 ) );
@@ -393,7 +327,6 @@ class AdminUsersTest extends TestCase {
 			->with( array( 'page', 'book' ) )
 			->reply( array( 'page', 'book' ) );
 
-		// Missing singular_name -- isset()'s second argument fails, so continue is hit.
 		$book_type           = new stdClass();
 		$book_type->labels   = new stdClass();
 		$book_type->labels->name = 'Books';
@@ -403,10 +336,6 @@ class AdminUsersTest extends TestCase {
 
 		$this->assertSame( 'original', $admin->manage_users_custom_column( 'original', 'book', 7 ) );
 	}
-
-	/**
-	 * user_column_post_types()
-	 */
 
 	public function test_user_column_post_types_defaults_to_page_only() {
 		$this->stub_default_user_column_post_types();
@@ -435,10 +364,6 @@ class AdminUsersTest extends TestCase {
 
 		$this->assertSame( array( 'custom-cpt' ), $this->invoke_user_column_post_types( $admin ) );
 	}
-
-	/**
-	 * user_row_actions()
-	 */
 
 	public function test_user_row_actions_removes_view_link_when_author_archives_disabled() {
 		$this->stub_strict_filter( 'dwpb_disable_author_archives', false, true );

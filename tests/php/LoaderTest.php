@@ -1,53 +1,33 @@
 <?php
 /**
- * Tests for includes/class-disable-blog-loader.php.
- *
  * @package DisableBlog
  */
 
 /**
- * A minimal stand-in for the real WP_Hook object that Disable_Blog_Loader::remove_filter()
- * reads via the global $wp_filter. Only exposes what the source actually touches:
- * a $callbacks array keyed by priority, and a remove_filter() method.
+ * Stands in for the WP_Hook objects in $wp_filter, with only what
+ * remove_filter() uses.
  */
 class LoaderTestFakeWpHook {
 
 	/**
-	 * Callbacks keyed by priority, each shaped like WP_Hook::callbacks.
-	 *
 	 * @var array
 	 */
 	public $callbacks = array();
 
 	/**
-	 * Arguments captured from every remove_filter() call made against this fake.
-	 *
 	 * @var array
 	 */
 	public $remove_filter_calls = array();
 
 	/**
-	 * The value remove_filter() should report back.
-	 *
 	 * @var bool
 	 */
 	private $remove_filter_return;
 
-	/**
-	 * @param bool $remove_filter_return The value remove_filter() should report back.
-	 */
 	public function __construct( $remove_filter_return = true ) {
 		$this->remove_filter_return = $remove_filter_return;
 	}
 
-	/**
-	 * Records the call and reports back the configured result, like WP_Hook::remove_filter().
-	 *
-	 * @param string $tag                The hook name.
-	 * @param array  $function_to_remove The [object, method] callback being removed.
-	 * @param int    $priority           The priority it was registered at.
-	 * @return bool
-	 */
 	public function remove_filter( $tag, $function_to_remove, $priority ) {
 		$this->remove_filter_calls[] = array( $tag, $function_to_remove, $priority );
 
@@ -55,15 +35,8 @@ class LoaderTestFakeWpHook {
 	}
 }
 
-/**
- * A throwaway component class used only so remove_filter()'s instanceof check has
- * something concrete to compare against.
- */
 class LoaderTestFakeComponent {
 
-	/**
-	 * A stand-in callback method; never actually invoked by the tests.
-	 */
 	public function my_method() {}
 }
 
@@ -73,15 +46,11 @@ class LoaderTestFakeComponent {
 class LoaderTest extends TestCase {
 
 	/**
-	 * The loader instance under test.
-	 *
 	 * @var Disable_Blog_Loader
 	 */
 	private $loader;
 
 	/**
-	 * $wp_filter as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_filter;
@@ -102,12 +71,6 @@ class LoaderTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Reads a protected property off the loader via Reflection.
-	 *
-	 * @param string $name Property name.
-	 * @return mixed
-	 */
 	private function get_loader_property( $name ) {
 		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
 		$property->setAccessible( true );
@@ -115,31 +78,13 @@ class LoaderTest extends TestCase {
 		return $property->getValue( $this->loader );
 	}
 
-	/**
-	 * The directory the real class-disable-blog-loader.php file lives in, computed the
-	 * same way __DIR__ resolves inside that file, so the plugin_dir_path() stub can be
-	 * asserted against the exact argument the source passes.
-	 *
-	 * @return string
-	 */
 	private function includes_dir() {
 		return dirname( __DIR__, 2 ) . '/includes';
 	}
 
 	/**
-	 * autoloader()
-	 */
-
-	/**
-	 * A requested class whose mapped filename exists in includes/ must be included, making
-	 * the class available. Disable_Blog_Functions is deliberately not required by the test
-	 * bootstrap, so it starts undefined in a fresh process -- but DisableBlogFunctionsTest.php
-	 * and DisableBlogTest.php both require it directly (outside bootstrap.php) to exercise it,
-	 * and PHPUnit's suite discovery loads every *Test.php file up front regardless of run
-	 * order. Isolated so this test's "not yet defined" assumption holds regardless: the
-	 * child process only re-runs bootstrap.php plus this file, neither of which loads it (a
-	 * second, non-include_once autoloader() include of an already-declared class would fatal
-	 * on redeclaration).
+	 * Isolated, because other test files load this class too and PHPUnit loads
+	 * every test file up front.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -159,10 +104,6 @@ class LoaderTest extends TestCase {
 		$this->assertTrue( class_exists( 'Disable_Blog_Functions', false ) );
 	}
 
-	/**
-	 * A class name that maps to no file under includes/ must be silently ignored: no error,
-	 * and the class never becomes defined.
-	 */
 	public function test_autoloader_ignores_a_class_with_no_matching_file() {
 		$includes_dir = $this->includes_dir();
 
@@ -175,10 +116,6 @@ class LoaderTest extends TestCase {
 
 		$this->assertFalse( class_exists( 'Totally_Unrelated_Non_Plugin_Class', false ) );
 	}
-
-	/**
-	 * add_action() / add_filter()
-	 */
 
 	public function test_add_action_buffers_the_tuple_with_default_priority_and_args() {
 		$component = new stdClass();
@@ -248,14 +185,9 @@ class LoaderTest extends TestCase {
 		$this->assertCount( 1, $this->get_loader_property( 'actions' ) );
 	}
 
-	/**
-	 * run()
-	 */
-
 	public function test_run_flushes_buffered_hooks_through_wordpress() {
-		// Real objects with real methods, because the [object, method] tuples passed to
-		// WP_Mock::expectFilterAdded()/expectActionAdded() below must be genuine callables
-		// per their docblock type; WP_Mock never actually invokes them.
+		// Real objects, because WP_Mock's expectFilterAdded() and expectActionAdded()
+		// need genuine callables.
 		$filter_component = new class() {
 			public function filter_cb() {}
 		};
@@ -273,10 +205,6 @@ class LoaderTest extends TestCase {
 
 		WP_Mock::assertHooksAdded();
 	}
-
-	/**
-	 * remove_filter() / remove_action()
-	 */
 
 	public function test_remove_filter_removes_matching_callback_at_matching_priority() {
 		$component = new LoaderTestFakeComponent();
@@ -307,7 +235,7 @@ class LoaderTest extends TestCase {
 		global $wp_filter;
 		$wp_filter = array( 'some_tag' => $hook );
 
-		// Priority omitted: must still match the default-priority-10 callback.
+		// Without a priority, 10 is assumed.
 		$result = $this->loader->remove_filter( 'some_tag', LoaderTestFakeComponent::class, 'my_method' );
 
 		$this->assertTrue( $result );
@@ -356,7 +284,6 @@ class LoaderTest extends TestCase {
 		global $wp_filter;
 		$wp_filter = array( 'some_tag' => $hook );
 
-		// stdClass is unrelated to LoaderTestFakeComponent, so the instanceof check fails.
 		$result = $this->loader->remove_filter( 'some_tag', stdClass::class, 'my_method', 10 );
 
 		$this->assertFalse( $result );
@@ -364,9 +291,8 @@ class LoaderTest extends TestCase {
 	}
 
 	/**
-	 * The array key that stores each priority's callbacks is an int (PHP normalizes numeric
-	 * array keys), so a caller-supplied priority of the string '10' loosely equals it but must
-	 * not match under the strict comparison the source uses.
+	 * A priority given as a string must not match, because PHP stores array keys
+	 * such as 10 as integers.
 	 */
 	public function test_remove_filter_requires_strict_priority_match_not_loose() {
 		$component = new LoaderTestFakeComponent();
@@ -378,9 +304,7 @@ class LoaderTest extends TestCase {
 		global $wp_filter;
 		$wp_filter = array( 'some_tag' => $hook );
 
-		// Routed through get_object_vars() (rather than passed as a '10' literal) so PHPStan sees
-		// an untracked mixed value: the source's @param int docblock would otherwise flag this
-		// deliberate int/string mismatch as a static error rather than exercising it at runtime.
+		// Hides the type from PHPStan, which would report the string.
 		$carrier            = new stdClass();
 		$carrier->priority  = '10';
 		$carrier_vars       = get_object_vars( $carrier );
@@ -401,7 +325,7 @@ class LoaderTest extends TestCase {
 		global $wp_filter;
 		$wp_filter = array( 'some_tag' => $hook );
 
-		// Priority omitted: must still match the default-priority-10 callback.
+		// Without a priority, 10 is assumed.
 		$result = $this->loader->remove_action( 'some_tag', LoaderTestFakeComponent::class, 'my_method' );
 
 		$this->assertTrue( $result );

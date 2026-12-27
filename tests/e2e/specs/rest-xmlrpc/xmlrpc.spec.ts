@@ -1,28 +1,10 @@
 /**
- * XML-RPC endpoint behaviour (`Disable_Blog_Public::xmlrpc_methods()` on the
- * `xmlrpc_methods` filter), default plugin state. Taxonomy methods are
- * removed by default, since only 'post' supports category/post_tag out of
- * the box. A removed method faults with IXR fault code -32601 rather than
- * failing the connection, and that lookup happens before params are read, so
- * fault tests can send empty param lists.
- *
- * `system.*` methods (listMethods, multicall, getCapabilities) can never be
- * removed via this filter — IXR_Server::setCallbacks() re-registers them
- * afterwards — so the test below asserts they stay callable; this is a
- * documented constraint, not a regression guard.
- *
- * No browser session concept applies to XML-RPC, so this file uses the plain
- * `request` fixture throughout rather than an empty storageState.
+ * A removed method answers with fault -32601 before WordPress reads any
+ * parameters, so the calls can leave them out.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	ADMIN_USERNAME,
 	ADMIN_PASSWORD,
@@ -32,8 +14,6 @@ import {
 
 test.describe( 'XML-RPC: default state', () => {
 	test( 'the endpoint still responds to GET', async ( { request } ) => {
-		// Core's IXR_Server::serve() rejects non-POST requests regardless of
-		// this plugin; the endpoint itself is never disabled.
 		const response = await request.get( '/xmlrpc.php', { maxRedirects: 0 } );
 		const body = await response.text();
 
@@ -48,10 +28,8 @@ test.describe( 'XML-RPC: default state', () => {
 	} );
 
 	test( 'pingback.ping and demo.sayHello are removed', async ( { request } ) => {
-		// demo.sayHello needs no auth/params, so a fault here can only mean
-		// the method itself is gone. It also carries the plugin-specific
-		// signal: WordPress 7.1 removes pingback.ping itself on non-production
-		// environments, so that one faults there whatever the plugin does.
+		// WordPress 7.1 removes `pingback.ping` itself outside production, so only
+		// `demo.sayHello` shows what the plugin does there.
 		const removedMethods = [ 'pingback.ping', 'demo.sayHello' ];
 
 		for ( const methodName of removedMethods ) {
@@ -72,8 +50,7 @@ test.describe( 'XML-RPC: default state', () => {
 	} );
 
 	test( 'an unrelated method still works', async ( { request } ) => {
-		// Control: proves the fault assertions above aren't passing against a
-		// broken endpoint.
+		// Shows that the endpoint works, so the faults above come from the plugin.
 		const body = await callXmlRpc( request, 'wp.getOptions', [ 0, ADMIN_USERNAME, ADMIN_PASSWORD ] );
 
 		expect( body ).toContain( '<methodResponse>' );

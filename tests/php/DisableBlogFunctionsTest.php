@@ -1,13 +1,10 @@
 <?php
 /**
- * Tests for includes/class-disable-blog-functions.php.
- *
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see LoaderTest's autoloader test,
-// which needs this class to remain undefined until its own isolated process); load it
-// here instead. require_once is safe regardless of which test file happens to load first.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 
 /**
@@ -16,15 +13,11 @@ require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 class DisableBlogFunctionsTest extends TestCase {
 
 	/**
-	 * $_SERVER as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var array
 	 */
 	private $original_server;
 
 	/**
-	 * The global $wp as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp;
@@ -47,14 +40,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Invokes a private instance method via Reflection.
-	 *
-	 * @param Disable_Blog_Functions $functions Instance to invoke on.
-	 * @param string                 $method    Method name.
-	 * @param array                  $args      Positional arguments.
-	 * @return mixed
-	 */
 	private function invoke_private( Disable_Blog_Functions $functions, $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( $functions, $method );
 		$reflection->setAccessible( true );
@@ -62,12 +47,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		return $reflection->invokeArgs( $functions, $args );
 	}
 
-	/**
-	 * Registers a generic absint() stub that mirrors WordPress core's real behavior
-	 * (abs(intval())), used by every test that reaches get_redirect_status_code().
-	 *
-	 * @return void
-	 */
 	private function stub_real_absint() {
 		WP_Mock::userFunction( 'absint' )->andReturnUsing(
 			static function ( $value ) {
@@ -77,16 +56,8 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the dwpb_redirect_status_code filter, asserting the real invoked arguments are
-	 * strictly (===) the literal int default and the two url strings -- safe_offset() casts
-	 * scalars via (string), so a plain ->with( 301, $current_url, $redirect_url ) would still
-	 * route here if the source passed a loosely-equal value (e.g. the string '301') instead
-	 * of the literal int this filter documents.
-	 *
-	 * @param string $current_url  The url being redirected FROM.
-	 * @param string $redirect_url The url being redirected TO.
-	 * @param mixed  $reply        The value the filter should reply with.
-	 * @return void
+	 * WP_Mock compares filter arguments as strings, so the real arguments are
+	 * checked too.
 	 */
 	private function stub_redirect_status_code_filter( $current_url, $redirect_url, $reply ) {
 		WP_Mock::onFilter( 'dwpb_redirect_status_code' )
@@ -105,17 +76,8 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the dwpb_disable_feed filter, asserting the real invoked default and comment-feed
-	 * flag are strictly (===) what's expected -- safe_offset() casts scalars via (string), so
-	 * a plain ->with( true, $post, $is_comment_feed ) would still route here if the source
-	 * passed a loosely-equal value (e.g. int 1) instead of the literal booleans this filter
-	 * documents. $post itself is already matched by object identity (spl_object_hash()), so
-	 * this only needs to assert the two boolean positions.
-	 *
-	 * @param object $post            Global post object.
-	 * @param bool   $is_comment_feed The exact comment-feed flag the filter must receive.
-	 * @param bool   $reply           The value the filter should reply with.
-	 * @return void
+	 * WP_Mock compares filter arguments as strings, so the real arguments are
+	 * checked too.
 	 */
 	private function stub_disable_feed_filter( $post, $is_comment_feed, $reply ) {
 		WP_Mock::onFilter( 'dwpb_disable_feed' )
@@ -134,14 +96,8 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * redirect()
-	 */
-
-	/**
-	 * In the admin, the current url is derived from admin_url( add_query_arg( array(),
-	 * $wp->request ) ), and the wp_safe_redirect_fallback filter must never be added on
-	 * this branch. wp_safe_redirect() is stubbed to throw so the exit; right after it can
-	 * be observed without terminating the test process.
+	 * wp_safe_redirect() is stubbed to throw, because the exit after it would end
+	 * the test process.
 	 */
 	public function test_redirect_in_admin_derives_current_url_from_admin_url_and_redirects() {
 		global $wp;
@@ -192,9 +148,8 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * Outside the admin, the current url is derived from home_url() plus the raw
-	 * REQUEST_URI (not $wp->request, which is path-only -- see the @since 0.5.7 note on
-	 * the source), and the wp_safe_redirect_fallback filter must be added.
+	 * $wp->request holds only the path, so the query string has to come from
+	 * REQUEST_URI.
 	 */
 	public function test_redirect_not_admin_derives_current_url_from_home_url_and_request_uri_and_adds_fallback_filter() {
 		$_SERVER['REQUEST_URI'] = '/current-page/?foo=bar';
@@ -234,11 +189,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions->redirect( $redirect_url );
 	}
 
-	/**
-	 * When REQUEST_URI is absent from $_SERVER, the isset() ternary must fall back to an
-	 * empty string (not skip the fallback, and not some other placeholder), so home_url()
-	 * receives '' and wp_unslash()/esc_url_raw() are never reached for it.
-	 */
 	public function test_redirect_falls_back_to_empty_string_when_request_uri_is_absent() {
 		unset( $_SERVER['REQUEST_URI'] );
 
@@ -266,17 +216,13 @@ class DisableBlogFunctionsTest extends TestCase {
 
 		WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
-		// The redirect url matches the derived current url, so the loop guard returns
-		// before esc_url_raw() is ever called on it -- home_url()'s '' argument alone is
-		// what's under test here.
+		// The URL matches the current one, so redirect() stops there.
 		$this->assertNull( $functions->redirect( 'https://example.test/' ) );
 	}
 
 	/**
-	 * The loop guard: when the redirect url matches the current url, redirect() must
-	 * return without calling wp_safe_redirect() at all. The fallback filter is added
-	 * unconditionally before this guard runs (it's the first statement in the non-admin
-	 * branch), so it's still expected here.
+	 * The fallback filter is still expected, because it is added before the check
+	 * for a redirect loop.
 	 */
 	public function test_redirect_returns_without_redirecting_when_redirect_url_equals_current_url() {
 		$_SERVER['REQUEST_URI'] = '/same-page/';
@@ -305,11 +251,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		WP_Mock::assertHooksAdded();
 	}
 
-	/**
-	 * An invalid (here: empty) redirect url fails esc_url_raw()'s truthiness check in the
-	 * loop guard's second clause, so redirect() must return without calling
-	 * wp_safe_redirect().
-	 */
 	public function test_redirect_returns_without_redirecting_when_redirect_url_is_invalid() {
 		$_SERVER['REQUEST_URI'] = '/current-page/';
 
@@ -337,11 +278,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertNull( $functions->redirect( '' ) );
 	}
 
-	/**
-	 * When the dwpb_pass_query_string_on_redirect filter returns true, parse_query_string()
-	 * must run and its result (allowed query vars appended via add_query_arg()) must be
-	 * what actually reaches wp_safe_redirect() -- not the original url.
-	 */
 	public function test_redirect_appends_allowed_query_vars_when_pass_query_string_filter_is_true() {
 		$_SERVER['REQUEST_URI']  = '/current-page/';
 		$_SERVER['QUERY_STRING'] = 'foo=bar';
@@ -392,11 +328,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions->redirect( $redirect_url );
 	}
 
-	/**
-	 * dwpb_pass_query_string_on_redirect defaults to false: parse_query_string() (and
-	 * therefore add_query_arg()) must never run, even when a real QUERY_STRING is present
-	 * in the environment.
-	 */
 	public function test_redirect_does_not_append_query_string_when_pass_query_string_filter_is_false_by_default() {
 		$_SERVER['REQUEST_URI']  = '/current-page/';
 		$_SERVER['QUERY_STRING'] = 'foo=bar';
@@ -438,10 +369,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions->redirect( $redirect_url );
 	}
 
-	/**
-	 * The status code get_redirect_status_code() computes must be exactly what reaches
-	 * wp_safe_redirect(), not just the 301 default.
-	 */
 	public function test_redirect_passes_filtered_status_code_through_to_wp_safe_redirect() {
 		$_SERVER['REQUEST_URI'] = '/current-page/';
 
@@ -482,11 +409,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions->redirect( $redirect_url );
 	}
 
-	/**
-	 * wp_safe_redirect() must receive the esc_url_raw()-escaped form of the redirect url,
-	 * not the raw value -- even though the raw value already passed the earlier loop-guard
-	 * truthiness check and is what's passed into get_redirect_status_code().
-	 */
 	public function test_redirect_passes_escaped_url_to_wp_safe_redirect() {
 		$_SERVER['REQUEST_URI'] = '/current-page/';
 
@@ -526,12 +448,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$functions->redirect( $raw_redirect_url );
 	}
 
-	/**
-	 * terminate() is protected specifically so a test subclass can override it and observe
-	 * whether -- and when relative to wp_safe_redirect() -- it runs, without the process
-	 * actually exiting. Recording both calls into a shared, ordered log proves it's called
-	 * exactly once and only after wp_safe_redirect(), not before or in place of it.
-	 */
 	public function test_redirect_calls_terminate_exactly_once_after_wp_safe_redirect() {
 		$_SERVER['REQUEST_URI'] = '/current-page/';
 
@@ -582,10 +498,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertSame( array( 'wp_safe_redirect', 'terminate' ), $functions->call_log );
 	}
 
-	/**
-	 * parse_query_string() (private)
-	 */
-
 	public function test_parse_query_string_returns_url_unchanged_when_query_string_not_set() {
 		unset( $_SERVER['QUERY_STRING'] );
 
@@ -612,10 +524,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		);
 	}
 
-	/**
-	 * dwpb_allowed_query_vars replies with its own default (an empty array) here, so the
-	 * outer `! empty( $allowed_query_vars )` guard must skip everything below it.
-	 */
 	public function test_parse_query_string_returns_url_unchanged_when_no_allowed_query_vars() {
 		$_SERVER['QUERY_STRING'] = 'foo=bar';
 
@@ -630,10 +538,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Only allowed query vars present in the real, parsed QUERY_STRING are appended;
-	 * an allowed-but-empty value ('empty=') is dropped by the inner array_filter().
-	 */
 	public function test_parse_query_string_filters_to_allowed_vars_and_appends_to_url() {
 		$_SERVER['QUERY_STRING'] = 'foo=bar&baz=qux&empty=';
 
@@ -653,10 +557,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertSame( 'https://example.test/target/?foo=bar', $result );
 	}
 
-	/**
-	 * Allowed query vars are configured, but none of them appear in the actual query
-	 * string: the inner `! empty( $query_vars )` guard must skip add_query_arg() too.
-	 */
 	public function test_parse_query_string_returns_url_unchanged_when_none_of_the_query_string_vars_are_allowed() {
 		$_SERVER['QUERY_STRING'] = 'foo=bar';
 
@@ -672,10 +572,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertSame( 'https://example.test/target/', $result );
 	}
 
-	/**
-	 * get_allowed_query_vars() (private)
-	 */
-
 	public function test_get_allowed_query_vars_returns_empty_array_by_default() {
 		$functions = new Disable_Blog_Functions();
 
@@ -686,8 +582,7 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * array_filter() preserves keys, so the dropped empty entry at index 1 leaves a gap
-	 * in the result instead of the array being reindexed.
+	 * array_filter() preserves keys, so the dropped entry leaves a gap.
 	 */
 	public function test_get_allowed_query_vars_sanitizes_keys_and_drops_empty_values() {
 		$functions = new Disable_Blog_Functions();
@@ -702,18 +597,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertSame( array( 0 => 'foo', 2 => 'bar_baz' ), $result );
 	}
 
-	/**
-	 * get_redirect_status_code() (private)
-	 */
-
-	/**
-	 * Invokes get_redirect_status_code() with the dwpb_redirect_status_code filter
-	 * replying $filtered_value, and asserts the result is $expected.
-	 *
-	 * @param mixed $filtered_value The value the filter should reply with.
-	 * @param int   $expected       The expected return value.
-	 * @return void
-	 */
 	private function assert_redirect_status_code( $filtered_value, $expected ) {
 		$functions    = new Disable_Blog_Functions();
 		$current_url  = 'https://example.test/current/';
@@ -753,18 +636,12 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	/**
-	 * A valid in-range value must come back through absint() as an int, not pass through
-	 * as whatever type the filter returned -- a numeric string here would satisfy the
-	 * range checks unmodified, so only the absint() cast on the return value tells them
-	 * apart. assertSame() (strict) makes the type mismatch fail.
+	 * A numeric string passes the range checks too, so only the type shows the
+	 * cast.
 	 */
 	public function test_get_redirect_status_code_returns_absint_not_raw_filtered_value() {
 		$this->assert_redirect_status_code( '350', 350 );
 	}
-
-	/**
-	 * wp_safe_redirect_fallback()
-	 */
 
 	public function test_wp_safe_redirect_fallback_returns_original_url_when_in_admin() {
 		$functions = new Disable_Blog_Functions();
@@ -790,10 +667,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		);
 	}
 
-	/**
-	 * author_archive_post_types()
-	 */
-
 	public function test_author_archive_post_types_returns_filtered_post_types_when_non_empty() {
 		$functions = new Disable_Blog_Functions();
 
@@ -809,10 +682,6 @@ class DisableBlogFunctionsTest extends TestCase {
 
 		$this->assertFalse( $functions->author_archive_post_types() );
 	}
-
-	/**
-	 * disable_author_archives()
-	 */
 
 	public function test_disable_author_archives_defaults_to_false() {
 		$functions = new Disable_Blog_Functions();
@@ -830,13 +699,6 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->assertTrue( $functions->disable_author_archives() );
 	}
 
-	/**
-	 * disable_feeds()
-	 */
-
-	/**
-	 * $is_comment_feed defaults to false when the argument is omitted.
-	 */
 	public function test_disable_feeds_defaults_is_comment_feed_to_false_when_omitted() {
 		$functions = new Disable_Blog_Functions();
 		$post      = (object) array( 'ID' => 1 );

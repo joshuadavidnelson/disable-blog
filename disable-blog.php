@@ -68,7 +68,7 @@ define( 'DWPB_VERSION', '0.5.6' );
 require plugin_dir_path( __FILE__ ) . 'includes/class-disable-blog.php';
 
 // Post type support changes with the active plugins and theme, so a persistent
-// object cache must not carry these results over to later requests.
+// object cache must not keep these results.
 if ( function_exists( 'wp_cache_add_non_persistent_groups' ) ) {
 	wp_cache_add_non_persistent_groups( array( 'post-types-by-feature', 'post-types-by-tax' ) );
 }

@@ -1,7 +1,5 @@
 <?php
 /**
- * Tests for includes/class-disable-blog-i18n.php.
- *
  * @package DisableBlog
  */
 
@@ -10,11 +8,6 @@
  */
 class I18nTest extends TestCase {
 
-	/**
-	 * load_plugin_textdomain() must be called with the plugin's text domain, a false
-	 * "plugin_rel_path" (deprecated WP argument, kept false), and the languages/ path
-	 * resolved relative to the plugin root (two directories up from this class file).
-	 */
 	public function test_load_plugin_textdomain_calls_wp_with_domain_and_languages_path() {
 		WP_Mock::userFunction( 'plugin_basename' )
 			->once()

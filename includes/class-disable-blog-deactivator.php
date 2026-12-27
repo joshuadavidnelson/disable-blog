@@ -73,11 +73,7 @@ class Disable_Blog_Deactivator {
 	}
 
 	/**
-	 * Wraps `exit` so a test subclass can override it to observe termination
-	 * without actually ending the process.
-	 *
-	 * Uses late static binding (`static::`) rather than `self::` so subclasses
-	 * can override this method; called via `static::terminate()`.
+	 * A separate method, so tests can replace it.
 	 *
 	 * @since 0.5.7
 	 * @return void
