@@ -65,7 +65,7 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 			tags: [ tagTerm.termId ],
 		} );
 
-		// A second 'post' on categoryTerm, for the taxonomy-count test below:
+		// A second 'post' on both terms, for the taxonomy-count test below:
 		// the raw cached WP_Term->count only ever reflects 'news' (1), so two
 		// 'post's on the term (2) is what makes the 'post'-scoped screen's
 		// count observably different from that cached value, proving
@@ -73,6 +73,7 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'cpt other post 2' ),
 			categories: [ categoryTerm.termId ],
+			tags: [ tagTerm.termId ],
 		} );
 	} );
 
@@ -115,19 +116,24 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		admin,
 		page,
 	} ) => {
-		// categoryTerm sits on 1 'news' post and 2 'post's. filter_taxonomy_count()
+		// Both terms sit on 1 'news' post and 2 'post's. filter_taxonomy_count()
 		// re-queries by $screen->post_type, so each screen shows only its own
 		// share -- not the raw cached count (which is 1 either way; see the
 		// beforeAll comment), and not the 3-post combined total.
-		await admin.visitAdminPage( 'edit-tags.php', 'taxonomy=category&post_type=news' );
-		await expect(
-			termRowLocator( page, categoryTerm.termId ).locator( '.column-posts' )
-		).toHaveText( '1' );
-
-		await admin.visitAdminPage( 'edit-tags.php', 'taxonomy=category&post_type=post' );
-		await expect(
-			termRowLocator( page, categoryTerm.termId ).locator( '.column-posts' )
-		).toHaveText( '2' );
+		for ( const [ taxonomy, { termId } ] of [
+			[ 'category', categoryTerm ],
+			[ 'post_tag', tagTerm ],
+		] as const ) {
+			for ( const [ postType, count ] of [ [ 'news', '1' ], [ 'post', '2' ] ] ) {
+				await admin.visitAdminPage(
+					'edit-tags.php',
+					`taxonomy=${ taxonomy }&post_type=${ postType }`
+				);
+				await expect
+					.soft( termRowLocator( page, termId ).locator( '.column-posts' ) )
+					.toHaveText( count );
+			}
+		}
 	} );
 
 	test( 'the sitemap index lists the CPT', async ( { request } ) => {

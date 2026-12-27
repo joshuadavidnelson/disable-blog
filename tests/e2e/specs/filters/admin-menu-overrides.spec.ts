@@ -25,14 +25,15 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { MENU_MEDIA, MENU_PAGES, MENU_TOOLS, MENU_SETTINGS, menuLink } from '../../config/admin';
+import {
+	MENU_AVAILABLE_TOOLS,
+	MENU_MEDIA,
+	MENU_PAGES,
+	MENU_TOOLS,
+	MENU_SETTINGS,
+	menuLink,
+} from '../../config/admin';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
-
-// Scoped to `.wp-submenu`: the top-level Tools anchor also links to
-// tools.php (core duplicates the parent slug in its first submenu item), so
-// an unscoped selector would still match even once the submenu entry itself
-// is gone. Mirrors admin-menu.spec.ts.
-const TOOLS_AVAILABLE_TOOLS_LINK = '#menu-tools .wp-submenu a[href="tools.php"]';
 
 test.describe( 'filters: dwpb_menu_pages_to_remove (append)', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
@@ -89,7 +90,7 @@ test.describe( 'filters: dwpb_menu_subpages_to_remove (set)', () => {
 
 		// Removed by the plugin's own default (admin-menu.spec.ts), but with
 		// no 'tools.php' key left in the replacement map, it comes back.
-		await expect( page.locator( TOOLS_AVAILABLE_TOOLS_LINK ) ).toBeVisible();
+		await expect( page.locator( MENU_AVAILABLE_TOOLS ) ).toBeVisible();
 		await expect( page.locator( MENU_TOOLS ) ).toBeVisible();
 	} );
 } );

@@ -9,11 +9,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
-
 // DWPB_URL is only ever defined by disable-blog.php, which this suite never loads.
 // enqueue_scripts() and customizer_scripts() both read it directly, so it must exist before
 // either runs; guarded so re-running this file within the same process is safe.

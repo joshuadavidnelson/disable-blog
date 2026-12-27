@@ -142,7 +142,7 @@ npm run test:e2e
 
 - The test site is separate from the development site above. It has its own config, `.wp-env.test.json`, its own database and port 8889, so both can run at once. Put `npm run env:test --` in front of any `wp-env` command to use it there, such as `npm run env:test -- stop`.
 - Specs run one at a time because they share that site. They reset what they change, but an interrupted run can leave a `dwpb_test_*` option or some content behind; the next run clears both when it starts.
-- `npm run test:e2e:ui` steps through specs, `npm run env:test:debuglog` follows the PHP log, and failures leave traces and screenshots in `artifacts/`.
+- `npm run test:e2e:ui` steps through specs, `npm run env:test:debuglog` follows the PHP log, and failures leave screenshots in `artifacts/`. Add `-- --trace on` to `npm run test:e2e` to record a trace as well.
 - The mu-plugins in `tests/e2e/fixtures/` let specs switch filters on and create posts, which the plugin blocks in the core REST API. They do nothing unless `DWPB_TEST_FIXTURES` is defined.
 - The theme is pinned to Twenty Twenty-Two, which runs on every WordPress version the plugin supports, so the markup under test stays the same.
 

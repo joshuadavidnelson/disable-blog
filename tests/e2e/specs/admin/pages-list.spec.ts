@@ -6,10 +6,8 @@
  * homepage") to the `page_for_posts` row whenever `has_front_page()` is
  * true -- only the Blog page's row, never the Home page's.
  *
- * `posts_page_notice()` never renders under the block editor: both it and
- * core's own equivalent only hook into the classic editor template
- * (`edit-form-advanced.php`), which `post.php` never loads once
- * `use_block_editor_for_post()` is true, as it is for `page` here.
+ * `posts_page_notice()` shows only in the classic edit form, which the block
+ * editor replaces for `page` unless a plugin switches it off.
  */
 
 /**
@@ -20,7 +18,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { adminUrl, rowLocator } from '../../config/admin';
+import { postPhp, rowLocator } from '../../config/admin';
 import { siteConfig } from '../../config/seed';
 import { STRINGS } from '../../config/strings';
 
@@ -50,27 +48,18 @@ test.describe( 'admin: pages list table (default state)', () => {
 		);
 	} );
 
-	test( 'editing the posts page in the block editor shows no plugin notice', async ( {
+	test( 'the classic form of the posts page shows the plugin notice', async ( {
 		request,
 		requestUtils,
 	} ) => {
-		const config = await siteConfig( requestUtils );
-		// Asserted at the request layer: the notice is printed server-side by
-		// edit_form_after_title, so the initial HTML response is sufficient
-		// and avoids browser/version-specific editor-loading flakiness.
-		const response = await request.get(
-			adminUrl( `post.php?post=${ config.blogId }&action=edit` )
-		);
+		const { blogId } = await siteConfig( requestUtils );
+		const editor = await ( await request.get( postPhp( blogId ) ) ).text();
 
-		expect( response.status() ).toBe( 200 );
+		// The block editor loads the classic form for meta boxes, at an
+		// address with a nonce that it prints in the page.
+		const [ , url ] = editor.match( /_wpMetaBoxUrl = (".*?");/ ) ?? [];
+		const form = await ( await request.get( JSON.parse( url ) ) ).text();
 
-		const body = await response.text();
-
-		// Positive control: proves the editor screen actually loaded, so the
-		// absence assertion below can't pass vacuously.
-		expect( body ).toContain( `post=${ config.blogId }` );
-
-		// See docblock: neither notice renders under the block editor.
-		expect( body ).not.toContain( STRINGS.posts_page_edit_notice );
+		expect( form ).toContain( STRINGS.posts_page_edit_notice );
 	} );
 } );

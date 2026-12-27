@@ -79,6 +79,12 @@ export const MENU_TOOLS = '#menu-tools';
 export const MENU_SETTINGS = '#menu-settings';
 
 /**
+ * Tools > Available Tools. Scoped to `.wp-submenu`, because the top-level
+ * Tools link also points at tools.php and stays when the submenu entry goes.
+ */
+export const MENU_AVAILABLE_TOOLS = '#menu-tools .wp-submenu a[href="tools.php"]';
+
+/**
  * A menu link (top-level or submenu) by the wp-admin page it points at.
  * Matches on `href$=` (suffix) so `href` can be given without knowing
  * whether core rendered a relative or absolute URL.
@@ -94,6 +100,8 @@ export function menuLink( page: Page, href: string ): Locator {
  * Admin bar (#wpadminbar)
  * ---------------------------------------------------------------------- */
 
+/** The parent "+ New" dropdown node. */
+export const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
 export const ADMIN_BAR_NEW_POST = '#wp-admin-bar-new-post';
 export const ADMIN_BAR_NEW_PAGE = '#wp-admin-bar-new-page';
 export const ADMIN_BAR_COMMENTS = '#wp-admin-bar-comments';

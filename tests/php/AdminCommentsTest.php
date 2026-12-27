@@ -8,10 +8,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-admin-wpdb-double.php';
 
 /**
@@ -598,6 +594,7 @@ class AdminCommentsTest extends TestCase {
 
 		$actions = array( 'edit' => '<a>Edit</a>' );
 		$this->assertSame( $actions, $admin->filter_taxonomy_count( $actions, $tag ) );
+		$this->assertSame( array( 'taxonomy' => 'category' ), get_object_vars( $tag ) );
 	}
 
 	/**
@@ -657,8 +654,8 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Proves the query args passed to `new WP_Query()` are wired correctly: the taxonomy,
-	 * term id and post type all land in the expected places.
+	 * Pins every argument passed to `new WP_Query()`, including the cap of 100 posts, which
+	 * is also the highest count the term list can show.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -670,9 +667,22 @@ class AdminCommentsTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->get_term_post_count_by_type( 7, 'post_tag', 'page' );
 
-		$this->assertSame( 'page', $captured_args['post_type'] );
-		$this->assertSame( 'ids', $captured_args['fields'] );
-		$this->assertSame( 'post_tag', $captured_args['tax_query'][0]['taxonomy'] );
-		$this->assertSame( 7, $captured_args['tax_query'][0]['terms'] );
+		$this->assertSame(
+			array(
+				'fields'                 => 'ids',
+				'posts_per_page'         => 100,
+				'post_type'              => 'page',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => 'post_tag',
+						'field'    => 'id',
+						'terms'    => 7,
+					),
+				),
+			),
+			$captured_args
+		);
 	}
 }

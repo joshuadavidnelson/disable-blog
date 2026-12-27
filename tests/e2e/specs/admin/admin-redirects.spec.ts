@@ -17,14 +17,16 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { siteConfig, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { adminUrl, editPhp, postNewPhp, postPhp } from '../../config/admin';
+import { adminUrl, editPhp, editTagsPhp, postNewPhp, postPhp } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';
 
 test.describe( 'admin: redirects (default state)', () => {
 	let editPageTarget: string;
 	let postNewPageTarget: string;
 	let dashboardTarget: string;
+	let adminHome: string;
 	let seededPage: SeededPost;
+	let seededPost: SeededPost;
 
 	const content = createContentTracker();
 
@@ -34,9 +36,13 @@ test.describe( 'admin: redirects (default state)', () => {
 		editPageTarget = `${ config.homeUrl }${ editPhp( 'page' ) }`;
 		postNewPageTarget = `${ config.homeUrl }${ postNewPhp( 'page' ) }`;
 		dashboardTarget = `${ config.homeUrl }${ adminUrl( 'index.php' ) }`;
+		adminHome = `${ config.homeUrl }${ adminUrl( '' ) }`;
 
 		seededPage = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'admin redirects page' ),
+		} );
+		seededPost = await content.seedPost( requestUtils, {
+			title: uniqueTitle( 'admin redirects post' ),
 		} );
 	} );
 
@@ -74,6 +80,18 @@ test.describe( 'admin: redirects (default state)', () => {
 			postNewPageTarget,
 			301
 		);
+	} );
+
+	test( 'editing a post and the category and tag screens redirect to the dashboard', async ( {
+		request,
+	} ) => {
+		for ( const url of [
+			postPhp( seededPost.id ),
+			editTagsPhp( 'category' ),
+			editTagsPhp( 'post_tag' ),
+		] ) {
+			await expectRedirect( request, url, adminHome, 301 );
+		}
 	} );
 
 	// Controls: prove the redirect is targeted, not a blanket catch-all

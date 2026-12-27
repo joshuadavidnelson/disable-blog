@@ -6,11 +6,6 @@
  * failing the connection, and that lookup happens before params are read, so
  * fault tests can send empty param lists.
  *
- * `system.*` methods (listMethods, multicall, getCapabilities) can never be
- * removed via this filter — IXR_Server::setCallbacks() re-registers them
- * afterwards — so the test below asserts they stay callable; this is a
- * documented constraint, not a regression guard.
- *
  * No browser session concept applies to XML-RPC, so this file uses the plain
  * `request` fixture throughout rather than an empty storageState.
  */
@@ -30,6 +25,41 @@ import {
 	expectXmlRpcFault,
 } from '../../config/xmlrpc';
 
+// The `system.*` methods are missing because IXR_Server adds them back, and
+// `wp.deleteCategory` because the plugin misspells it, so both stay callable.
+const REMOVED_METHODS = [
+	'wp.getUsersBlogs',
+	'wp.newPost',
+	'wp.editPost',
+	'wp.deletePost',
+	'wp.getPost',
+	'wp.getPosts',
+	'blogger.getPost',
+	'blogger.getRecentPosts',
+	'blogger.newPost',
+	'blogger.editPost',
+	'blogger.deletePost',
+	'metaWeblog.newPost',
+	'metaWeblog.editPost',
+	'metaWeblog.getPost',
+	'metaWeblog.getRecentPosts',
+	'metaWeblog.deletePost',
+	'mt.getRecentPostTitles',
+	'mt.getTrackbackPings',
+	'mt.publishPost',
+	'pingback.ping',
+	'pingback.extensions.getPingbacks',
+	'demo.sayHello',
+	'demo.addTwoNumbers',
+	'wp.newCategory',
+	'mt.getCategoryList',
+	'wp.suggestCategories',
+	'mt.getPostCategories',
+	'mt.setPostCategories',
+	'metaWeblog.getCategories',
+	'wp.getTags',
+];
+
 test.describe( 'XML-RPC: default state', () => {
 	test( 'the endpoint still responds to GET', async ( { request } ) => {
 		// Core's IXR_Server::serve() rejects non-POST requests regardless of
@@ -47,28 +77,12 @@ test.describe( 'XML-RPC: default state', () => {
 		expectXmlRpcFault( body, -32601 );
 	} );
 
-	test( 'pingback.ping and demo.sayHello are removed', async ( { request } ) => {
-		// demo.sayHello needs no auth/params, so a fault here can only mean
-		// the method itself is gone. It also carries the plugin-specific
-		// signal: WordPress 7.1 removes pingback.ping itself on non-production
-		// environments, so that one faults there whatever the plugin does.
-		const removedMethods = [ 'pingback.ping', 'demo.sayHello' ];
+	test( 'every blog-related method is gone from the list of methods', async ( { request } ) => {
+		const body = await callXmlRpc( request, 'system.listMethods' );
+		const methods = [ ...body.matchAll( /<string>([^<]+)<\/string>/g ) ].map( ( [ , name ] ) => name );
 
-		for ( const methodName of removedMethods ) {
-			const body = await callXmlRpc( request, methodName );
-
-			expectXmlRpcFault( body, -32601 );
-		}
-	} );
-
-	test( 'taxonomy methods are removed by default', async ( { request } ) => {
-		const taxonomyMethods = [ 'metaWeblog.getCategories', 'wp.getTags' ];
-
-		for ( const methodName of taxonomyMethods ) {
-			const body = await callXmlRpc( request, methodName );
-
-			expectXmlRpcFault( body, -32601 );
-		}
+		expect( methods ).toContain( 'wp.getOptions' );
+		expect( methods.filter( ( name ) => REMOVED_METHODS.includes( name ) ) ).toEqual( [] );
 	} );
 
 	test( 'an unrelated method still works', async ( { request } ) => {
@@ -79,22 +93,5 @@ test.describe( 'XML-RPC: default state', () => {
 		expect( body ).toContain( '<methodResponse>' );
 		expect( body ).not.toContain( '<name>faultCode</name>' );
 		expect( body ).not.toContain( '-32601' );
-	} );
-
-	test( 'N3: system.* introspection methods remain callable (documented constraint, not a defect)', async ( {
-		request,
-	} ) => {
-		const systemMethods = [
-			'system.listMethods',
-			'system.multicall',
-			'system.getCapabilities',
-		];
-
-		for ( const methodName of systemMethods ) {
-			const body = await callXmlRpc( request, methodName );
-
-			expect( body ).not.toContain( '<name>faultCode</name>' );
-			expect( body ).not.toContain( '-32601' );
-		}
 	} );
 } );

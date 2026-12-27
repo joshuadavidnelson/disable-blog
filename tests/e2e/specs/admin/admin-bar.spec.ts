@@ -32,15 +32,13 @@ import {
 	uniqueTitle,
 } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
-import { ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
+import {
+	ADMIN_BAR_COMMENTS_LABEL,
+	ADMIN_BAR_NEW_CONTENT,
+	ADMIN_BAR_NEW_POST,
+	ADMIN_BAR_NEW_PAGE,
+} from '../../config/admin';
 import { storageStatePath } from '../../config/roles';
-
-// Parent "+ New" dropdown node; used as a control that the dropdown rendered.
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
-
-// Core renders the count as a dynamic `count-{n}` class, not a bare `count`
-// class, so match on `.ab-label` text instead.
-const ADMIN_BAR_COMMENTS_LABEL = '#wp-admin-bar-comments .ab-label';
 
 /**
  * Read the comments bubble's current numeric label.
