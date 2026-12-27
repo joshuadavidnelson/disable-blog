@@ -925,9 +925,6 @@ class Disable_Blog_Admin {
 
 		// Unregister blog-related widgets.
 		$widgets = array(
-			'WP_Widget_Recent_Comments', // Recent Comments.
-			'WP_Widget_Tag_Cloud', // Tag Cloud.
-			'WP_Widget_Categories', // Categories.
 			'WP_Widget_Archives', // Archives.
 			'WP_Widget_Calendar', // Calendar.
 			'WP_Widget_Links', // Links.
@@ -935,19 +932,66 @@ class Disable_Blog_Admin {
 			'WP_Widget_RSS', // RSS.
 		);
 		foreach ( $widgets as $widget ) {
-
-			/**
-			 * The ability to stop the widget unregister.
-			 *
-			 * @since 0.4.0
-			 *
-			 * @param bool   $bool   True to unregister the widget.
-			 * @param string $widget The name of the widget to be unregistered.
-			 */
-			if ( apply_filters( 'dwpb_unregister_widgets', true, $widget ) ) {
+			if ( $this->should_unregister_widget( $widget ) ) {
 				unregister_widget( $widget );
 			}
 		}
+	}
+
+	/**
+	 * Remove the widgets for categories, tags and comments, unless another post type uses them.
+	 *
+	 * Runs after custom post types are registered, which is later than core sets up
+	 * its widgets. By then sidebars have their own entries for them, so those are
+	 * removed as well.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	public function remove_shared_widgets() {
+
+		global $wp_registered_widgets;
+
+		$widgets = array(
+			'WP_Widget_Recent_Comments',
+			'WP_Widget_Tag_Cloud',
+			'WP_Widget_Categories',
+		);
+		foreach ( $widgets as $widget ) {
+			if ( ! $this->should_unregister_widget( $widget ) ) {
+				continue;
+			}
+
+			unregister_widget( $widget );
+
+			foreach ( (array) $wp_registered_widgets as $id => $registered ) {
+				$callback = isset( $registered['callback'] ) ? $registered['callback'] : null;
+
+				if ( is_array( $callback ) && is_object( $callback[0] ) && get_class( $callback[0] ) === $widget ) {
+					wp_unregister_sidebar_widget( $id );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Whether to unregister a widget.
+	 *
+	 * @since 0.5.7
+	 * @param string $widget The name of the widget.
+	 * @return bool
+	 */
+	private function should_unregister_widget( $widget ) {
+
+		/**
+		 * The ability to stop the widget unregister.
+		 *
+		 * @since 0.4.0
+		 *
+		 * @param bool   $bool   True to unregister the widget.
+		 * @param string $widget The name of the widget to be unregistered.
+		 */
+		return (bool) apply_filters( 'dwpb_unregister_widgets', true, $widget );
 	}
 
 	/**
