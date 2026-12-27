@@ -173,7 +173,7 @@ This pins `wp-env` to that core version by writing `.wp-env.override.json`. Run 
 
 CI is unaffected: every job starts on a fresh runner with no database to carry over.
 
-**Versions the suite is verified against:** WordPress 5.9 through current, on PHP 7.4 through 8.4 — the plugin's full declared support range. CI runs current WordPress on PHP 8.3 and 8.4, WordPress 5.9 on PHP 7.4 (the declared floor from `readme.txt`), and WordPress `master` on PHP 8.4 as a non-blocking early warning.
+**Versions the suite is verified against:** WordPress 5.9 through current, on PHP 7.4 through 8.4 — the plugin's full declared support range. CI runs current WordPress on PHP 8.4, WordPress 5.9 on PHP 7.4 (the declared floor from `readme.txt`), and WordPress `master` on PHP 8.4 as a non-blocking early warning.
 
 Two specs have to accommodate older core, commented where it occurs. Core before 6.2 sends the `X-Pingback` header in a way the plugin can't remove, so that check is skipped there. WordPress 5.9's core `/wp/v2/settings` endpoint does not expose `show_on_front`, `page_on_front` or `page_for_posts`, so reading settings are set through the `dwpb-test/v1` API rather than core REST.
 
