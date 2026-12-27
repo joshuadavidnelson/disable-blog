@@ -152,8 +152,7 @@ class Disable_Blog_Public {
 	 * Ignore the `author` query parameter when author archives are disabled.
 	 *
 	 * Core redirects `/?author=1` to `/author/username/`, which reveals the username.
-	 * Without the parameter the request loads as if it weren't in the address, so the
-	 * response doesn't show whether the author exists.
+	 * Any other response would still show whether the author exists.
 	 *
 	 * @since 0.5.7
 	 * @param array $query_vars the requested query variables.
@@ -172,9 +171,8 @@ class Disable_Blog_Public {
 	/**
 	 * Ignore the homepage setting when it points to a post.
 	 *
-	 * Posts aren't public while the plugin is active, so a post set as the homepage
-	 * returns a 404. Other plugins can leave the setting that way. Without a homepage
-	 * WordPress shows its default one, and admin_notices() asks for a page.
+	 * Posts aren't public while the plugin is active, so the homepage would return a
+	 * 404. Other plugins can leave the setting that way.
 	 *
 	 * @since 0.5.7
 	 * @param mixed $page_id the page_on_front option.
