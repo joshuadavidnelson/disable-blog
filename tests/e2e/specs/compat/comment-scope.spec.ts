@@ -1,36 +1,15 @@
 /**
- * Which comments the plugin returns, for the cases the post leak crawl does
- * not reach. Every comment type on a post is hidden: from lists, by ID, by
- * parent, over REST for every method and over XML-RPC. Comments on a page
- * stay reachable, and so do comments with no parent post. Only discussion
- * comments follow `dwpb_post_types_supporting_comments`.
- *
- * The admin comment screens treat a comment on a post as a missing one.
- * Privacy exports and erasures, and the replies and reactions core trashes
- * or deletes with a note, still reach comments on posts.
- *
- * Comment counts follow the same rule: on the dashboard, the Comments
- * screen, the toolbar and over XML-RPC.
- *
- * Disable Comments, or `dwpb_filter_comment_queries` returning `false`,
- * switches the rule off.
+ * Which comments the plugin returns, for the cases that the post leak crawl
+ * doesn't reach. Privacy requests, and the replies and reactions that core
+ * removes with a note, still reach comments on posts.
  */
 
-/**
- * External dependencies
- */
 import { request as playwrightRequest } from '@playwright/test';
 import type { APIRequestContext, Locator } from '@playwright/test';
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Admin, RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { createContentTracker } from '../../config/content-tracker';
 import { FIXTURE_TOGGLES, resetFixtures, setFixtures } from '../../config/fixtures';
 import { resetFilterOverrides, setFilterOverrides } from '../../config/filter-overrides';
@@ -52,10 +31,8 @@ interface CommentQuery {
 
 const XMLRPC_COMMENT_METHODS = [ 'wp.getComment', 'wp.editComment', 'wp.deleteComment' ];
 
-// The status counts each screen shows, by the class of the span that holds the number.
 const VIEW_COUNTS = [ 'all', 'pending', 'approved', 'spam', 'trash' ];
 
-// The counts `wp.getCommentCount` returns.
 const XMLRPC_COUNTS = [ 'approved', 'awaiting_moderation', 'spam', 'total_comments' ];
 
 test.describe.configure( { mode: 'serial' } );
@@ -75,14 +52,6 @@ test.describe( 'compat: comment scope', () => {
 	let postCommentIds: number[];
 	let pageCommentIds: number[];
 
-	/**
-	 * Seed a marked discussion comment, a custom-type comment and, where core
-	 * supports them, a note on a post or page.
-	 *
-	 * @param requestUtils Admin request utils.
-	 * @param parent       Post or page.
-	 * @param marker       Marker each comment carries.
-	 */
 	async function seedComments( requestUtils: RequestUtils, parent: SeededPost, marker: string ): Promise< number[] > {
 		const ids: number[] = [];
 
@@ -98,14 +67,7 @@ test.describe( 'compat: comment scope', () => {
 		return ids;
 	}
 
-	/**
-	 * Insert a marked comment whose `comment_post_ID` names no post, which
-	 * the seeding route refuses.
-	 *
-	 * @param postId Parent post ID that does not exist.
-	 * @param type   Comment type.
-	 * @param marker Marker the comment carries.
-	 */
+	/** The seeding route refuses a comment without a post. */
 	async function seedOrphan( postId: number, type: string, marker: string ): Promise< void > {
 		const output = await wpCliOk( [
 			'eval',
@@ -117,13 +79,6 @@ test.describe( 'compat: comment scope', () => {
 		orphanIds.push( id );
 	}
 
-	/**
-	 * Whether `/wp/v2/comments` with the given query returns a comment
-	 * carrying the marker, as the administrator.
-	 *
-	 * @param query  Query arguments.
-	 * @param marker Marker to look for.
-	 */
 	async function visible( query: CommentQuery, marker: string ): Promise< boolean > {
 		const params = new URLSearchParams( { per_page: '100' } );
 
@@ -142,13 +97,8 @@ test.describe( 'compat: comment scope', () => {
 	}
 
 	/**
-	 * Send a request to the single comment route as the administrator. Edits
-	 * send no fields, and `DELETE` does not force, so a request that gets
-	 * through changes nothing a later test reads.
-	 *
-	 * @param id     Comment ID.
-	 * @param method HTTP method.
-	 * @param route  Route prefix, for checking how the route is matched.
+	 * Edits send no fields and `DELETE` doesn't force, so a request that gets
+	 * through changes nothing that a later test reads.
 	 */
 	async function singleComment(
 		id: number,
@@ -166,24 +116,13 @@ test.describe( 'compat: comment scope', () => {
 		return { status: response.status(), code: body.code };
 	}
 
-	/**
-	 * Arguments for one of the XML-RPC single comment methods. The edit only
-	 * sets the status the comment already has.
-	 *
-	 * @param method Method name.
-	 * @param id     Comment ID.
-	 */
+	/** The edit sets the status the comment already has. */
 	function xmlrpcArgs( method: string, id: number ): XmlRpcValue[] {
 		const args: XmlRpcValue[] = [ 0, ADMIN_USERNAME, ADMIN_PASSWORD, id ];
 
 		return 'wp.editComment' === method ? [ ...args, { status: 'approve' } ] : args;
 	}
 
-	/**
-	 * Run PHP through `wp eval` and parse the JSON it echoes.
-	 *
-	 * @param lines PHP statements.
-	 */
 	async function evalJson( lines: string[] ): Promise< unknown > {
 		const output = await wpCliOk( [ 'eval', lines.join( ' ' ) ] );
 		const json = output.match( /[\[{].*[\]}]/s )?.[ 0 ];
@@ -193,13 +132,7 @@ test.describe( 'compat: comment scope', () => {
 		return JSON.parse( json ?? 'null' );
 	}
 
-	/**
-	 * The whole number in an element's text, or 0 when the element is not on
-	 * the page. At a Glance leaves out its comment lines while there are no
-	 * comments to count.
-	 *
-	 * @param locator Element holding the number.
-	 */
+	/** At a Glance leaves out its comment lines while there are none to count. */
 	async function numberIn( locator: Locator ): Promise< number > {
 		if ( 0 === ( await locator.count() ) ) {
 			return 0;
@@ -209,14 +142,8 @@ test.describe( 'compat: comment scope', () => {
 	}
 
 	/**
-	 * Every comment count the administrator sees: At a Glance, the Recent
-	 * Comments status links and the toolbar on the dashboard, the Comments
-	 * screen's status links, and `wp.getCommentCount` for the post and the
-	 * page. Recent Comments is part of the Activity widget until WordPress
-	 * 7.2, which gives it a widget of its own.
-	 *
-	 * @param adminUtils Admin utils, signed in.
-	 * @param request    Request context for XML-RPC.
+	 * Recent Comments is part of the Activity widget before WordPress 7.2 and a
+	 * widget of its own from then on.
 	 */
 	async function measureCounts( adminUtils: Admin, request: APIRequestContext ): Promise< Record< string, number > > {
 		const counts: Record< string, number > = {};
@@ -256,12 +183,6 @@ test.describe( 'compat: comment scope', () => {
 		return counts;
 	}
 
-	/**
-	 * Add one comment in each status (pending, approved, spam, trash) to a
-	 * post or page.
-	 *
-	 * @param parent Post or page ID.
-	 */
 	async function addCommentInEachStatus( parent: number ): Promise< number[] > {
 		const ids = ( await evalJson( [
 			'echo wp_json_encode( array_map( function ( $status ) {',
@@ -311,7 +232,7 @@ test.describe( 'compat: comment scope', () => {
 	test( 'with no post type supporting comments, non-discussion types on a page are still returned', async ( {
 		requestUtils,
 	} ) => {
-		// Control: the page's discussion comment is returned while pages support comments.
+		// Returned while pages support comments.
 		expect( await visible( { post: page.id }, pageMarker ) ).toBe( true );
 
 		await setFilterOverrides( requestUtils, { dwpb_post_types_supporting_comments: false } );
@@ -326,7 +247,6 @@ test.describe( 'compat: comment scope', () => {
 	} );
 
 	test( 'no comment type on a post is returned, by list, by ID, or by parent', async ( { request } ) => {
-		// Control: the same queries find the page's comments.
 		expect( await visible( { type: 'all' }, pageMarker ) ).toBe( true );
 
 		// `status=any` with `type=all` leaves core's WHERE clause empty.
@@ -479,7 +399,8 @@ test.describe( 'compat: comment scope', () => {
 			`foreach ( array( ${ post.id }, ${ page.id } ) as $parent ) {`,
 			`	$ids[] = (int) wp_insert_comment( array( 'comment_post_ID' => $parent, 'comment_author' => 'Privacy', 'comment_author_email' => '${ email }', 'comment_content' => 'privacy', 'comment_approved' => 1 ) );`,
 			'}',
-			// Cache the filtered result under the arguments each core version's exporter uses.
+			// Caches the filtered result under the arguments that core's exporter uses,
+			// which differ between versions.
 			'$primed = 0;',
 			"foreach ( array( 'orderby', 'order_by' ) as $key ) {",
 			`	$primed = count( get_comments( array( 'author_email' => '${ email }', 'number' => 500, 'paged' => 1, $key => 'comment_ID', 'order' => 'ASC', 'update_comment_meta_cache' => false ) ) );`,
@@ -555,7 +476,7 @@ test.describe( 'compat: comment scope', () => {
 						"$add( 'note', $note );",
 						"$add( 'reaction', $note );",
 						'wp_trash_comment( $note );',
-						// The queries core runs for a note's replies and reactions, asked again.
+						// The same queries core runs for a note's replies and reactions.
 						"foreach ( array( 'note', 'reaction' ) as $type ) {",
 						"	$found[ $type ] = count( get_comments( array( 'parent' => $note, 'type' => $type, 'status' => 'any', 'fields' => 'ids' ) ) );",
 						'}',
@@ -590,7 +511,6 @@ test.describe( 'compat: comment scope', () => {
 			`/wp-json/wp/v2/comments?post=${ page.id }&per_page=1`
 		).then( ( response ) => response.json() ) ) as { id: number }[];
 
-		// Control: the same screen shows a comment on a page.
 		const control = await editScreen( pageComment[ 0 ].id );
 
 		expect( control.status() ).toBe( 200 );
@@ -618,7 +538,7 @@ test.describe( 'compat: comment scope', () => {
 			"require_once ABSPATH . WPINC . '/class-IXR.php';",
 			"require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';",
 			'$GLOBALS[\'wp_xmlrpc_server\'] = new wp_xmlrpc_server();',
-			// serve_request() hands the methods to IXR_Server before a request is read.
+			// serve_request() passes the methods to IXR_Server before it reads the request.
 			"$GLOBALS['wp_xmlrpc_server']->callbacks = $GLOBALS['wp_xmlrpc_server']->methods;",
 			'$seen = array();',
 			"add_action( 'xmlrpc_call', function ( $name ) use ( &$seen ) { $seen[] = $name; } );",
@@ -709,7 +629,8 @@ test.describe( 'compat: comment scope', () => {
 		request,
 		requestUtils,
 	} ) => {
-		// Before WordPress 7.2 the Recent Comments status links are in the Activity widget.
+		// Before WordPress 7.2 the Recent Comments status links are in the Activity
+		// widget.
 		await setFilterOverrides( requestUtils, { dwpb_disable_dashboard_activity: false } );
 
 		const added: number[] = [];
@@ -727,7 +648,7 @@ test.describe( 'compat: comment scope', () => {
 				expect( afterPost[ `xmlrpc.post.${ key }` ], key ).toBe( 0 );
 			}
 
-			// Control: the same comments on a page move every count.
+			// The same comments on a page change every count.
 			added.push( ...( await addCommentInEachStatus( page.id ) ) );
 
 			const afterPage = await measureCounts( adminUtils, request );
@@ -756,7 +677,8 @@ test.describe( 'compat: comment scope', () => {
 	} );
 
 	test( 'a count cached for a post before the rule applied is not served', async () => {
-		// Core caches a post's counts under its own key, which activation does not clear.
+		// Core caches a post's counts under a key of their own, which activation
+		// doesn't clear.
 		const result = await evalJson( [
 			`wp_cache_set( 'comments-${ post.id }', (object) array( 'approved' => 7, 'moderated' => 1, 'spam' => 0, 'trash' => 0, 'post-trashed' => 0, 'total_comments' => 8, 'all' => 8 ), 'counts' );`,
 			`$count = wp_count_comments( ${ post.id } );`,

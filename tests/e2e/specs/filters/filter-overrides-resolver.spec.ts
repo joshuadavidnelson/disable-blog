@@ -1,30 +1,10 @@
 /**
- * Direct coverage for the generic filter-override *resolver* itself
- * (`dwpb_test_filters_resolve_spec()` + `dwpb_test_filters_transform()` in
- * `dwpb-test-filters.php`), not just the plugin filters it's used to
- * override elsewhere. That mechanism now backs most of `filters/*.spec.ts`,
- * so a silent decoding bug -- `append` doing nothing, `priority` ignored, an
- * unrecognized spec shape guessed at instead of skipped -- would make many
- * of those specs pass vacuously rather than fail.
- *
- * Three entry points, matching three things this file can get wrong:
- *
- * 1. The resolver's decode/transform logic, via the
- *    `dwpb-test/v1/resolve-filter-override` probe route, which skips the
- *    `dwpb_`/`dpwb_` name guard entirely.
- * 2. That name guard itself, only enforced on the real registration path.
- * 3. `dwpb_test_filter_overrides` holding malformed JSON, decoded once at
- *    mu-plugin load time -- also only observable via the real path.
+ * Many specs rely on the fixture to override filters. If it ignored an override
+ * without an error, they would pass without testing anything.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { seedPage, deletePosts, uniqueTitle } from '../../config/seed';
 import {
 	setFilterOverrides,
@@ -77,10 +57,8 @@ test.describe( 'filters: generic filter-override resolver (probe route)', () => 
 	} );
 
 	test( 'a "remove" override array_diff()s from an incoming array', async ( { requestUtils } ) => {
-		// The removed element sits last: array_diff() preserves surviving
-		// elements' original keys rather than reindexing, so removing from
-		// the middle would leave a non-contiguous result that round-trips
-		// through JSON as an object, not an array.
+		// The removed item is last, because array_diff() keeps the keys and a gap would
+		// turn the JSON array into an object.
 		const result = await resolveFilterOverride(
 			requestUtils,
 			{ remove: [ 'remove-me' ] },
@@ -89,16 +67,12 @@ test.describe( 'filters: generic filter-override resolver (probe route)', () => 
 		expect( result ).toEqual( { skipped: false, output: [ 'a', 'b' ], priority: 10 } );
 	} );
 
-	// Both modes cast a non-array incoming value with PHP's (array) operator
-	// before combining it with the override -- (array) "x" becomes [0 => "x"],
-	// (array) null becomes [] -- rather than skip the merge/diff.
 	test( 'an "append" override given a non-array incoming value wraps that value at index 0', async ( {
 		requestUtils,
 	} ) => {
 		const scalarIncoming = await resolveFilterOverride( requestUtils, { append: [ 'a', 'b' ] }, 'x' );
 		expect( scalarIncoming ).toEqual( { skipped: false, output: [ 'x', 'a', 'b' ], priority: 10 } );
 
-		// (array) null === [] -- nothing is prepended.
 		const nullIncoming = await resolveFilterOverride( requestUtils, { append: [ 'a', 'b' ] }, null );
 		expect( nullIncoming ).toEqual( { skipped: false, output: [ 'a', 'b' ], priority: 10 } );
 	} );
@@ -112,7 +86,6 @@ test.describe( 'filters: generic filter-override resolver (probe route)', () => 
 		const kept = await resolveFilterOverride( requestUtils, { remove: [ 'a' ] }, 'x' );
 		expect( kept ).toEqual( { skipped: false, output: [ 'x' ], priority: 10 } );
 
-		// (array) null === [] -- array_diff() against an empty array is always [].
 		const nullIncoming = await resolveFilterOverride( requestUtils, { remove: [ 'x' ] }, null );
 		expect( nullIncoming ).toEqual( { skipped: false, output: [], priority: 10 } );
 	} );
@@ -158,9 +131,8 @@ test.describe( 'filters: generic filter-override resolver -- hook-name guard (re
 		requestUtils,
 	} ) => {
 		await setFilterOverrides( requestUtils, {
-			// 'the_content' fires on every page render, unlike a made-up name
-			// that nothing ever calls -- an override on a hook nobody fires
-			// would "have no effect" whether or not the guard worked.
+			// A hook that fires on every page, because one that never fires would have no
+			// effect either way.
 			the_content: { set: 'DWPB-GUARD-SHOULD-NEVER-APPEAR' },
 		} );
 
@@ -181,18 +153,13 @@ test.describe( 'filters: generic filter-override resolver -- malformed JSON safe
 		request,
 		requestUtils,
 	} ) => {
-		// A regression guard, not proof today's code can fatal: PHP's foreach()
-		// already tolerates the non-array json_decode() result with a warning,
-		// not a fatal. Locks in that resilience against a future change to
-		// dwpb_test_filters_register_overrides() that assumes $overrides is
-		// always an array -- every other spec in this suite shares this site.
+		// Every spec shares this site, so a broken value must not stop it from loading.
 		await setRawFilterOverridesOption( requestUtils, '{not valid json!!' );
 
 		const home = await request.get( '/' );
 		expect( home.status() ).toBe( 200 );
 
-		// Also confirms every mu-plugin's rest_api_init handler still runs to
-		// completion, including dwpb-test-api.php's own routes.
+		// The fixtures' own routes still register too.
 		const restIndex = await request.get( '/wp-json/' );
 		expect( restIndex.status() ).toBe( 200 );
 	} );

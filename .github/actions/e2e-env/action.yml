@@ -58,8 +58,7 @@ runs:
     env:
       DWPB_PHP_VERSION: "${{ inputs.php }}"
     run: |
-      # wp-env reads this on every invocation, so it must reach later steps
-      # in the calling job.
+      # Later steps in the calling job need it too.
       echo "WP_ENV_PHP_VERSION=${DWPB_PHP_VERSION}" >> "${GITHUB_ENV}"
 
   - name: "Pin the WordPress core version"

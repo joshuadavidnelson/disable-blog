@@ -16,10 +16,8 @@
 class Disable_Blog_Functions {
 
 	/**
-	 * How many callbacks run with the comment rule switched off.
-	 *
-	 * A count rather than a flag, so a nested call does not switch the rule
-	 * back on early.
+	 * A count rather than a flag, so a nested call doesn't switch the rule back on
+	 * early.
 	 *
 	 * @since 0.5.7
 	 * @var int
@@ -27,12 +25,11 @@ class Disable_Blog_Functions {
 	private static $unfiltered = 0;
 
 	/**
-	 * The queries core is still to run for the replies and reactions of notes
-	 * on posts being trashed or deleted, as the note's ID and the comment type
-	 * each query asks for.
+	 * The queries core is still to run for the replies and reactions of notes on
+	 * posts being trashed or deleted.
 	 *
-	 * Core runs some of them after the last hook it fires for the note, so
-	 * each entry is removed by the query it expects rather than by a hook.
+	 * Core runs some of them after the last hook it fires for the note, so each
+	 * entry is removed by the query it expects rather than by a hook.
 	 *
 	 * @since 0.5.7
 	 * @var array<int, string[]>
@@ -59,15 +56,12 @@ class Disable_Blog_Functions {
 	}
 
 	/**
-	 * Expect the queries core runs for the replies and reactions it trashes
-	 * or deletes with a note on a post.
+	 * Expect the queries core runs for the replies and reactions it trashes or
+	 * deletes with a note on a post.
 	 *
-	 * Core queries for a note's reactions when it trashes or deletes the note
-	 * (WordPress 7.2 and later), and for a top-level note's replies once it
-	 * has trashed the note. Both queries ask for IDs only, by a single
-	 * `parent` and `type`. When core deletes a note in place of trashing it,
-	 * it moves the replies up a level before querying for them, so that query
-	 * finds nothing either way and is not expected.
+	 * When core deletes a note without trashing it first, it moves the replies up a
+	 * level before it queries for them, so that query finds nothing either way and
+	 * isn't expected.
 	 *
 	 * @since 0.5.7
 	 * @param int|string $comment_id Comment ID.
@@ -90,7 +84,7 @@ class Disable_Blog_Functions {
 
 		$types = array();
 
-		// A 7.2 prerelease cascades reactions too.
+		// A 7.2 prerelease has reactions too.
 		if ( version_compare( get_bloginfo( 'version' ), '7.2-alpha', '>=' ) ) {
 			$types[] = 'reaction';
 		}
@@ -105,8 +99,8 @@ class Disable_Blog_Functions {
 	}
 
 	/**
-	 * Mark a comment query as one core runs for a note's replies or
-	 * reactions, and stop expecting it.
+	 * Mark a comment query as one core runs for a note's replies or reactions, and
+	 * stop expecting it.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Comment_Query $query Comment query.
@@ -163,8 +157,7 @@ class Disable_Blog_Functions {
 
 	/**
 	 * Whether a comment query runs without the comment rule while the rule is
-	 * otherwise on, so its results must not share a cache entry with
-	 * filtered ones.
+	 * otherwise on.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Comment_Query $query Comment query.
@@ -179,8 +172,6 @@ class Disable_Blog_Functions {
 	 * Redirect function, checks that a redirect looks safe and then runs it.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 the front-end loop guard compares against the full request
-	 *              URI, query string included.
 	 * @param string $redirect_url the url to redirect to.
 	 * @return void
 	 */
@@ -192,8 +183,8 @@ class Disable_Blog_Functions {
 			$current_url = admin_url( add_query_arg( array(), $wp->request ) );
 		} else {
 
-			// $wp->request is path-only, so a redirect differing only by query
-			// string would otherwise look like a loop.
+			// $wp->request has no query string, so a redirect that only changes the query
+			// string would look like a loop.
 			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 			$current_url = home_url( $request_uri );
 
@@ -403,8 +394,8 @@ class Disable_Blog_Functions {
 	/**
 	 * Whether the plugin narrows comment queries, counts and comment requests.
 	 *
-	 * Checked inside each callback rather than when hooks are registered, so it
-	 * holds when Disable Comments loads after this plugin.
+	 * Checked inside each callback rather than when hooks are registered, because
+	 * Disable Comments can load after this plugin.
 	 *
 	 * @since 0.5.7
 	 * @return bool
@@ -422,17 +413,16 @@ class Disable_Blog_Functions {
 		}
 
 		/**
-		 * Toggle the plugin's narrowing of comments.
+		 * Filter whether the plugin hides comments.
 		 *
-		 * When true, no comment of any type whose parent is a post is returned by
-		 * a comment query, the comments feed, REST or XML-RPC, and discussion
-		 * comments (comments, pingbacks and trackbacks) are returned only for post
-		 * types that support comments. Return false to leave comments to core.
+		 * When true, comments on posts are never returned, and discussion comments
+		 * (comments, pingbacks and trackbacks) only for post types that support
+		 * comments. Return false to leave comments to core.
 		 *
-		 * Comment queries are cached by their arguments, not by this rule. With a
-		 * persistent object cache, a change made only through this filter or
-		 * `dwpb_post_types_supporting_comments` applies once the comment cache
-		 * next changes, for example when a comment is added or edited.
+		 * Cached comment queries don't notice this filter. With a persistent object
+		 * cache, a change made through it or `dwpb_post_types_supporting_comments`
+		 * applies once the comment cache next changes, for example when a comment is
+		 * added.
 		 *
 		 * @since 0.5.7
 		 * @param bool $filter True to narrow comments, false to leave them alone.
@@ -443,11 +433,8 @@ class Disable_Blog_Functions {
 	/**
 	 * The SQL condition a comment must meet to be returned.
 	 *
-	 * A comment of any type on a post fails it. A discussion comment passes
-	 * only on a post type that supports comments. A comment whose parent post
-	 * does not exist, including `comment_post_ID = 0`, passes. Columns are
-	 * qualified with the table names, since the query it joins may already
-	 * join the posts table without an alias.
+	 * A comment without a parent post passes. Columns are qualified with the table
+	 * names, because the query may already join the posts table without an alias.
 	 *
 	 * @since 0.5.7
 	 * @return string
@@ -475,9 +462,8 @@ class Disable_Blog_Functions {
 	/**
 	 * Post types other than `post` whose discussion comments are returned.
 	 *
-	 * Built on each call rather than read from `dwpb_post_types_with_feature()`,
-	 * whose result is kept in the object cache and, with a persistent cache,
-	 * would outlive a change to the registered post types.
+	 * Doesn't use `dwpb_post_types_with_feature()`, because a persistent object
+	 * cache would keep its result after the registered post types change.
 	 *
 	 * @since 0.5.7
 	 * @return string[]

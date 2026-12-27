@@ -1,26 +1,7 @@
-/**
- * `dwpb_disable_dashboard_quick_press`, via the generic filter-override
- * mechanism (`config/filter-overrides.ts` + `dwpb-test-filters.php`) — one of
- * the four filters `remove_dashboard_widgets()` builds as
- * `"dwpb_disable_{$metabox_id}"`, all defaulting `true` (see
- * admin/dashboard.spec.ts for the default-removed state).
- *
- * Forced `false`, `remove_meta_box( 'dashboard_quick_press', ... )` never
- * runs, so Quick Draft reappears on the Dashboard.
- *
- * `dwpb_disable_dashboard_activity` forced `false` keeps the Activity widget,
- * which still lists no post: not under Recently Published, Publishing Soon
- * or, on WordPress 7.2 and later, Published On This Day.
- */
+/** The Activity widget stays, but lists no post. */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { DASHBOARD_QUICK_PRESS, DASHBOARD_ACTIVITY } from '../../config/admin';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 import { makeMarker } from '../../config/leak';
@@ -42,9 +23,7 @@ test.describe( 'filters: dashboard quick press override (dwpb_disable_dashboard_
 
 		await expect( page.locator( DASHBOARD_QUICK_PRESS ) ).toBeVisible();
 
-		// Control: the sibling widget built by the same foreach loop, under
-		// its own filter name, is still removed -- proves the override
-		// targets only its own metabox id.
+		// The override affects one widget only.
 		await expect( page.locator( DASHBOARD_ACTIVITY ) ).toHaveCount( 0 );
 	} );
 } );
@@ -58,7 +37,8 @@ test.describe( 'filters: dashboard activity override (dwpb_disable_dashboard_act
 			dwpb_disable_dashboard_activity: false,
 		} );
 
-		// One post for each section: published, scheduled, and published on this day in an earlier year.
+		// One post for each section: published, scheduled, and published on this day in
+		// an earlier year.
 		const output = await wpCliOk( [
 			'eval',
 			[

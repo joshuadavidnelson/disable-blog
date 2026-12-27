@@ -1,33 +1,11 @@
-/**
- * Two independent feed filters, via the generic filter-override mechanism --
- * neither is exposed by a fixture toggle already.
- *
- * `dwpb_disable_feed` gates `disable_feeds()`'s "should this feed be
- * disabled at all" check; forced false, `disable_feed()`'s guard clause never
- * matches, so no redirect fires and core renders the feed itself.
- *
- * `dwpb_redirect_feeds` supplies the redirect target once a feed IS disabled;
- * forced to a same-host URL (`wp_safe_redirect()` drops an off-site target --
- * see filters/filter-overrides.spec.ts), `/feed/` redirects there instead of
- * `home_url()`.
- *
- * Control for both: feeds/feeds.spec.ts asserts the shipped defaults --
- * `/feed/` 301s to `home_url()`.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig } from '../../config/seed';
 import { expectRedirect, expectStatus } from '../../config/redirects';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
-// Same host as home_url(): wp_safe_redirect() rejects an off-site Location.
+// Same host, because wp_safe_redirect() rejects any other.
 const OVERRIDE_PATH = '/dwpb-test-filter-override-feed/';
 
 test.describe( 'filters: feed disable override (dwpb_disable_feed)', () => {

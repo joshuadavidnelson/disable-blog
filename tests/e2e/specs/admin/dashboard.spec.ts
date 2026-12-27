@@ -1,19 +1,6 @@
-/**
- * The wp-admin Dashboard (`index.php`), default plugin state.
- *
- * `disable-blog-admin.css` hides `#dashboard_right_now`'s post/comment
- * counts (not the page count) unconditionally, regardless of the
- * `.disabled-blog` body class.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	DASHBOARD_QUICK_PRESS,
 	DASHBOARD_ACTIVITY,
@@ -36,11 +23,9 @@ test.describe( 'admin: dashboard (default state)', () => {
 	} );
 
 	test( 'other core dashboard widgets remain', async ( { page } ) => {
-		// Control: proves the Dashboard itself rendered.
 		await expect( page.locator( DASHBOARD_RIGHT_NOW ) ).toBeVisible();
 
-		// Neither widget is in the plugin's removal list; which one actually
-		// renders varies by WP version, so this checks "at least one exists".
+		// Which of the two shows depends on the WordPress version.
 		const untouchedCoreWidgets = page.locator(
 			`${ DASHBOARD_SITE_HEALTH }, ${ DASHBOARD_PRIMARY }`
 		);
@@ -49,13 +34,12 @@ test.describe( 'admin: dashboard (default state)', () => {
 	} );
 
 	test( 'At a Glance hides the post and comment counts', async ( { page } ) => {
-		// CSS-hidden, not removed, so toBeHidden() rather than toHaveCount( 0 ).
+		// Hidden with CSS, not removed.
 		await expect( rightNowPostCount( page ) ).toBeHidden();
 		await expect( rightNowCommentCount( page ) ).toBeHidden();
 	} );
 
 	test( 'At a Glance still shows the page count', async ( { page } ) => {
-		// Control: proves the CSS rule targets posts/comments specifically.
 		await expect( rightNowPageCount( page ) ).toBeVisible();
 	} );
 } );

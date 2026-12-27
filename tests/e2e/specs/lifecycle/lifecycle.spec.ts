@@ -1,52 +1,23 @@
 /**
- * Plugin (de)activation and upgrade handling. The only spec that mutates
- * activation state, so it runs in its own 'lifecycle' Playwright project,
- * guaranteed by a project dependency to run after every other spec file has
- * finished. `mode: 'serial'` keeps its tests ordered (deactivate before
- * reactivate; corrupt `dwpb_version` before triggering the fix), and
- * `afterAll` restores activation state and the version options
- * unconditionally, even if an assertion above it failed.
- *
- * The `edit.php` redirect (see `admin/admin-redirects.spec.ts`) only proves
- * WordPress's own `active_plugins` toggle works -- it would look identical
- * even if `Disable_Blog_Activator::activate()` / `Disable_Blog_Deactivator::deactivate()`
- * were empty. Both methods' one WP-CLI-observable side effect,
- * `delete_transient( 'wc_count_comments' )`, is primed and checked directly
- * around each (de)activation to cover the method bodies themselves; their
- * other calls (`wp_cache_delete()`, `flush_rewrite_rules()`) have no effect
- * observable across a separate WP-CLI process, so they stay uncovered by
- * design.
+ * The redirect alone only shows that WordPress switched the plugin on or off.
+ * The deleted transient shows that the plugin's own activation code ran.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig } from '../../config/seed';
 import { adminUrl, editPhp } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';
 import { PLUGIN_SLUG } from '../../config/roles';
 import { expectCliSuccess, wpCli, wpCliOk } from '../../config/wp-cli';
 
-/** A stand-in old version, distinct from any real released `DWPB_VERSION`. */
 const OLD_VERSION = '0.0.1';
 
-/**
- * The transient both `Disable_Blog_Activator::activate()` and
- * `Disable_Blog_Deactivator::deactivate()` delete as one of their few
- * WP-CLI-observable side effects.
- */
+/** Deleted by the plugin when it is activated or deactivated. */
 const PROBE_TRANSIENT = 'wc_count_comments';
 const PROBE_VALUE = 'lifecycle-probe-value';
 
-/**
- * Sets `PROBE_TRANSIENT` and confirms it took, so its later absence is
- * meaningful rather than the transient having simply never been set.
- */
+/** Checked, because its later absence means nothing if it was never set. */
 async function primeProbeTransient(): Promise< void > {
 	await wpCliOk( [ 'transient', 'set', PROBE_TRANSIENT, PROBE_VALUE ] );
 	expect( await wpCliOk( [ 'transient', 'get', PROBE_TRANSIENT ] ) ).toBe( PROBE_VALUE );
@@ -77,8 +48,6 @@ test.describe( 'lifecycle: (de)activation and upgrade_check()', () => {
 		originalPreviousVersion = previous.stdout.trim();
 	} );
 
-	// Unconditional even on failure -- a re-run of the whole suite would
-	// otherwise inherit the mess.
 	test.afterAll( async () => {
 		await wpCli( [ 'plugin', 'activate', PLUGIN_SLUG ] );
 		await wpCli( [ 'option', 'update', 'dwpb_version', originalDwpbVersion ] );
@@ -94,7 +63,6 @@ test.describe( 'lifecycle: (de)activation and upgrade_check()', () => {
 	test( 'deactivating the plugin removes the edit.php redirect and clears the WooCommerce comment-count transient', async ( {
 		request,
 	} ) => {
-		// Control: the redirect is present before deactivation.
 		await expectRedirect( request, adminUrl( 'edit.php' ), editPageTarget, 301 );
 
 		await primeProbeTransient();
@@ -124,8 +92,7 @@ test.describe( 'lifecycle: (de)activation and upgrade_check()', () => {
 		await wpCliOk( [ 'option', 'update', 'dwpb_version', OLD_VERSION ] );
 		await wpCli( [ 'option', 'delete', 'dwpb_previous_version' ] );
 
-		// upgrade_check() only runs on an admin page load with is_admin()
-		// true, so writing the option via wp-cli doesn't itself trigger it.
+		// The plugin updates the option on the next admin page load, not here.
 		expect( ( await wpCliOk( [ 'option', 'get', 'dwpb_version' ] ) ).trim() ).toBe( OLD_VERSION );
 
 		await expectStatus( request, adminUrl( 'index.php' ), 200 );

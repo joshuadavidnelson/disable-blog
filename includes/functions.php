@@ -165,8 +165,7 @@ function dwpb_post_types_with_tax( $taxonomy, $args = array(), $output = 'names'
 }
 
 /**
- * Clear cached comment queries and comment counts, including the counts
- * WooCommerce keeps for each comment status.
+ * Clear cached comment queries and comment counts.
  *
  * @since 0.5.7
  * @return void

@@ -1,9 +1,6 @@
 /**
- * Checks the WordPress debug log collected by the E2E jobs. PHP warnings,
- * deprecations and notices produce a warning annotation; a PHP fatal fails
- * the step. A missing or empty log passes.
- *
- * Env: DWPB_WP_LABEL and DWPB_PHP_VERSION name the leg in the warning.
+ * PHP warnings, deprecations and notices only add a warning. A fatal error
+ * fails the step.
  */
 import { readFileSync, statSync } from 'node:fs';
 
@@ -21,7 +18,7 @@ export function logLines( text: string ): string[] {
 	return lines;
 }
 
-/** Unique lines in byte order, matching `sort -u` under a C or C.UTF-8 locale. */
+/** Byte order, so the result doesn't depend on the locale. */
 export function uniqueSorted( lines: string[] ): string[] {
 	return [ ...new Set( lines ) ].sort( ( a, b ) => Buffer.compare( Buffer.from( a ), Buffer.from( b ) ) );
 }

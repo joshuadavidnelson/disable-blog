@@ -1,27 +1,11 @@
 /**
- * The wp-admin Dashboard (`index.php`) console behaviour when
- * `dwpb.commentsSupported` is `false` — unreachable via the plugin's normal
- * default state, so exercised here via a `dwpb_post_types_supporting_comments`
- * filter override.
- *
- * Regression guard: `document.querySelector( '.welcome-icon.welcome-comments'
- * )` is `null` on WordPress 6.1+, so `disable-blog-admin.js`'s Dashboard case
- * must not call `.parentNode` on it directly -- doing so throws an uncaught
- * `TypeError` inside the `DOMContentLoaded` handler, killing every later
- * `case` in that handler for the rest of the page load. An uncaught exception
- * surfaces to Playwright as a `pageerror` event, not `console` — the
- * assertion below binds to `pageerror` specifically; the `console` collector
- * is kept only to enrich the failure message.
+ * WordPress 6.1 removed the welcome panel markup the script looks for. An error
+ * there would stop the script for the rest of the page. An uncaught error
+ * arrives as `pageerror`, not on the console.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { formTableRow } from '../../config/admin';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
@@ -72,8 +56,8 @@ test.describe( 'admin: dashboard console (commentsSupported === false)', () => {
 		page,
 		admin,
 	} ) => {
-		// Proves the script as a whole still runs with the toggle on, so the
-		// guard above is specific to the 'index' case, not a broken enqueue.
+		// The script still runs with the filter set, so the check above isn't passing
+		// because it never loaded.
 		await admin.visitAdminPage( 'options-writing.php' );
 
 		await expect( formTableRow( page, 'default_post_format' ) ).toBeHidden();

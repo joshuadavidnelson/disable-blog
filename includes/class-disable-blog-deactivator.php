@@ -45,7 +45,6 @@ class Disable_Blog_Deactivator {
 	 * @since 0.4.3
 	 * @since 0.4.9 add flush rewrite rules.
 	 * @since 0.5.1
-	 * @since 0.5.7 clear cached comment queries and counts.
 	 */
 	public static function deactivate() {
 

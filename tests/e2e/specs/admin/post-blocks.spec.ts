@@ -1,18 +1,7 @@
-/**
- * The Latest Posts and Calendar blocks only ever list posts, so the plugin
- * unregisters both and keeps them out of the editor's inserter. A page that
- * already contains one renders without it, and the block renderer answers
- * 404. `dwpb_unregister_blocks` keeps a block.
- */
+/** A page that already contains one of these blocks renders without it. */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { createContentTracker } from '../../config/content-tracker';
 import { resetFilterOverrides, setFilterOverrides } from '../../config/filter-overrides';
 import { adminFetch, makeMarker } from '../../config/leak';
@@ -23,9 +12,6 @@ const BLOCKS = [
 	{ name: 'core/calendar', markup: '<!-- wp:calendar /-->', wrapper: 'wp-block-calendar' },
 ] as const;
 
-/**
- * The editor globals the inserter check reads, in the page.
- */
 interface EditorWindow {
 	wp?: {
 		data?: { select( store: 'core/block-editor' ): { getInserterItems(): { name: string }[] } };
@@ -43,7 +29,7 @@ test.describe( 'admin: blocks that list posts', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		marker = makeMarker( 'dwpbblock' );
 
-		// A published post, so both blocks have something to show when kept.
+		// Gives both blocks something to show when they are kept.
 		await tracker.seedPost( requestUtils, { title: marker } );
 
 		for ( const block of BLOCKS ) {
@@ -74,7 +60,6 @@ test.describe( 'admin: blocks that list posts', () => {
 			expect( ( ( await render.json() ) as { code?: string } ).code, block.name ).toBe( 'block_invalid' );
 		}
 
-		// Control: a block the plugin leaves alone is still registered.
 		expect( ( await adminFetch( requestUtils, '/wp-json/wp/v2/block-types/core/paragraph' ) ).status() ).toBe( 200 );
 	} );
 
@@ -93,7 +78,7 @@ test.describe( 'admin: blocks that list posts', () => {
 
 		expect( await rendered() ).toEqual( { 'core/latest-posts': false, 'core/calendar': false } );
 
-		// Control: with the blocks kept, the same pages render them.
+		// With the blocks kept, the same pages show them.
 		await setFilterOverrides( requestUtils, { dwpb_unregister_blocks: false } );
 
 		expect( await rendered() ).toEqual( { 'core/latest-posts': true, 'core/calendar': true } );
@@ -103,7 +88,7 @@ test.describe( 'admin: blocks that list posts', () => {
 		const insertable = async (): Promise< Record< string, boolean > > => {
 			await admin.visitAdminPage( 'post-new.php', 'post_type=page' );
 
-			// The inserter lists blocks once the editor has registered them.
+			// The editor registers its blocks after the page has loaded.
 			const handle = await page.waitForFunction( () => {
 				const items = ( globalThis as EditorWindow ).wp?.data?.select( 'core/block-editor' ).getInserterItems() ?? [];
 				const names = items.map( ( item ) => item.name );
@@ -123,7 +108,6 @@ test.describe( 'admin: blocks that list posts', () => {
 			'core/calendar': false,
 		} );
 
-		// Control: with the blocks kept, the editor offers them.
 		await setFilterOverrides( requestUtils, { dwpb_unregister_blocks: false } );
 
 		expect( await insertable() ).toEqual( {

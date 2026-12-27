@@ -45,7 +45,6 @@ class Disable_Blog_Activator {
 	 * @since 0.4.3
 	 * @since 0.4.9 flush rewrite rules.
 	 * @since 0.5.1 update to "Better WP Plugin Boilerplate" functions.
-	 * @since 0.5.7 clear cached comment queries and counts.
 	 */
 	public static function activate() {
 

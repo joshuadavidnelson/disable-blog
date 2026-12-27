@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 
 /**
- * Set (or clear) the WordPress core version used by wp-env for Disable Blog e2e tests.
- *
  * Usage:
- *   node ./tests/bin/set-core-version.js <version>
+ *   node ./tests/bin/set-core-version.js 7.1
  *   node ./tests/bin/set-core-version.js https://wordpress.org/wordpress-7.1.zip
  *   node ./tests/bin/set-core-version.js latest
- *   node ./tests/bin/set-core-version.js
  *
- * "latest" removes the override, so the core pinned in .wp-env.json applies.
+ * "latest" goes back to the version pinned in .wp-env.json.
  */
 
 const fs = require("fs");
@@ -43,7 +40,6 @@ if (/^http:\/\//i.test(value)) {
 }
 
 if (/^https:\/\//i.test(value)) {
-  // A full zip URL is used as-is, apart from a normalized scheme.
   config.core = value.replace(/^https:\/\//i, "https://");
 } else if (value.match(/^WordPress\/WordPress\#/)) {
   config.core = value;
@@ -54,9 +50,8 @@ if (/^https:\/\//i.test(value)) {
 try {
   fs.writeFileSync(path, JSON.stringify(config));
 } catch (err) {
-  // Exit non-zero: a swallowed failure here leaves no override file, which
-  // the CI step reads as the pinned core, silently testing the wrong
-  // WordPress on the leg that exists to pin one.
+  // Without the exit code, CI would test the pinned version instead of the
+  // requested one.
   console.error(err);
   exit(1);
 }

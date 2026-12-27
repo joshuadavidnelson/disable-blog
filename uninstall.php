@@ -22,8 +22,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * If uninstall not called from WordPress, exit.
  *
- * Required in every context, including WP-CLI.
- *
  * @since 0.4.0
  * @uses  WP_UNINSTALL_PLUGIN
  */
@@ -32,11 +30,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 /**
- * Everything below validates the admin delete request, which only a browser
- * makes. WP-CLI has no request to validate and no nonce or session to check --
- * `wp plugin uninstall` resolved the plugin itself, and shell access is the
- * authority. Running these checks against a command-line uninstall stops it
- * before it cleans anything up.
+ * These checks are for the delete request from the admin. WP-CLI has no
+ * request, nonce or user to check, so they would end the uninstall before the
+ * cleanup.
  *
  * @since 0.5.7
  * @uses  WP_CLI

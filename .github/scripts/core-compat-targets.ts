@@ -1,10 +1,3 @@
-/**
- * Resolves the WordPress targets for core-compat.yml and writes the job
- * matrix to the `matrix` step output.
- *
- * Env: DWPB_WP_INPUT (the workflow_dispatch `wp` input; empty on schedule
- * and pull_request), GITHUB_OUTPUT.
- */
 import { setOutput, isMain } from './actions.ts';
 
 export const VERSION_CHECK_URL = 'https://api.wordpress.org/core/version-check/1.7/';
@@ -20,10 +13,6 @@ export interface Matrix {
 	include: Target[];
 }
 
-/**
- * The download URL of the first offer with the given `response`, or an empty
- * string when no offer matches or it has no download.
- */
 export function offerDownload( feed: unknown, response: string ): string {
 	const offers = ( feed as { offers?: unknown } | null )?.offers;
 	if ( ! Array.isArray( offers ) ) {
@@ -40,9 +29,9 @@ export function customMatrix( wp: string ): Matrix {
 }
 
 /**
- * The weekly latest leg tests the newest released core, not the zip pinned in
- * .wp-env.json, so a new release surfaces as an issue. An empty `beta` means
- * no beta or RC is out, so there is no beta leg.
+ * Tests the newest release rather than the version pinned in .wp-env.json, so
+ * that a new release files an issue. `beta` is empty while no beta or RC is
+ * out.
  */
 export function scheduledMatrix( latest: string, beta: string ): Matrix {
 	return {
@@ -60,8 +49,8 @@ export interface Deps {
 	log: ( line: string ) => void;
 }
 
-// Any fetch or parse failure throws and fails the step, so an unreachable
-// feed never silently drops a leg.
+// Throws on any failure, so an unreachable feed never drops a version from the
+// run unnoticed.
 async function fetchJson( fetchFn: typeof fetch, url: string ): Promise<unknown> {
 	const response = await fetchFn( url );
 	if ( ! response.ok ) {
@@ -70,7 +59,6 @@ async function fetchJson( fetchFn: typeof fetch, url: string ): Promise<unknown>
 	return response.json();
 }
 
-/** The matrix to run, or null after logging an error annotation. */
 export async function resolveTargets( deps: Deps ): Promise<Matrix | null> {
 	const input = deps.env.DWPB_WP_INPUT ?? '';
 	if ( input !== '' ) {
@@ -83,8 +71,7 @@ export async function resolveTargets( deps: Deps ): Promise<Matrix | null> {
 		return null;
 	}
 
-	// The beta channel offers a "development" release only while a beta or
-	// RC is out.
+	// The beta channel has a "development" offer only while a beta or RC is out.
 	const beta = offerDownload( await fetchJson( deps.fetch, BETA_CHECK_URL ), 'development' );
 	return scheduledMatrix( latest, beta );
 }

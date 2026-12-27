@@ -2,7 +2,7 @@
 /node_modules/
 .DS_Store
 
-# E2E (Playwright + wp-env) artifacts
+# Browser tests
 /playwright/.auth/
 /artifacts/
 /playwright-report/

@@ -1,30 +1,16 @@
-/**
- * External dependencies
- */
 import { request } from '@playwright/test';
 import type { FullConfig } from '@playwright/test';
 import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { resetFixtures } from './fixtures';
 import { resetFilterOverrides } from './filter-overrides';
 import { ADMIN_STORAGE_STATE, PLUGIN_SLUG, THEME_SLUG } from './roles';
 import { resetContent, setupSite } from './seed';
 
 /**
- * Prepare the wp-env test site once, before any project runs: authenticate,
- * pin the theme, activate the plugin, seed the Home/Blog pages the redirect
- * behaviour depends on, and clear content/fixtures left by a previous run.
- *
- * Order matters — auth before anything, theme before any markup-asserting
- * step, plugin active before content/settings are touched, `setupSite()`
- * before redirects are testable (the plugin's redirect logic is gated on
- * `page_on_front` being set), then reset content and fixtures last so a run
- * that died mid-test doesn't leave state for the next run to trip over.
- *
- * @param config Resolved Playwright config.
+ * The order matters: the plugin must be active before content changes, and its
+ * redirects need the pages from `setupSite()`. Content and fixtures are reset
+ * for a run that died before its own cleanup.
  */
 async function globalSetup( config: FullConfig ): Promise< void > {
 	const { baseURL } = config.projects[ 0 ].use;
@@ -37,8 +23,8 @@ async function globalSetup( config: FullConfig ): Promise< void > {
 
 	await requestUtils.setupRest();
 
-	// Pinned rather than inherited: the default theme varies by WordPress
-	// version, which would silently change the markup specs assert against.
+	// The default theme differs between WordPress versions, and specs assert on its
+	// markup.
 	try {
 		await requestUtils.activateTheme( THEME_SLUG );
 	} catch ( error ) {

@@ -92,8 +92,6 @@ class Disable_Blog_Admin {
 	 * @since 0.4.2
 	 * @since 0.4.9 removed rest api specific filter and updated function
 	 *              for disabling all public-facing aspects of the 'post' post type.
-	 * @since 0.5.7 Also turns off the embeddable, randomable and
-	 *              show_in_abilities arguments.
 	 * @return void
 	 */
 	public function modify_post_type_arguments() {
@@ -117,7 +115,7 @@ class Disable_Blog_Admin {
 				'show_in_abilities',
 			);
 
-			// Arguments this WordPress version does not register are skipped.
+			// Arguments this WordPress version doesn't have are skipped.
 			foreach ( $arguments_to_remove as $arg ) {
 				if ( isset( $wp_post_types['post']->$arg ) ) {
 					// @codingStandardsIgnoreStart - phpcs doesn't like using variables like this.
@@ -256,8 +254,7 @@ class Disable_Blog_Admin {
 				// Check the function for redirect clearance, or custom url.
 				$redirect = $this->$function();
 
-				// Boolean check must precede esc_url_raw(): esc_url_raw( true ) returns
-				// "http://1", which would wrongly be treated as a custom redirect url.
+				// Checked before esc_url_raw(), which turns true into "http://1".
 				if ( true === $redirect ) {
 					$url = $dashboard_url;
 				} elseif ( is_string( $redirect ) && ! empty( $redirect ) ) {
@@ -279,7 +276,7 @@ class Disable_Blog_Admin {
 				 */
 				$redirect_url = apply_filters( $filter, $url );
 
-				// Deprecated alias of dwpb_redirect_admin_tools, kept for back-compat.
+				// The old filter name is still supported.
 				if ( 'tools' === $pagename ) {
 					$redirect_url = apply_filters_deprecated( 'dwpb_redirect_admin_options_tools', array( $redirect_url ), '0.5.7', 'dwpb_redirect_admin_tools' );
 				}
@@ -364,7 +361,6 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the term.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool|string
 	 */
 	public function redirect_admin_term() {
@@ -435,7 +431,6 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the tools.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool
 	 */
 	public function redirect_admin_tools() {
@@ -581,8 +576,6 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Whether the plugin narrows comment queries, counts and comment requests.
-	 *
 	 * @since 0.5.7
 	 * @see Disable_Blog_Functions::should_filter_comments()
 	 * @return bool
@@ -594,8 +587,8 @@ class Disable_Blog_Admin {
 	/**
 	 * Hide comments on posts from every comment query.
 	 *
-	 * Adds the rule to the WHERE clause rather than setting `post_type`, which
-	 * would join the posts table and drop comments with no parent post.
+	 * Setting `post_type` instead would join the posts table and drop comments
+	 * without a parent post.
 	 *
 	 * @since 0.5.7
 	 * @see Disable_Blog_Functions::comment_rule_sql()
@@ -618,8 +611,8 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Keep a comment query that runs without the rule out of the cache entry
-	 * a filtered query with the same arguments reads.
+	 * Give a comment query that runs without the rule its own cache entry, so a
+	 * filtered query with the same arguments doesn't read it.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Comment_Query $query The comment query.
@@ -643,8 +636,8 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Run core's comment exporter or eraser with the comment rule switched
-	 * off, so a request covers the person's comments on posts too.
+	 * Run core's comment exporter or eraser with the comment rule switched off, so
+	 * a request covers the person's comments on posts too.
 	 *
 	 * @since 0.5.7
 	 * @param array $entries Registered exporters or erasers.
@@ -666,9 +659,6 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Expect the queries core runs for the replies and reactions it trashes
-	 * or deletes with a note on a post.
-	 *
 	 * @since 0.5.7
 	 * @see Disable_Blog_Functions::track_comment_cascade()
 	 * @param int|string $comment_id Comment ID.
@@ -681,9 +671,9 @@ class Disable_Blog_Admin {
 	/**
 	 * Clear cached comment queries and counts once this plugin is updated.
 	 *
-	 * Core runs the callback of the version loaded before the update, so this
-	 * covers updates from a version that has it. upgrade_check() covers the
-	 * next admin request whatever the earlier version.
+	 * Core runs the version loaded before the update, so this has no effect when
+	 * that version doesn't have it yet. upgrade_check() covers that on the next
+	 * admin request.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Upgrader $upgrader   The upgrader.
@@ -728,7 +718,7 @@ class Disable_Blog_Admin {
 		$post_types = isset( $query_args['post_type'] ) ? (array) $query_args['post_type'] : array();
 		$post_types = array_values( array_diff( $post_types, array( 'post' ) ) );
 
-		// WP_Query reads an empty post type as `post`, so a list left empty matches nothing instead.
+		// WP_Query reads an empty post type as `post`.
 		if ( empty( $post_types ) ) {
 			$query_args['post__in'] = array( 0 );
 			return $query_args;
@@ -742,9 +732,8 @@ class Disable_Blog_Admin {
 	/**
 	 * Have the comment screens treat a comment on a post as a missing one.
 	 *
-	 * `comment.php` looks the comment up by its `c` argument, so hiding that
-	 * one comment from `get_comment()` gives core's own response for a bad ID:
-	 * the "Invalid comment ID." page, or a redirect with `error=1`.
+	 * Hiding the comment from `get_comment()` gives core's own response for a bad
+	 * ID.
 	 *
 	 * @since 0.5.7
 	 * @return void
@@ -772,8 +761,8 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * The action `comment.php` carries out, resolved the way core resolves it:
-	 * a `deletecomment` field or a `dt` argument overrides `action`.
+	 * The action `comment.php` carries out. As in core, a `deletecomment` field or
+	 * a `dt` argument overrides `action`.
 	 *
 	 * @since 0.5.7
 	 * @return string
@@ -796,10 +785,8 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Answer a request for a single comment on a post as though it does not exist.
-	 *
-	 * Covers every method the single comment route serves. The error is core's
-	 * own for a missing comment.
+	 * Answer a request for a single comment on a post with core's own error for a
+	 * missing comment.
 	 *
 	 * @since 0.5.7
 	 * @param mixed           $response Response so far. Anything but null passes through.
@@ -835,9 +822,6 @@ class Disable_Blog_Admin {
 	 * @uses dwpb_post_types_with_feature()
 	 * @since 0.1.0
 	 * @since 0.4.1 dry out the code with a foreach loop
-	 * @since 0.5.7 covers only the widgets core registers as metaboxes. Recent
-	 *              Drafts renders inside Quick Press, and Incoming Links left
-	 *              core in WordPress 3.8.
 	 * @return void
 	 */
 	public function remove_dashboard_widgets() {
@@ -1034,10 +1018,8 @@ class Disable_Blog_Admin {
 	/**
 	 * Keep the unregistered blocks out of the editor's inserter.
 	 *
-	 * The editor registers core blocks from its own scripts, whatever the
-	 * server has registered, so the inserter is told separately. The filter
-	 * is added before the editor registers its blocks, which it does once the
-	 * page has loaded.
+	 * The editor registers core blocks from its own scripts, whatever the server
+	 * has registered.
 	 *
 	 * @since 0.5.7
 	 * @return void
@@ -1066,8 +1048,7 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * The blocks to unregister. Neither has a post type setting, and both
-	 * list posts by default.
+	 * The blocks to unregister. Neither has a post type setting.
 	 *
 	 * @since 0.5.7
 	 * @return string[]
@@ -1079,7 +1060,7 @@ class Disable_Blog_Admin {
 		foreach ( array( 'core/latest-posts', 'core/calendar' ) as $block ) {
 
 			/**
-			 * The ability to keep a block that lists posts.
+			 * Filter whether to unregister a block that lists posts.
 			 *
 			 * @since 0.5.7
 			 *
@@ -1141,18 +1122,13 @@ class Disable_Blog_Admin {
 	/**
 	 * Filter the comment counts to leave out comments on posts.
 	 *
-	 * WordPress 6.0 and later counts through `get_comments()`, which the
-	 * comment rule already narrows, so those counts are left to core. Earlier
-	 * versions count with SQL the rule does not reach, so the plugin counts
-	 * with the rule instead. A post's own counts are zero on every version,
-	 * since core keeps them cached per post and an entry from before the rule
-	 * applied would outlive it.
+	 * From 6.0 WordPress counts through `get_comments()`, which the comment rule
+	 * already narrows. Earlier versions use SQL the rule doesn't reach. A post's
+	 * own counts are always zero, because core caches them per post and an entry
+	 * from before the rule applied would outlive it.
 	 *
 	 * @since 0.4.0
 	 * @since 0.4.3 Moved everything into the post id check and updated caching functions to match wp_get_comments.
-	 * @since 0.5.7 counts with the comment rule, and only on WordPress before
-	 *              6.0. Returns zero counts for a post. Leaves counts to core
-	 *              when should_filter_comments() is false.
 	 *
 	 * @see wp_count_comments()
 	 * @param array|object $comments The comment counts, or an empty array.
@@ -1176,7 +1152,8 @@ class Disable_Blog_Admin {
 			return $comments;
 		}
 
-		// Salted with the comment cache's last changed time, so anything that clears cached comment queries clears these too.
+		// Includes the comment cache's last changed time, so that whatever clears
+		// cached comment queries clears these too.
 		$cache_key = 'dwpb-comments-' . $post_id . '-' . wp_cache_get_last_changed( 'comment' );
 		$count     = wp_cache_get( $cache_key, 'counts' );
 		if ( false !== $count ) {
@@ -1194,8 +1171,6 @@ class Disable_Blog_Admin {
 	 *
 	 * @since 0.4.0
 	 * @since 0.4.3 Removed Unused "count" function.
-	 * @since 0.5.7 counts with the comment rule, on parents of any status, and
-	 *              takes an optional post id.
 	 * @see get_comment_count()
 	 * @see Disable_Blog_Functions::comment_rule_sql()
 	 * @param int $post_id Post id to count the comments of, or 0 for the whole site.
@@ -1254,8 +1229,6 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Comment counts of zero, in the shape get_comment_counts() returns.
-	 *
 	 * @since 0.5.7
 	 * @return array<string, int>
 	 */
@@ -1274,8 +1247,6 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Comment counts in the shape wp_count_comments() returns.
-	 *
 	 * @since 0.5.7
 	 * @param array<string, int> $counts Counts from get_comment_counts().
 	 * @return object
@@ -1350,15 +1321,12 @@ class Disable_Blog_Admin {
 	/**
 	 * Replaces the core REST Availability Site Health check.
 	 *
-	 * Used by the site_status_tests filter in class-disable-blog-admin.php.
-	 *
-	 * Runs core's own test, with its probe of the 'post' type REST route
-	 * pointed at the 'page' type route instead.
+	 * Runs core's own test against the 'page' type route, because the plugin
+	 * removes the 'post' type from the REST API.
 	 *
 	 * @see https://make.wordpress.org/core/2019/04/25/site-health-check-in-5-2/
 	 * @see Disable_Blog_Admin::filter_site_health_rest_url()
 	 * @since 0.5.0
-	 * @since 0.5.7 Runs core's own test.
 	 * @return array
 	 */
 	public function get_test_rest_availability() {
@@ -1374,8 +1342,6 @@ class Disable_Blog_Admin {
 
 	/**
 	 * Point the Site Health REST probe at the 'page' type route.
-	 *
-	 * Attached to rest_url only while get_test_rest_availability() runs.
 	 *
 	 * @since 0.5.7
 	 * @param string $url  the REST URL.
@@ -1459,8 +1425,7 @@ class Disable_Blog_Admin {
 		/**
 		 * Disable the user post column.
 		 *
-		 * @since 0.5.0
-		 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+		 * @since 0.5.7
 		 * @param bool $bool True to remove the column, defaults to true.
 		 * @return bool
 		 */
@@ -1488,8 +1453,7 @@ class Disable_Blog_Admin {
 			/**
 			 * Create a new column for 'pages' similar to the original 'post' column.
 			 *
-			 * @since 0.5.0
-			 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+			 * @since 0.5.7
 			 * @param bool $bool True to remove the column, defaults to true.
 			 * @return bool
 			 */

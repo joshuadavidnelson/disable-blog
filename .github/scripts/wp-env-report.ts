@@ -1,15 +1,8 @@
-/**
- * Reports the WordPress and PHP versions wp-env is running, and writes the
- * WordPress version to the `version` step output for the e2e-env action.
- */
 import { execFileSync } from 'node:child_process';
 
 import { setOutput, isMain } from './actions.ts';
 
-/**
- * The version from `wp core version` output: the last line, without carriage
- * returns, since wp-env prints its own status lines around the command's.
- */
+/** wp-env prints its own status lines before the command's output. */
 export function parseCoreVersion( output: string ): string {
 	const text = output.endsWith( '\n' ) ? output.slice( 0, -1 ) : output;
 	return text.slice( text.lastIndexOf( '\n' ) + 1 ).replaceAll( '\r', '' );
@@ -21,9 +14,8 @@ export function isCoreVersion( version: string ): boolean {
 
 export interface Deps {
 	env: NodeJS.ProcessEnv;
-	/** Runs a command and returns its stdout; throws when it exits non-zero. */
+	/** Throws when the command exits non-zero. */
 	capture: ( command: string, args: string[] ) => string;
-	/** Runs a command with its output going straight to the log. */
 	stream: ( command: string, args: string[] ) => void;
 	log: ( line: string ) => void;
 }
