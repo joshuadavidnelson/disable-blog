@@ -149,6 +149,45 @@ class Disable_Blog_Public {
 	}
 
 	/**
+	 * Stop core's canonical redirect on author requests when author archives are disabled.
+	 *
+	 * Core sends `/?author=1` to `/author/username/`, which reveals the username
+	 * before redirect_public_pages() can send the visitor to the homepage.
+	 *
+	 * @since 0.5.7
+	 * @param string|false $redirect_url the canonical redirect url.
+	 * @return string|false
+	 */
+	public function stop_author_canonical_redirect( $redirect_url ) {
+
+		if ( is_author() && $this->functions->disable_author_archives() ) {
+			return false;
+		}
+
+		return $redirect_url;
+	}
+
+	/**
+	 * Ignore the homepage setting when it points to a post.
+	 *
+	 * Posts aren't public while the plugin is active, so a post set as the homepage
+	 * returns a 404. Other plugins can leave the setting that way. Without a homepage
+	 * WordPress shows its default one, and admin_notices() asks for a page.
+	 *
+	 * @since 0.5.7
+	 * @param mixed $page_id the page_on_front option.
+	 * @return mixed
+	 */
+	public function ignore_post_as_front_page( $page_id ) {
+
+		if ( $page_id && 'post' === get_post_type( (int) $page_id ) ) {
+			return 0;
+		}
+
+		return $page_id;
+	}
+
+	/**
 	 * Modify query.
 	 *
 	 * Remove 'post' post type from any searches and archives.
