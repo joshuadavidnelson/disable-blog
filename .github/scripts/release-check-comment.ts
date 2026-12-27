@@ -1,9 +1,6 @@
 /**
- * Leaves the release check's result on the pull request, in one comment that is
- * updated in place. Used by release-check-comment.yml through github-script.
- *
- * This runs with write access on pull requests from forks: their commits are
- * only ever read as data, never checked out.
+ * Runs with write access on pull requests from forks, so their commits are only
+ * read as data, never checked out.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -24,7 +21,7 @@ interface Comment {
 	user: { login: string } | null;
 }
 
-// The parts of github-script's `github` and `context` used here.
+// Only the parts of github-script's `github` and `context` used here.
 export interface GitHub {
 	paginate: ( method: any, params: object ) => Promise<any[]>;
 	rest: {

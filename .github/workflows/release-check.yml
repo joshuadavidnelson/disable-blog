@@ -1,8 +1,5 @@
 name: "Release check"
 
-# Fails a pull request into stable that changes what WordPress.org users get
-# without bumping the version. release-check-comment.yml leaves the comment.
-
 on:
   pull_request:
     # "edited" covers a change of base branch.

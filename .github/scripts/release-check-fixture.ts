@@ -1,7 +1,3 @@
-/**
- * A small plugin repository for the release check's tests.
- */
-
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,7 +55,7 @@ export class Repository {
 		return this.git( 'rev-parse', 'HEAD' );
 	}
 
-	/** Commits changes on a branch and merges it into stable, as GitHub does for a pull request. */
+	/** Merges the way GitHub does for a pull request, with stable as the first parent. */
 	pullRequest( changes: Changes ): { head: string; merge: string } {
 		this.git( 'checkout', '--quiet', '-B', 'change', 'stable' );
 		const head = this.commit( changes );

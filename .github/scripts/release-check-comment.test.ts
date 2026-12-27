@@ -25,7 +25,6 @@ describe( 'updateComments', () => {
 	} );
 	afterEach( () => repo.remove() );
 
-	/** Runs it for a finished check on `sha`, with a stand-in for GitHub's API. */
 	const run = ( sha = head ) => {
 		const github: GitHub = {
 			paginate: ( method, params ) => method( params ),

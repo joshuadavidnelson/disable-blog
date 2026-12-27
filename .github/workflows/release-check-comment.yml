@@ -1,10 +1,8 @@
 name: "Release check comment"
 
-# Leaves the result of release-check.yml on the pull request, in one comment
-# that is updated in place. It is a separate workflow because a pull request
-# from a fork can't get the write access that commenting takes. This one always
-# runs the code on stable, and works the result out again rather than trusting
-# anything the pull request's own run produced.
+# Separate from release-check.yml, because a pull request from a fork can't get
+# the write access that commenting takes. This one runs the code on stable and
+# works the result out again, since the pull request's own run can't be trusted.
 
 on:
   workflow_run:

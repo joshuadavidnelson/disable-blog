@@ -1,10 +1,7 @@
 /**
- * Works out whether a pull request needs a plugin release.
- *
- * Used by release-check.yml, which passes or fails the pull request, and by
- * release-check-comment.yml, which leaves the comment. The second one runs with
- * write access on pull requests from forks, so nothing here may run, or even
- * write to disk, the contents of a file from the pull request.
+ * release-check-comment.yml runs this with write access on pull requests from
+ * forks, so nothing here may run, or even write to disk, the contents of a file
+ * from the pull request.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -28,9 +25,7 @@ const ASSETS = '.wordpress-org/';
 const gitIn = ( cwd: string ): Git => ( ...args ) =>
 	execFileSync( 'git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } );
 
-/**
- * Every regular file in a commit, as a map of path to blob hash.
- */
+/** Maps each path to its blob hash. */
 function listFiles( git: Git, commit: string ): Files {
 	const files: Files = new Map();
 
@@ -47,10 +42,8 @@ function listFiles( git: Git, commit: string ): Files {
 }
 
 /**
- * The files in a commit that a release sends to the plugin's trunk.
- *
- * The deploy action copies the repository with rsync and .distignore. This does
- * the same with empty stand-ins, so the patterns mean the same thing here.
+ * Uses rsync with .distignore, as the deploy action does, so the patterns mean
+ * the same thing here.
  */
 function listShipped( git: Git, commit: string, files: Files ): Files {
 	const tmp = fs.mkdtempSync( path.join( os.tmpdir(), 'release-check-' ) );
@@ -81,18 +74,12 @@ function listShipped( git: Git, commit: string, files: Files ): Files {
 	}
 }
 
-/**
- * Files that were added, removed or changed between two maps from listFiles().
- */
 function listChanges( before: Files, after: Files ): string[] {
 	return [ ...new Set( [ ...before.keys(), ...after.keys() ] ) ]
 		.filter( ( file ) => before.get( file ) !== after.get( file ) )
 		.sort();
 }
 
-/**
- * The three places that hold the released version number.
- */
 function readVersions( git: Git, commit: string ): Record<string, string> {
 	const plugin = git( 'show', `${ commit }:disable-blog.php` );
 	const readme = git( 'show', `${ commit }:${ README }` );
@@ -119,8 +106,8 @@ function isNewer( version: string, than: string ): boolean {
 }
 
 /**
- * A Markdown list of files. File names come from the pull request, so anything
- * that could break out of the code formatting is replaced.
+ * File names come from the pull request, so anything that could break out of
+ * the code formatting is replaced.
  */
 function formatFiles( files: string[] ): string {
 	const shown = files.slice( 0, 20 ).map( ( file ) => `- \`${ file.replace( /[`\p{C}]/gu, '?' ) }\`` );
@@ -132,12 +119,7 @@ function formatFiles( files: string[] ): string {
 	return shown.join( '\n' );
 }
 
-/**
- * Checks a pull request's merge commit against the branch it merges into.
- *
- * The merge commit's first parent is that branch. `baseIsRelease` says whether
- * it is the branch releases come from.
- */
+/** `merge` is a merge commit whose first parent is the base branch. */
 export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: boolean, cwd = process.cwd() ): Result {
 	const git = gitIn( cwd );
 	const base = `${ merge }^1`;
