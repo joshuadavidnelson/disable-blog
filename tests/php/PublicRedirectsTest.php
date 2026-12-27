@@ -6,10 +6,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**

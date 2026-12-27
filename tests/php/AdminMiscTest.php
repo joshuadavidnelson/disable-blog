@@ -11,11 +11,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
-
 // page_post_states() tests below use WP_Post, already required globally by
 // tests/php/bootstrap.php's require of Support/fixtures/class-wp-post-stub.php.
 
@@ -159,25 +154,42 @@ class AdminMiscTest extends TestCase {
 	 * modify_taxonomies_arguments()
 	 */
 
-	public function test_modify_taxonomies_arguments_removes_post_and_disables_public_args_when_only_post_type() {
+	/**
+	 * Both built-in post taxonomies must be handled.
+	 *
+	 * @return array[]
+	 */
+	public function data_post_taxonomies() {
+		return array(
+			'categories' => array( 'category' ),
+			'tags'       => array( 'post_tag' ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_post_taxonomies
+	 *
+	 * @param string $taxonomy The taxonomy slug.
+	 */
+	public function test_modify_taxonomies_arguments_removes_post_and_disables_public_args_when_only_post_type( $taxonomy ) {
 		global $wp_taxonomies;
 
-		$category                = new stdClass();
-		$category->object_type   = array( 'post' );
+		$object              = new stdClass();
+		$object->object_type = array( 'post' );
 		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'query_var', 'show_ui', 'show_tagcloud', 'show_in_admin_bar', 'show_in_quick_edit', 'show_in_nav_menus', 'show_admin_column', 'show_in_menu', 'show_in_rest' ) as $arg ) {
-			$category->$arg = true;
+			$object->$arg = true;
 		}
-		$wp_taxonomies = array( 'category' => $category );
+		$wp_taxonomies = array( $taxonomy => $object );
 
 		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'category', false );
+		$this->stub_post_types_with_tax_result( $taxonomy, false );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->modify_taxonomies_arguments();
 
-		$this->assertNotContains( 'post', $category->object_type );
+		$this->assertNotContains( 'post', $object->object_type );
 		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'query_var', 'show_ui', 'show_tagcloud', 'show_in_admin_bar', 'show_in_quick_edit', 'show_in_nav_menus', 'show_admin_column', 'show_in_menu', 'show_in_rest' ) as $arg ) {
-			$this->assertFalse( $category->$arg, $arg );
+			$this->assertFalse( $object->$arg, $arg );
 		}
 	}
 
