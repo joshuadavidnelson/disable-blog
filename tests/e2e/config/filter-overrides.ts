@@ -31,32 +31,19 @@ export const FILTER_OVERRIDES_OPTION = 'dwpb_test_filter_overrides';
  */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [ key: string ]: JsonValue };
 
-/**
- * Priority passed to the fixture's `add_filter()` call. Defaults to 10 (the
- * mu-plugin's default) when omitted.
- */
-interface FilterOverridePriority {
-	priority?: number;
-}
-
 /** Return `set` verbatim, in place of the filter's incoming (first) argument. */
-export interface SetFilterOverride extends FilterOverridePriority {
+export interface SetFilterOverride {
 	set: JsonValue;
 }
 
 /** `array_merge()` `append` onto the incoming array value. */
-export interface AppendFilterOverride extends FilterOverridePriority {
+export interface AppendFilterOverride {
 	append: JsonValue[];
-}
-
-/** `array_diff()` `remove` from the incoming array value. */
-export interface RemoveFilterOverride extends FilterOverridePriority {
-	remove: JsonValue[];
 }
 
 /**
  * One entry of the override map: a bare scalar the filter returns verbatim,
- * or one of the three object forms the mu-plugin fixture understands.
+ * or one of the two object forms the mu-plugin fixture understands.
  *
  * @see tests/e2e/fixtures/dwpb-test-filters.php
  */
@@ -65,18 +52,13 @@ export type FilterOverrideValue =
 	| number
 	| string
 	| SetFilterOverride
-	| AppendFilterOverride
-	| RemoveFilterOverride;
+	| AppendFilterOverride;
 
 /**
  * Map of hook name to override spec. Keys must start with `dwpb_` or the
  * plugin's own `dpwb_` typo-prefix (see `"dpwb_create_user_{$post_type}_column"`
  * in class-disable-blog-admin.php) — the fixture silently skips anything
  * else, so this can't become an arbitrary-hook injection surface.
- *
- * The key type autocompletes every {@link KnownHook}, while `string & {}`
- * keeps a plain string assignable too — the fixture reaches hooks (like the
- * per-post-type ones above) this file doesn't enumerate.
  */
 export type FilterOverrides = Record< string, FilterOverrideValue >;
 

@@ -20,11 +20,8 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { adminUrl, ADMIN_BAR_NEW_POST } from '../../config/admin';
+import { adminUrl, ADMIN_BAR_NEW_CONTENT, ADMIN_BAR_NEW_POST } from '../../config/admin';
 import { storageStatePath } from '../../config/roles';
-
-// Parent "+ New" dropdown node.
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
 
 // The toolbar itself, used only as the "still logged in" control.
 const WP_ADMIN_BAR = '#wpadminbar';

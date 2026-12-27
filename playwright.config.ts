@@ -61,7 +61,7 @@ export default defineConfig( {
 		},
 		storageState: ADMIN_STORAGE_STATE,
 		actionTimeout: 10_000,
-		trace: 'retain-on-failure',
+		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
 		video: 'on-first-retry',
 	},

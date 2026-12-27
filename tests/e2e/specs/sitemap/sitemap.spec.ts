@@ -24,10 +24,15 @@ test.describe( 'sitemap: default state', () => {
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// So the exclusion assertions below prove a real post exists to be
-		// excluded, rather than passing vacuously against an empty site.
-		await content.seedPost( requestUtils, {
+		// So the exclusion assertions below prove a real post, category and tag
+		// exist to be excluded, rather than passing vacuously against an empty site.
+		const { id } = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'sitemap post' ),
+		} );
+		await content.seedTerm( requestUtils, {
+			taxonomy: 'post_tag',
+			name: uniqueTitle( 'sitemap tag' ),
+			assignTo: id,
 		} );
 	} );
 

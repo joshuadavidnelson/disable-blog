@@ -65,14 +65,15 @@ let titleCounter = 0;
  *
  * The counter only separates calls within one process, so the pid is mixed in
  * too — two shards can otherwise start inside the same millisecond and
- * produce identical titles.
+ * produce identical titles. It stays decimal: in base 36 some pids read like
+ * `1x0`, which WordPress prints with a multiplication sign.
  *
  * @param prefix Human-readable prefix, usually the spec name.
  */
 export function uniqueTitle( prefix: string ): string {
 	titleCounter += 1;
 
-	return `${ prefix } ${ Date.now().toString( 36 ) }-${ process.pid.toString( 36 ) }-${ titleCounter }`;
+	return `${ prefix } ${ Date.now().toString( 36 ) }-${ process.pid }-${ titleCounter }`;
 }
 
 let cachedSiteConfig: SiteConfig | null = null;

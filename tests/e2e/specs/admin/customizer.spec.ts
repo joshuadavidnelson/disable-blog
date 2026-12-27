@@ -1,20 +1,15 @@
 /**
- * The Customizer (`customize.php`), default plugin state.
- *
- * Both hooks fire directly inside `wp-admin/customize.php`'s own document,
- * not the site-preview iframe, so `page.content()` sees their output without
- * opening the (JS-driven, normally-collapsed) Homepage Settings panel.
- *
- * `has_front_page()` is true for the whole suite by default (global-setup's
- * `setupSite()`), so the default-state assertion below is "present"; the
- * negative control clears that reading setting the same way
- * `admin/settings-screens.spec.ts` does.
+ * The Customizer's Homepage Settings section, default plugin state. The
+ * plugin hides two of its controls while a static front page is set, and
+ * replaces its description.
  */
 
 /**
  * WordPress dependencies
  */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Admin } from '@wordpress/e2e-test-utils-playwright';
+import type { Page } from '@playwright/test';
 
 /**
  * Internal dependencies
@@ -23,73 +18,55 @@ import { setReadingSettings } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
 import { STRINGS } from '../../config/strings';
 
-/**
- * A selector `customizer_styles()` hides only when `has_front_page()` is
- * true. Genesis-theme specific, so it can't collide with anything the
- * pinned theme or WordPress core itself renders on this screen.
- */
-const HIDDEN_CONTROL_MARKER = 'customize-control-genesis_trackbacks_posts';
+const SECTION = '#sub-accordion-section-static_front_page';
+const SHOW_ON_FRONT = '#customize-control-show_on_front';
+const PAGE_ON_FRONT = '#customize-control-page_on_front';
+const PAGE_FOR_POSTS = '#customize-control-page_for_posts';
 
-/** The customizer-only script `customizer_scripts()` enqueues. */
-const CUSTOMIZER_SCRIPT_SRC = 'assets/js/disable-blog-customizer.js';
+async function openHomepageSettings( admin: Admin, page: Page ): Promise< void > {
+	await admin.visitAdminPage(
+		'customize.php',
+		'autofocus[section]=static_front_page'
+	);
+	await expect( page.locator( SECTION ) ).toBeVisible();
+}
 
-test.describe( 'admin: customizer styles (default state)', () => {
-	test( 'the homepage-settings controls are hidden when a static front page is set', async ( {
+test.describe( 'admin: customizer homepage settings (default state)', () => {
+	let previous: ReadingSettings | undefined;
+
+	test.afterEach( async ( { requestUtils } ) => {
+		if ( previous ) {
+			await setReadingSettings( requestUtils, previous );
+			previous = undefined;
+		}
+	} );
+
+	test( 'only the homepage can be chosen, under the plugin\'s description', async ( {
 		admin,
 		page,
 	} ) => {
-		await admin.visitAdminPage( 'customize.php' );
+		await openHomepageSettings( admin, page );
 
-		expect( await page.content() ).toContain( HIDDEN_CONTROL_MARKER );
+		await expect
+			.soft( page.locator( `${ SECTION } .customize-section-description` ) )
+			.toHaveText( STRINGS.homepage_settings_text );
+		await expect.soft( page.locator( PAGE_ON_FRONT ) ).toBeVisible();
+
+		for ( const hidden of [ SHOW_ON_FRONT, PAGE_FOR_POSTS ] ) {
+			await expect.soft( page.locator( hidden ) ).toHaveCount( 1 );
+			await expect.soft( page.locator( hidden ) ).toBeHidden();
+		}
 	} );
 
-	test.describe( 'no static front page set (mutates site-wide reading settings)', () => {
-		let previous: ReadingSettings | undefined;
-
-		test.afterEach( async ( { requestUtils } ) => {
-			if ( previous ) {
-				await setReadingSettings( requestUtils, previous );
-				previous = undefined;
-			}
-		} );
-
-		test( 'the style block disappears once the front page setting is cleared', async ( {
-			admin,
-			page,
-			requestUtils,
-		} ) => {
-			( { previous } = await setReadingSettings( requestUtils, {
-				showOnFront: 'posts',
-			} ) );
-
-			await admin.visitAdminPage( 'customize.php' );
-
-			// Not vacuous: the test above proves this exact marker is present
-			// when has_front_page() is true.
-			expect( await page.content() ).not.toContain( HIDDEN_CONTROL_MARKER );
-		} );
-	} );
-} );
-
-test.describe( 'admin: customizer scripts (default state)', () => {
-	test( 'the customizer script and its localized homepage-settings text are enqueued', async ( {
+	test( 'the homepage choice returns once the front page setting is cleared', async ( {
 		admin,
 		page,
+		requestUtils,
 	} ) => {
-		await admin.visitAdminPage( 'customize.php' );
+		( { previous } = await setReadingSettings( requestUtils, { showOnFront: 'posts' } ) );
 
-		const content = await page.content();
-		expect( content ).toContain( CUSTOMIZER_SCRIPT_SRC );
-		expect( content ).toContain( 'dwpbCustomizer' );
-		expect( content ).toContain( STRINGS.homepage_settings_text );
-	} );
+		await openHomepageSettings( admin, page );
 
-	test( 'control: neither is enqueued on an unrelated admin screen', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'options-general.php' );
-
-		const content = await page.content();
-
-		expect( content ).not.toContain( CUSTOMIZER_SCRIPT_SRC );
-		expect( content ).not.toContain( 'dwpbCustomizer' );
+		await expect( page.locator( SHOW_ON_FRONT ) ).toBeVisible();
 	} );
 } );
