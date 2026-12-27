@@ -46,6 +46,7 @@ jobs:
           /package-lock.json
           /phpcs.xml
           /phpstan.neon.dist
+          /phpunit.xml.dist
           /README.md
           /CHANGELOG.md
           /code-of-conduct.md
