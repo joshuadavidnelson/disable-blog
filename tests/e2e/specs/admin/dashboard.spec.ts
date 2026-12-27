@@ -25,37 +25,26 @@ import {
 	rightNowCommentCount,
 } from '../../config/admin';
 
-test.describe( 'admin: dashboard (default state)', () => {
-	test.beforeEach( async ( { admin } ) => {
-		await admin.visitAdminPage( 'index.php' );
-	} );
+// One page load; the soft assertions report every failure, not just the first.
+test( 'admin: the dashboard drops blog widgets and counts (default state)', async ( {
+	admin,
+	page,
+} ) => {
+	await admin.visitAdminPage( 'index.php' );
 
-	test( 'the Quick Draft and Activity widgets are removed', async ( { page } ) => {
-		await expect( page.locator( DASHBOARD_QUICK_PRESS ) ).toHaveCount( 0 );
-		await expect( page.locator( DASHBOARD_ACTIVITY ) ).toHaveCount( 0 );
-	} );
+	await expect.soft( page.locator( DASHBOARD_QUICK_PRESS ) ).toHaveCount( 0 );
+	await expect.soft( page.locator( DASHBOARD_ACTIVITY ) ).toHaveCount( 0 );
 
-	test( 'other core dashboard widgets remain', async ( { page } ) => {
-		// Control: proves the Dashboard itself rendered.
-		await expect( page.locator( DASHBOARD_RIGHT_NOW ) ).toBeVisible();
+	// CSS-hidden, not removed, so toBeHidden() rather than toHaveCount( 0 ).
+	await expect.soft( rightNowPostCount( page ) ).toBeHidden();
+	await expect.soft( rightNowCommentCount( page ) ).toBeHidden();
 
-		// Neither widget is in the plugin's removal list; which one actually
-		// renders varies by WP version, so this checks "at least one exists".
-		const untouchedCoreWidgets = page.locator(
-			`${ DASHBOARD_SITE_HEALTH }, ${ DASHBOARD_PRIMARY }`
-		);
+	// Controls: the rest of the Dashboard is untouched.
+	await expect.soft( page.locator( DASHBOARD_RIGHT_NOW ) ).toBeVisible();
+	await expect.soft( rightNowPageCount( page ) ).toBeVisible();
 
-		await expect( untouchedCoreWidgets.first() ).toBeVisible();
-	} );
-
-	test( 'At a Glance hides the post and comment counts', async ( { page } ) => {
-		// CSS-hidden, not removed, so toBeHidden() rather than toHaveCount( 0 ).
-		await expect( rightNowPostCount( page ) ).toBeHidden();
-		await expect( rightNowCommentCount( page ) ).toBeHidden();
-	} );
-
-	test( 'At a Glance still shows the page count', async ( { page } ) => {
-		// Control: proves the CSS rule targets posts/comments specifically.
-		await expect( rightNowPageCount( page ) ).toBeVisible();
-	} );
+	// Which of these two renders varies by WP version, so check that one does.
+	await expect
+		.soft( page.locator( `${ DASHBOARD_SITE_HEALTH }, ${ DASHBOARD_PRIMARY }` ).first() )
+		.toBeVisible();
 } );

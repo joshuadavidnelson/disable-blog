@@ -22,7 +22,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
  */
 import { adminUrl, rowLocator } from '../../config/admin';
 import { siteConfig } from '../../config/seed';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: pages list table (default state)', () => {
 	test( 'the posts page row shows the redirect state', async ( {
@@ -31,11 +31,9 @@ test.describe( 'admin: pages list table (default state)', () => {
 		requestUtils,
 	} ) => {
 		const config = await siteConfig( requestUtils );
-		const strings = await pluginStrings( requestUtils );
-
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		await expect( rowLocator( page, config.blogId ) ).toContainText( strings.page_post_state );
+		await expect( rowLocator( page, config.blogId ) ).toContainText( STRINGS.page_post_state );
 	} );
 
 	test( 'the front page row does not show the redirect state', async ( {
@@ -45,12 +43,10 @@ test.describe( 'admin: pages list table (default state)', () => {
 	} ) => {
 		// Control: the Home row must never carry this state.
 		const config = await siteConfig( requestUtils );
-		const strings = await pluginStrings( requestUtils );
-
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
 		await expect( rowLocator( page, config.homeId ) ).not.toContainText(
-			strings.page_post_state
+			STRINGS.page_post_state
 		);
 	} );
 
@@ -59,8 +55,6 @@ test.describe( 'admin: pages list table (default state)', () => {
 		requestUtils,
 	} ) => {
 		const config = await siteConfig( requestUtils );
-		const strings = await pluginStrings( requestUtils );
-
 		// Asserted at the request layer: the notice is printed server-side by
 		// edit_form_after_title, so the initial HTML response is sufficient
 		// and avoids browser/version-specific editor-loading flakiness.
@@ -77,6 +71,6 @@ test.describe( 'admin: pages list table (default state)', () => {
 		expect( body ).toContain( `post=${ config.blogId }` );
 
 		// See docblock: neither notice renders under the block editor.
-		expect( body ).not.toContain( strings.posts_page_edit_notice );
+		expect( body ).not.toContain( STRINGS.posts_page_edit_notice );
 	} );
 } );

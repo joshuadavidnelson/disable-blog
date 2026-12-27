@@ -25,30 +25,25 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { formTableRow, noticeWith } from '../../config/admin';
 import { setReadingSettings, siteConfig } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: settings screens (default state)', () => {
-	test( 'the reading screen carries the plugin body class', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'options-reading.php' );
-
-		await expect( page.locator( 'body' ) ).toHaveClass( /(^|\s)disabled-blog(\s|$)/ );
-	} );
-
 	test( 'the reading screen hides the blog-related rows', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'options-reading.php' );
 
-		await expect( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
-		await expect( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
+		await expect.soft( page.locator( 'body' ) ).toHaveClass( /(^|\s)disabled-blog(\s|$)/ );
+		await expect.soft( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
+		await expect.soft( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
 
 		// rss_use_excerpt's row has no <label for>, only a <legend>, so match
 		// on its radio inputs instead.
 		const rssUseExcerptRow = page.locator( 'tr', {
 			has: page.locator( 'input[name="rss_use_excerpt"]' ),
 		} );
-		await expect( rssUseExcerptRow ).toBeHidden();
+		await expect.soft( rssUseExcerptRow ).toBeHidden();
 
 		// Control: the front-page chooser row is excluded from the hide rule.
-		await expect( page.locator( '#front-static-pages' ) ).toBeVisible();
+		await expect.soft( page.locator( '#front-static-pages' ) ).toBeVisible();
 	} );
 
 	test.describe( 'reading settings notices (mutates site-wide reading settings)', () => {
@@ -75,8 +70,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'options-reading.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.front_equals_posts_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.front_equals_posts_notice ) ).toBeVisible();
 		} );
 
 		test( 'the no-front-page notice appears on the plugins screen', async ( {
@@ -90,8 +84,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'plugins.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 		} );
 
 		test( 'the no-front-page notice on options-reading.php points at the form below it, not itself', async ( {
@@ -105,8 +98,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'options-reading.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 
 			// On options-reading.php the notice tells the user to pick a page
 			// right here rather than linking to Reading Settings.
@@ -130,43 +122,25 @@ test.describe( 'admin: settings screens (default state)', () => {
 			// the 'edit' screen base at all.
 			await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 			await expect( page.getByRole( 'link', { name: 'Reading Settings' } ) ).toBeVisible();
 		} );
 	} );
 
-	// options-writing.php's Formatting and Link Manager sections no longer
-	// exist on modern WordPress, so there's no neighbouring row left to assert
-	// against; the tests below check the heading instead.
-
-	test( 'the writing screen hides the post format row', async ( { admin, page } ) => {
+	test( 'the writing screen drops the blog-related settings', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'options-writing.php' );
 
-		await expect( formTableRow( page, 'default_post_format' ) ).toBeHidden();
-
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
-	} );
-
-	test( 'the writing screen hides the default category row', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'options-writing.php' );
-
-		await expect( formTableRow( page, 'default_category' ) ).toBeHidden();
-
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
-	} );
-
-	test( 'the writing screen drops update services and post-via-email', async ( {
-		admin,
-		page,
-	} ) => {
-		await admin.visitAdminPage( 'options-writing.php' );
+		await expect.soft( formTableRow( page, 'default_post_format' ) ).toBeHidden();
+		await expect.soft( formTableRow( page, 'default_category' ) ).toBeHidden();
 
 		// Removed server-side, not just hidden, hence toHaveCount( 0 ).
-		await expect( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
-		await expect( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
+		await expect.soft( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
+		await expect.soft( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
 
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
+		// Control: modern WordPress has no other row left here to check.
+		await expect
+			.soft( page.getByRole( 'heading', { name: 'Writing Settings' } ) )
+			.toBeVisible();
 	} );
 
 	test( 'the permalinks screen drops the category structure tag but keeps author', async ( {
