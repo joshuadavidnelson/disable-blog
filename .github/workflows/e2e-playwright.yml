@@ -1,8 +1,7 @@
 name: "E2E Tests"
 
 on:
-  # Every pull request, including ones into another feature branch: this is also
-  # the only check that wp-env still starts.
+  # On every pull request, because no other check shows that wp-env still starts.
   pull_request: null
   workflow_dispatch: null
 
@@ -18,26 +17,22 @@ jobs:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
     runs-on: "ubuntu-latest"
     timeout-minutes: 60
-    # Development WordPress (master) is upstream code that shouldn't
-    # block the rest of the test matrix if it fails.
+    # A failure in unreleased WordPress shouldn't block a pull request.
     continue-on-error: ${{ matrix.wp == 'master' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-        # Top of the supported PHP range.
         - wp: "latest"
           php: "8.4"
-        # The bottom of the supported PHP+WP range.
+        # The oldest supported versions.
         - wp: "5.9"
           php: "7.4"
-        # Development WordPress, for early warning on upstream core changes.
         - wp: "master"
           php: "8.4"
 
     env:
-      # wp-env reads this on every invocation, see
-      # tests/bin/set-core-version.js.
+      # Read by wp-env.
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
 
     steps:
@@ -98,10 +93,8 @@ jobs:
     - name: "Browser suite"
       run: "npm run test:e2e"
 
-    # Also after a failed run, and on a green one: a PHP notice or deprecation
-    # usually breaks no assertion, so it would otherwise never be seen, and
-    # catching those across PHP 7.4 to 8.4 is most of why this matrix exists.
-    # Fails if the site can't be reached, so an unread log can't pass as clean.
+    # A PHP notice or deprecation usually breaks no assertion, so the log is
+    # checked after every run. An empty file means the site couldn't be reached.
     - name: "Collect the WordPress debug log"
       id: "debug-log"
       if: "${{ !cancelled() && steps.wp-env.outcome == 'success' }}"
@@ -111,8 +104,7 @@ jobs:
         test -s artifacts/debug.log
         echo "Lines collected: $(wc -l < artifacts/debug.log)"
 
-    # Anything logged from the plugin's own files fails the job. Notices from
-    # WordPress itself, such as the ones 5.9 logs, are only listed.
+    # Notices from WordPress itself, such as the ones 5.9 logs, don't fail the job.
     - name: "Check the debug log for PHP diagnostics"
       if: "${{ !cancelled() && steps.debug-log.outcome == 'success' }}"
       run: |

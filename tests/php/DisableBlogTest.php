@@ -1,11 +1,10 @@
 <?php
 /**
- * Tests for includes/class-disable-blog.php.
- *
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can prove the autoloader loads it.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog.php';
 
 /**
@@ -14,22 +13,8 @@ require_once __DIR__ . '/../../includes/class-disable-blog.php';
 class DisableBlogTest extends TestCase {
 
 	/**
-	 * Builds a Disable_Blog instance without running its constructor.
-	 *
-	 * The real constructor is not exercised here: it calls load_dependencies(), which uses
-	 * Disable_Blog_Loader::autoloader() to `include` (not `include_once`) the source files
-	 * for Disable_Blog_I18n and Disable_Blog_Integrations -- both of which
-	 * tests/php/bootstrap.php already `require`s unconditionally for every other test file in
-	 * this suite. Calling the constructor for real would therefore fatal on class
-	 * redeclaration in this process, every time, with no isolation trick available (a fresh
-	 * @runInSeparateProcess still runs the same bootstrap.php first). See
-	 * test_upgrade_check_*, plugin_integrations() and the define_*_hooks() tests below for
-	 * what's covered instead by driving the class's methods directly via Reflection.
-	 *
-	 * @param string               $plugin_name The plugin name.
-	 * @param string               $version     The plugin version.
-	 * @param Disable_Blog_Loader|null $loader  The loader to inject. Defaults to a new instance.
-	 * @return Disable_Blog
+	 * Skips the constructor, because it includes class files that bootstrap.php has
+	 * already loaded, and declaring those classes twice is a fatal error.
 	 */
 	private function make_disable_blog( $plugin_name = 'disable-blog', $version = '0.5.6', $loader = null ) {
 		$reflection = new ReflectionClass( Disable_Blog::class );
@@ -42,23 +27,12 @@ class DisableBlogTest extends TestCase {
 		return $instance;
 	}
 
-	/**
-	 * @param object $object Target object.
-	 * @param string $name   Property name.
-	 * @param mixed  $value  Value to assign.
-	 * @return void
-	 */
 	private function set_property( $object, $name, $value ) {
 		$property = new ReflectionProperty( Disable_Blog::class, $name );
 		$property->setAccessible( true );
 		$property->setValue( $object, $value );
 	}
 
-	/**
-	 * @param object $object Target object.
-	 * @param string $name   Property name.
-	 * @return mixed
-	 */
 	private function get_property( $object, $name ) {
 		$property = new ReflectionProperty( Disable_Blog::class, $name );
 		$property->setAccessible( true );
@@ -66,14 +40,6 @@ class DisableBlogTest extends TestCase {
 		return $property->getValue( $object );
 	}
 
-	/**
-	 * Invokes a private instance method via Reflection.
-	 *
-	 * @param object $object Target object.
-	 * @param string $method Method name.
-	 * @param array  $args   Positional arguments.
-	 * @return mixed
-	 */
 	private function invoke_private( $object, $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( $object, $method );
 		$reflection->setAccessible( true );
@@ -81,13 +47,6 @@ class DisableBlogTest extends TestCase {
 		return $reflection->invokeArgs( $object, $args );
 	}
 
-	/**
-	 * Invokes Disable_Blog's private static upgrade_check() via Reflection.
-	 *
-	 * @param string $method Method name.
-	 * @param array  $args   Positional arguments.
-	 * @return mixed
-	 */
 	private function invoke_private_static( $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( Disable_Blog::class, $method );
 		$reflection->setAccessible( true );
@@ -95,13 +54,6 @@ class DisableBlogTest extends TestCase {
 		return $reflection->invokeArgs( null, $args );
 	}
 
-	/**
-	 * Reads a protected property (actions/filters) off a Disable_Blog_Loader via Reflection.
-	 *
-	 * @param Disable_Blog_Loader $loader The loader instance.
-	 * @param string               $name  'actions' or 'filters'.
-	 * @return array
-	 */
 	private function get_loader_hooks( Disable_Blog_Loader $loader, $name ) {
 		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
 		$property->setAccessible( true );
@@ -110,12 +62,8 @@ class DisableBlogTest extends TestCase {
 	}
 
 	/**
-	 * Reduces a loader's raw hook entries to deterministic [hook, component class,
-	 * callback, priority, accepted_args] tuples, so they can be compared with assertSame()
-	 * without relying on object identity.
-	 *
-	 * @param array $hooks Raw entries as stored by Disable_Blog_Loader::add().
-	 * @return array
+	 * Object ids differ between runs, so the component is reduced to its class for
+	 * assertSame().
 	 */
 	private function reduce_hooks( array $hooks ) {
 		return array_map(
@@ -133,16 +81,8 @@ class DisableBlogTest extends TestCase {
 	}
 
 	/**
-	 * define_admin_hooks() / define_public_hooks()
-	 */
-
-	/**
-	 * Drives both hook-registration methods against a real, unmocked Disable_Blog_Loader
-	 * and asserts the exact wiring they buffer into it -- including the two raw add_filter()
-	 * calls in define_admin_hooks() that bypass the loader entirely. The comments-supported
-	 * branch is forced on (via a cache-hit stub for dwpb_post_types_with_feature('comments'))
-	 * so all 47 hooks between the two methods are exercised; the conditional block is
-	 * covered separately below with it forced off.
+	 * Two of these hooks are added with add_filter() directly and never reach the
+	 * loader.
 	 */
 	public function test_define_admin_and_public_hooks_register_expected_wiring_when_comments_supported() {
 		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
@@ -172,7 +112,6 @@ class DisableBlogTest extends TestCase {
 		$public = Disable_Blog_Public::class;
 
 		$expected_actions = array(
-			// define_admin_hooks().
 			array( 'admin_enqueue_scripts', $admin, 'enqueue_styles', 10, 1 ),
 			array( 'admin_enqueue_scripts', $admin, 'enqueue_scripts', 100, 1 ),
 			array( 'admin_menu', $admin, 'remove_menu_pages', 10, 1 ),
@@ -189,10 +128,8 @@ class DisableBlogTest extends TestCase {
 			array( 'customize_controls_print_styles', $admin, 'customizer_styles', 999, 1 ),
 			array( 'customize_controls_enqueue_scripts', $admin, 'customizer_scripts', 999, 1 ),
 			array( 'post_edit_form_tag', $admin, 'update_posts_page_notice', 10, 1 ),
-			// comments-supported conditional block.
 			array( 'comments_open', $admin, 'filter_comment_status', 20, 2 ),
 			array( 'pre_get_comments', $admin, 'comment_filter', 10, 1 ),
-			// define_public_hooks().
 			array( 'template_redirect', $public, 'redirect_public_pages', 10, 1 ),
 			array( 'pre_get_posts', $public, 'modify_query', 9, 1 ),
 			array( 'do_feed', $public, 'disable_feed', 1, 2 ),
@@ -204,7 +141,6 @@ class DisableBlogTest extends TestCase {
 		);
 
 		$expected_filters = array(
-			// define_admin_hooks().
 			array( 'plugin_row_meta', $admin, 'plugin_links', 10, 2 ),
 			array( 'admin_body_class', $admin, 'admin_body_class', 10, 1 ),
 			array( 'dwpb_unregister_widgets', $admin, 'filter_widget_removal', 10, 2 ),
@@ -216,11 +152,9 @@ class DisableBlogTest extends TestCase {
 			array( 'category_row_actions', $admin, 'filter_taxonomy_count', 10, 2 ),
 			array( 'available_permalink_structure_tags', $admin, 'available_permalink_structure_tags', 10, 1 ),
 			array( 'block_type_metadata', $admin, 'filter_block_type_metadata', 10, 1 ),
-			// comments-supported conditional block.
 			array( 'views_edit-comments', $admin, 'filter_admin_table_comment_count', 20, 1 ),
 			array( 'wp_count_comments', $admin, 'filter_wp_count_comments', 10, 2 ),
 			array( 'comments_array', $admin, 'filter_existing_comments', 20, 2 ),
-			// define_public_hooks().
 			array( 'wp_headers', $public, 'filter_wp_headers', 10, 1 ),
 			array( 'feed_links_show_posts_feed', $public, 'feed_links_show_posts_feed', 10, 1 ),
 			array( 'feed_links_show_comments_feed', $public, 'feed_links_show_comments_feed', 10, 1 ),
@@ -235,11 +169,6 @@ class DisableBlogTest extends TestCase {
 		$this->assertCount( 47, array_merge( $actions, $filters ) );
 	}
 
-	/**
-	 * With no post type supporting comments, the five comment-specific hooks (two actions,
-	 * three filters) inside define_admin_hooks()'s conditional block must be absent, while
-	 * everything else registers as usual.
-	 */
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {
 		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
 		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
@@ -270,10 +199,6 @@ class DisableBlogTest extends TestCase {
 		}
 	}
 
-	/**
-	 * plugin_integrations()
-	 */
-
 	public function test_plugin_integrations_disables_comments_filter_when_disable_comments_plugin_active() {
 		WP_Mock::userFunction( 'is_plugin_active' )->with( 'disable-comments/disable-comments.php' )->andReturn( true );
 		WP_Mock::userFunction( 'is_plugin_active' )->with( 'woocommerce/woocommerce.php' )->andReturn( false );
@@ -286,7 +211,6 @@ class DisableBlogTest extends TestCase {
 
 		WP_Mock::assertHooksAdded();
 
-		// The WooCommerce branch never runs, so nothing reaches the loader.
 		$loader = $this->get_property( $disable_blog, 'loader' );
 		$this->assertSame( array(), $this->get_loader_hooks( $loader, 'filters' ) );
 	}
@@ -332,12 +256,7 @@ class DisableBlogTest extends TestCase {
 	}
 
 	/**
-	 * upgrade_check() (private static)
-	 */
-
-	/**
-	 * DWPB_VERSION is never referenced on this path: the function returns before that line
-	 * is reached, so this is the one upgrade_check() test that needs no isolation.
+	 * No isolation needed: this path returns before it reads DWPB_VERSION.
 	 */
 	public function test_upgrade_check_bails_when_not_admin() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
@@ -391,10 +310,6 @@ class DisableBlogTest extends TestCase {
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
 	}
 
-	/**
-	 * get_plugin_name() / get_loader() / get_version()
-	 */
-
 	public function test_getters_return_constructor_assigned_properties() {
 		$loader       = new Disable_Blog_Loader();
 		$disable_blog = $this->make_disable_blog( 'disable-blog', '9.9.9', $loader );
@@ -403,10 +318,6 @@ class DisableBlogTest extends TestCase {
 		$this->assertSame( '9.9.9', $disable_blog->get_version() );
 		$this->assertSame( $loader, $disable_blog->get_loader() );
 	}
-
-	/**
-	 * set_locale()
-	 */
 
 	public function test_set_locale_registers_i18n_load_plugin_textdomain_on_plugins_loaded() {
 		$disable_blog = $this->make_disable_blog();
@@ -424,19 +335,11 @@ class DisableBlogTest extends TestCase {
 		);
 	}
 
-	/**
-	 * run()
-	 */
-
 	public function test_run_delegates_to_the_loader() {
 		$disable_blog = $this->make_disable_blog();
 		$loader       = $this->get_property( $disable_blog, 'loader' );
 
-		// A hook buffered directly on the real loader, so run() can be proven to flush it
-		// through to WordPress for real, not just call some mock's run() method. A real
-		// object with a real method, because the tuple passed to
-		// WP_Mock::expectActionAdded() below must be a genuine callable per its docblock
-		// type; WP_Mock never actually invokes it.
+		// A real object, because WP_Mock::expectActionAdded() needs a genuine callable.
 		$component = new class() {
 			public function noop() {}
 		};

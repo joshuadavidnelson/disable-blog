@@ -1,57 +1,24 @@
 /**
- * `uninstall.php` deleting `dwpb_version` and `dwpb_previous_version` in the
- * browser-based admin Delete flow.
- *
- * Deletes options and plugin files, so it lives in the
- * 'lifecycle' Playwright project, which runs serially after every other spec
- * file has finished.
- *
- * The admin flow runs against a throwaway copy of the plugin rather than the
- * plugin itself: `.wp-env.json` maps the repository root onto
- * `wp-content/plugins/disable-blog`, so a genuine `delete_plugins()` against
- * `disable-blog` would recursively delete the working tree through that bind
- * mount. The copy's main file is named `disable-blog.php` on purpose -- the
- * admin branch of the guard requires `strpos( $_REQUEST['plugin'],
- * 'disable-blog.php' )` to match, and the delete request sends
- * `<directory>/<main file>` -- and its `uninstall.php` is copied from the live
- * plugin directory on every install, so the probe can never exercise a stale
- * copy of the file under test.
- *
- * The guard's *rejection* path has no test here. Every route to `uninstall.php`
- * in a web request runs through core's own `wp_ajax_delete_plugin()`, which
- * checks the `updates` nonce and `delete_plugins` before the plugin's guard is
- * ever reached, so a request the guard would reject is one core has already
- * rejected. The guard is defense in depth, and reaching it with bad input takes
- * synthesizing the include rather than making a request.
+ * Deletes a throwaway copy, because the plugin folder is the working tree on
+ * the test site. Its main file must be named `disable-blog.php`, which
+ * `uninstall.php` checks for.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { PLUGIN_SLUG } from '../../config/roles';
 import { wpCli, wpCliOk } from '../../config/wp-cli';
 
-/** Directory of the throwaway copy, under `wp-content/plugins/`. */
 const PROBE_SLUG = 'dwpb-uninstall-probe';
 
-/** How the admin delete request and WP-CLI identify the copy. */
 const PROBE_FILE = `${ PROBE_SLUG }/disable-blog.php`;
 
-/** The two options `uninstall.php` exists to remove. */
 type VersionOptions = {
 	dwpb_version: string | null;
 	dwpb_previous_version: string | null;
 };
 
-/**
- * Values seeded before the uninstall. Distinct from any real `DWPB_VERSION`
- * so a restored-by-accident value is recognizable.
- */
+/** Never a real version, so a value that was put back is recognizable. */
 const SEEDED: VersionOptions = {
 	dwpb_version: '9.9.9-uninstall-probe',
 	dwpb_previous_version: '9.9.8-uninstall-probe',
@@ -62,9 +29,6 @@ const BOTH_ABSENT: VersionOptions = {
 	dwpb_previous_version: null,
 };
 
-/**
- * (Re)create the throwaway copy, replacing whatever a previous run left.
- */
 const INSTALL_PROBE_PHP = `
 $dir = WP_PLUGIN_DIR . "/${ PROBE_SLUG }";
 foreach ( glob( $dir . "/*" ) ?: array() as $file ) {
@@ -91,10 +55,8 @@ echo is_dir( WP_PLUGIN_DIR . "/${ PROBE_SLUG }" ) ? "present" : "absent";
 `;
 
 /**
- * Read both options in one round trip.
- *
- * Via `wp eval` rather than `wp option get`, which exits non-zero for a
- * missing option and so reports "deleted" and "wp-cli broke" identically.
+ * `wp option get` fails in the same way for a missing option as for a broken
+ * command.
  */
 async function readVersionOptions(): Promise< VersionOptions > {
 	const json = await wpCliOk( [
@@ -111,8 +73,7 @@ async function installProbe(): Promise< void > {
 }
 
 /**
- * Seed both options and confirm they took -- their absence afterwards means
- * nothing if they were never there.
+ * Checked, because their later absence means nothing if they were never set.
  */
 async function seedVersionOptions(): Promise< void > {
 	await wpCliOk( [ 'option', 'update', 'dwpb_version', SEEDED.dwpb_version as string ] );
@@ -127,15 +88,8 @@ async function seedVersionOptions(): Promise< void > {
 }
 
 /**
- * Assert both options exist, whatever their values.
- *
- * Separate from {@link seedVersionOptions} because loading any admin page runs
- * `Disable_Blog::upgrade_check()`, which rewrites `dwpb_version` to
- * `DWPB_VERSION` and moves the previous value into `dwpb_previous_version`.
- * The seeded values do not survive that; their presence does, and presence is
- * what makes a later absence meaningful.
- *
- * @param label When this ran, for the failure message.
+ * Checks that they exist, not their values, because loading an admin page makes
+ * the plugin update both.
  */
 async function expectVersionOptionsPresent( label: string ): Promise< void > {
 	const options = await readVersionOptions();
@@ -144,9 +98,6 @@ async function expectVersionOptionsPresent( label: string ): Promise< void > {
 	expect( options.dwpb_previous_version, `${ label }: dwpb_previous_version` ).not.toBeNull();
 }
 
-/**
- * @param label What ran the uninstall, for the failure message.
- */
 async function expectVersionOptionsDeleted( label: string ): Promise< void > {
 	expect(
 		await readVersionOptions(),
@@ -163,7 +114,6 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 		originalOptions = await readVersionOptions();
 	} );
 
-	// Unconditional even on failure -- the test deletes the options.
 	test.afterAll( async () => {
 		await wpCli( [ 'eval', REMOVE_PROBE_PHP ] );
 
@@ -185,14 +135,10 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 		const row = page.locator( `tr[data-plugin="${ PROBE_FILE }"]` );
 		await expect( row ).toBeVisible();
 
-		// Control, taken after the page load rather than before it -- see
-		// expectVersionOptionsPresent() on what that load does to the values.
 		await expectVersionOptionsPresent( 'after loading plugins.php' );
 
-		// core's `updates.js` intercepts this link, confirms, and POSTs the
-		// `delete-plugin` action with the `updates` nonce -- the one request
-		// shape uninstall.php's admin branch accepts. `a.delete` is the
-		// selector core's own handler binds to.
+		// WordPress asks for confirmation, then sends the only kind of request that
+		// `uninstall.php` accepts.
 		page.once( 'dialog', ( dialog ) => dialog.accept() );
 
 		const ajaxResponse = page.waitForResponse(
@@ -206,8 +152,7 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 		const body = await ( await ajaxResponse ).json();
 		expect( body.success, `delete-plugin responded ${ JSON.stringify( body ) }` ).toBe( true );
 
-		// Control: the delete really ran, rather than the options having been
-		// cleared by something else.
+		// Shows that the plugin itself was deleted.
 		expect( await wpCliOk( [ 'eval', PROBE_STATE_PHP ] ) ).toBe( 'absent' );
 
 		await expectVersionOptionsDeleted( 'the admin delete flow' );

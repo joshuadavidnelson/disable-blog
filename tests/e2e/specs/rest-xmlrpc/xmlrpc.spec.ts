@@ -1,23 +1,10 @@
 /**
- * XML-RPC endpoint behaviour (`Disable_Blog_Public::xmlrpc_methods()` on the
- * `xmlrpc_methods` filter), default plugin state. Taxonomy methods are
- * removed by default, since only 'post' supports category/post_tag out of
- * the box. A removed method faults with IXR fault code -32601 rather than
- * failing the connection, and that lookup happens before params are read, so
- * fault tests can send empty param lists.
- *
- * No browser session concept applies to XML-RPC, so this file uses the plain
- * `request` fixture throughout rather than an empty storageState.
+ * A removed method answers with fault -32601 before WordPress reads any
+ * parameters, so the calls can leave them out.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	ADMIN_USERNAME,
 	ADMIN_PASSWORD,
@@ -62,8 +49,6 @@ const REMOVED_METHODS = [
 
 test.describe( 'XML-RPC: default state', () => {
 	test( 'the endpoint still responds to GET', async ( { request } ) => {
-		// Core's IXR_Server::serve() rejects non-POST requests regardless of
-		// this plugin; the endpoint itself is never disabled.
 		const response = await request.get( '/xmlrpc.php', { maxRedirects: 0 } );
 		const body = await response.text();
 
@@ -86,8 +71,7 @@ test.describe( 'XML-RPC: default state', () => {
 	} );
 
 	test( 'an unrelated method still works', async ( { request } ) => {
-		// Control: proves the fault assertions above aren't passing against a
-		// broken endpoint.
+		// Shows that the endpoint works, so the faults above come from the plugin.
 		const body = await callXmlRpc( request, 'wp.getOptions', [ 0, ADMIN_USERNAME, ADMIN_PASSWORD ] );
 
 		expect( body ).toContain( '<methodResponse>' );

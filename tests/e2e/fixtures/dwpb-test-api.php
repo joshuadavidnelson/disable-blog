@@ -1,12 +1,6 @@
 <?php
 /**
- * E2E mu-plugin fixture: REST routes for seeding/inspecting content in the
- * Playwright suite.
- *
- * Namespace `dwpb-test/v1`; every route requires `manage_options`. The plugin
- * sets `show_in_rest => false` on the 'post' post type, so `POST /wp/v2/posts`
- * 404s and posts can't be seeded through core REST — these routes call
- * `wp_insert_post()` etc. directly instead.
+ * The plugin removes posts from core's REST API, so specs create them here.
  *
  * @package Disable_Blog\TestFixtures
  */
@@ -18,36 +12,17 @@ if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }
 
-// No function_exists() guard here: PHP hoists these top-level function
-// declarations, so the guard would always be true and skip the
-// add_action( 'rest_api_init', ... ) below, silently unregistering every route.
+// No function_exists() guard: PHP hoists these functions, so it would always be
+// true and skip the hooks below.
 
-/**
- * Shared permission callback: administrators only.
- *
- * @return bool
- */
 function dwpb_test_api_can_manage() {
 	return current_user_can( 'manage_options' );
 }
 
-/**
- * The term_id of the taxonomy's "default" term that must survive a reset.
- *
- * Only 'category' has a WordPress-recognised default term (Uncategorized).
- *
- * @return int
- */
 function dwpb_test_api_default_category_id() {
 	return (int) get_option( 'default_category' );
 }
 
-/**
- * Describe a post's status-relevant state for the /post-state route.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>|WP_Error
- */
 function dwpb_test_api_describe_post_state( WP_REST_Request $request ) {
 
 	$post_id = (int) $request['id'];
@@ -68,13 +43,6 @@ function dwpb_test_api_describe_post_state( WP_REST_Request $request ) {
 	);
 }
 
-/**
- * Create a published page, or put an existing one back to its title and status.
- *
- * @param string $title Page title.
- * @param string $slug  Page slug.
- * @return int Page ID, 0 on failure.
- */
 function dwpb_test_api_ensure_page( $title, $slug ) {
 	$page = get_page_by_path( $slug, OBJECT, 'page' );
 
@@ -89,13 +57,6 @@ function dwpb_test_api_ensure_page( $title, $slug ) {
 	);
 }
 
-/**
- * Idempotently seed the Home/Blog pages and the reading settings that point
- * at them. Safe to call again mid-run to self-heal a reading-settings change
- * made by another spec.
- *
- * @return array<string, mixed>|WP_Error
- */
 function dwpb_test_api_setup() {
 
 	$home_id = dwpb_test_api_ensure_page( 'Home', 'home' );
@@ -108,8 +69,8 @@ function dwpb_test_api_setup() {
 	update_option( 'posts_per_page', 10 );
 	flush_rewrite_rules( false );
 
-	// Not normalized on purpose: home_url() has no trailing slash while
-	// get_permalink() does, and specs assert against both verbatim.
+	// Not normalized: home_url() has no trailing slash, get_permalink() does, and
+	// specs check both.
 	return array(
 		'home_id'             => (int) $home_id,
 		'blog_id'             => (int) $blog_id,
@@ -120,15 +81,7 @@ function dwpb_test_api_setup() {
 }
 
 /**
- * Set reading settings (show_on_front, page_on_front, page_for_posts)
- * directly via update_option(), returning previous + current values.
- *
- * WordPress 5.9's core `/wp/v2/settings` route doesn't expose these keys, so
- * a spec can't set them through core REST. Only args present in the request
- * are applied; `previous` lets a spec restore what it changed.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, array<string, mixed>>
+ * WordPress 5.9 doesn't expose these settings in its REST API.
  */
 function dwpb_test_api_set_reading_settings( WP_REST_Request $request ) {
 
@@ -162,26 +115,13 @@ function dwpb_test_api_set_reading_settings( WP_REST_Request $request ) {
 	);
 }
 
-/**
- * Delete all spec-seeded content: every post of any public type except pages
- * and attachments, every 'page' except Home/Blog, every comment, and every
- * non-default category/post_tag term.
- *
- * Uses get_posts()/get_comments()/get_terms() directly rather than the REST
- * controllers, since the 'post' type's REST route is disabled by the plugin.
- *
- * @return array<string, int>|WP_Error
- */
 function dwpb_test_api_reset_content() {
 
 	$home_id = (int) get_option( 'page_on_front' );
 	$blog_id = (int) get_option( 'page_for_posts' );
 
 	$deleted_posts = 0;
-	// Every public post type except pages and attachments, so a fixture CPT
-	// left behind by a crashed run is cleaned up too. Deliberately not 'any',
-	// which would sweep in the block theme's wp_template and wp_global_styles
-	// posts and break every markup assertion.
+	// Not 'any', which would delete the block theme's templates and styles.
 	$content_types = array_values(
 		array_diff( get_post_types( array( 'public' => true ), 'names' ), array( 'page', 'attachment' ) )
 	);
@@ -200,7 +140,6 @@ function dwpb_test_api_reset_content() {
 		}
 	}
 
-	// Pages, excluding Home/Blog.
 	$deleted_pages = 0;
 	$page_ids      = get_posts(
 		array(
@@ -227,7 +166,6 @@ function dwpb_test_api_reset_content() {
 		}
 	}
 
-	// Category/post_tag terms, excluding the default "Uncategorized" category.
 	$deleted_terms    = 0;
 	$default_category = dwpb_test_api_default_category_id();
 	$reset_taxonomies = array( 'category', 'post_tag' );
@@ -271,14 +209,7 @@ function dwpb_test_api_reset_content() {
 }
 
 /**
- * Force-delete a single post (any post type) by id, via wp_delete_post().
- *
- * Backs the TypeScript suite's per-spec afterEach teardown. A missing/
- * already-deleted id is not an error — it reports `deleted => false` with
- * HTTP 200, so a spec's own cleanup can't fail this route's teardown.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>
+ * A missing id is not an error, since cleanup may run twice.
  */
 function dwpb_test_api_delete_post( WP_REST_Request $request ) {
 
@@ -299,14 +230,7 @@ function dwpb_test_api_delete_post( WP_REST_Request $request ) {
 }
 
 /**
- * Delete a single term by id, in whichever taxonomy owns it.
- *
- * The taxonomy is resolved from the term rather than passed in, so a spec
- * only has to track ids. A missing/already-deleted id reports
- * `deleted => false` with HTTP 200, matching dwpb_test_api_delete_post().
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>
+ * A missing id is not an error, since cleanup may run twice.
  */
 function dwpb_test_api_delete_term( WP_REST_Request $request ) {
 
@@ -329,13 +253,6 @@ function dwpb_test_api_delete_term( WP_REST_Request $request ) {
 	);
 }
 
-/**
- * Create a post via wp_insert_post(), the route core REST won't allow for
- * the 'post' post type under this plugin.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>|WP_Error
- */
 function dwpb_test_api_create_post( WP_REST_Request $request ) {
 
 	$post_args = array(
@@ -402,12 +319,6 @@ function dwpb_test_api_create_post( WP_REST_Request $request ) {
 	);
 }
 
-/**
- * Create a comment via wp_insert_comment().
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>|WP_Error
- */
 function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 
 	$post_id = (int) $request->get_param( 'post_id' );
@@ -446,13 +357,6 @@ function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 	);
 }
 
-/**
- * Create a category/post_tag term via wp_insert_term(), optionally assigning
- * it straight onto a post.
- *
- * @param WP_REST_Request $request Full request object.
- * @return array<string, mixed>|WP_Error
- */
 function dwpb_test_api_create_term( WP_REST_Request $request ) {
 
 	$taxonomy = (string) $request->get_param( 'taxonomy' );
@@ -503,14 +407,7 @@ function dwpb_test_api_create_term( WP_REST_Request $request ) {
 }
 
 /**
- * Report the widget classes currently registered with WordPress.
- *
- * `wp-admin/widgets.php` `wp_die()`s in this environment (the pinned theme
- * declares no sidebars, so `current_theme_supports( 'widgets' )` is false),
- * so `Disable_Blog_Admin::remove_widgets()` / `::filter_widget_removal()`
- * are only observable through the registry they mutate.
- *
- * @return array<string, mixed>
+ * The Widgets screen doesn't load with the pinned theme, which has no sidebars.
  */
 function dwpb_test_api_widget_state() {
 	global $wp_widget_factory;
@@ -520,22 +417,12 @@ function dwpb_test_api_widget_state() {
 	);
 }
 
-/**
- * Flush rewrite rules, e.g. after a spec changes the permalink structure directly.
- *
- * @return array<string, bool>
- */
 function dwpb_test_api_flush_rewrites() {
 	flush_rewrite_rules( false );
 
 	return array( 'flushed' => true );
 }
 
-/**
- * Register every dwpb-test/v1 route. Callbacks get the request and may return a WP_Error.
- *
- * @return void
- */
 function dwpb_test_api_register_routes() {
 
 	$routes = array(

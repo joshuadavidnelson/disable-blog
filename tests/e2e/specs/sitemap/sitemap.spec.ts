@@ -1,19 +1,6 @@
-/**
- * Core XML sitemap index behaviour, default plugin state.
- * `wp_sitemaps_taxonomies()` unsets category/post_tag by default, since only
- * 'post' supports them. Content-type checks look for `xml` rather than the
- * exact charset string, so a core version bump can't break this suite for
- * no reason.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { expectStatus } from '../../config/redirects';
@@ -24,8 +11,7 @@ test.describe( 'sitemap: default state', () => {
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// So the exclusion assertions below prove a real post, category and tag
-		// exist to be excluded, rather than passing vacuously against an empty site.
+		// Without a post, category and tag there would be nothing to leave out.
 		const { id } = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'sitemap post' ),
 		} );
@@ -62,11 +48,6 @@ test.describe( 'sitemap: default state', () => {
 		expect( body ).not.toContain( 'wp-sitemap-taxonomies-category-1.xml' );
 		expect( body ).not.toContain( 'wp-sitemap-taxonomies-post_tag-1.xml' );
 	} );
-
-	/* -------------------------------------------------------------------
-	 * Regression guards: sub-files that already 404 with no plugin fix
-	 * involved (unset() leaves no provider for core to fall back on)
-	 * ---------------------------------------------------------------- */
 
 	test( 'a removed posts sitemap sub-file still 404s', async ( {
 		request,

@@ -1,52 +1,22 @@
 /**
- * Generic filter-override mechanism for the e2e suite, backed by the
- * `dwpb_test_filter_overrides` mu-plugin fixture.
- *
- * Unlike `fixtures.ts`'s one-option-per-hook toggles, this reaches every
- * `dwpb_`/`dpwb_` filter the plugin fires — including the hooks built by
- * string concatenation inside foreach loops (e.g. `'dwpb_redirect_' .
- * $filtername`, `"dwpb_disable_{$metabox_id}"`) that never appear as string
- * literals and so can never get a bespoke toggle. A spec supplies a map of
- * hook name to override spec, JSON-encoded into a single `string`-typed
- * option rather than a nested object/array setting: WordPress 5.9 (in the CI
- * matrix) doesn't reliably validate/save nested-object REST settings
- * schemas, where a JSON string round-trips on every supported version.
- *
- * Kept separate from `fixtures.ts` because the two don't share a shape:
- * `FIXTURE_TOGGLES` is a fixed set of boolean/integer options with a known
- * "off" value each, while this is one option holding an open-ended map with
- * its own reset semantics (clear the whole map, not toggle it off).
- *
- * @see tests/e2e/fixtures/dwpb-test-filters.php
+ * Reaches every filter the plugin fires, including those with names built at
+ * runtime. Stored as one JSON string, because WordPress 5.9 doesn't reliably
+ * save nested objects through REST settings.
  */
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Option name of the JSON-encoded override map.
- */
 export const FILTER_OVERRIDES_OPTION = 'dwpb_test_filter_overrides';
 
-/**
- * A JSON-serializable value: anything `JSON.stringify()` round-trips.
- */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [ key: string ]: JsonValue };
 
-/** Return `set` verbatim, in place of the filter's incoming (first) argument. */
 export interface SetFilterOverride {
 	set: JsonValue;
 }
 
-/** `array_merge()` `append` onto the incoming array value. */
 export interface AppendFilterOverride {
 	append: JsonValue[];
 }
 
-/**
- * One entry of the override map: a bare scalar the filter returns verbatim,
- * or one of the two object forms the mu-plugin fixture understands.
- *
- * @see tests/e2e/fixtures/dwpb-test-filters.php
- */
 export type FilterOverrideValue =
 	| boolean
 	| number
@@ -55,23 +25,12 @@ export type FilterOverrideValue =
 	| AppendFilterOverride;
 
 /**
- * Map of hook name to override spec. Keys must start with `dwpb_` or the
- * plugin's own `dpwb_` typo-prefix (see `"dpwb_create_user_{$post_type}_column"`
- * in class-disable-blog-admin.php) — the fixture silently skips anything
- * else, so this can't become an arbitrary-hook injection surface.
+ * The fixture skips any hook without a `dwpb_` or `dpwb_` prefix. The plugin
+ * really does use both spellings.
  */
 export type FilterOverrides = Record< string, FilterOverrideValue >;
 
-/**
- * Set one or more filter overrides, via a single `PUT /wp/v2/settings`.
- *
- * Replaces the whole map rather than merging onto whatever's already
- * stored — the fixture always re-decodes the option from scratch, so pass
- * every entry a test needs in one call.
- *
- * @param requestUtils Admin request utils.
- * @param overrides    Map of hook name to override spec.
- */
+/** Replaces the whole map, so pass every override a test needs in one call. */
 export async function setFilterOverrides(
 	requestUtils: RequestUtils,
 	overrides: FilterOverrides
@@ -83,11 +42,6 @@ export async function setFilterOverrides(
 	} );
 }
 
-/**
- * Clear every filter override.
- *
- * @param requestUtils Admin request utils.
- */
 export async function resetFilterOverrides( requestUtils: RequestUtils ): Promise< void > {
 	await requestUtils.rest( {
 		method: 'PUT',

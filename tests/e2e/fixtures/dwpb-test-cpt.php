@@ -1,25 +1,8 @@
 <?php
 /**
- * E2E mu-plugin fixture: register a public custom post type ('news') that
- * uses the built-in 'category' and 'post_tag' taxonomies, for the Playwright
- * suite.
- *
- * TOGGLE: `dwpb_test_cpt_enabled` (boolean, default false), a `show_in_rest`
- * option so a spec can flip it via `PUT /wp-json/wp/v2/settings`.
- *
- * Most of the plugin's filters gate on "is any post type OTHER than 'post'
- * using this taxonomy/feature?", unreachable in a stock install. This toggle
- * supplies that second post type, unlocking archive un-redirection, REST
- * routes/admin menus, sitemap entries, and XML-RPC methods gated on it.
- *
- * Registered on `init` priority 10, strictly before
- * `Disable_Blog_Admin::modify_post_type_arguments()` /
- * `::modify_taxonomies_arguments()` (both priority 25), so the plugin's own
- * taxonomy stripping sees 'news' already registered.
- *
- * A spec that switches this on must call `flushRewrites()` afterwards (and
- * again after switching off) — WordPress only regenerates rewrite rules when
- * the cached `rewrite_rules` option is empty.
+ * Registers a second post type that uses categories and tags, which switches on
+ * the parts of the plugin that depend on one. Call `flushRewrites()` after
+ * switching it on or off.
  *
  * @package Disable_Blog\TestFixtures
  */
@@ -31,15 +14,9 @@ if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }
 
-// No function_exists() guard here: PHP hoists these top-level function
-// declarations, so the guard would always be true and skip the
-// add_action()/add_filter() calls below, silently unregistering every hook.
+// No function_exists() guard: PHP hoists these functions, so it would always be
+// true and skip the hooks below.
 
-/**
- * Register the `dwpb_test_cpt_enabled` toggle option.
- *
- * @return void
- */
 function dwpb_test_cpt_register_settings() {
 
 	register_setting(
@@ -56,12 +33,7 @@ function dwpb_test_cpt_register_settings() {
 add_action( 'init', 'dwpb_test_cpt_register_settings' );
 
 /**
- * Register the 'news' post type when the fixture is switched on.
- *
- * Priority 10 -- see the file docblock for why this must run before the
- * plugin's own priority-25 taxonomy/post-type hooks.
- *
- * @return void
+ * Priority 10, before the plugin changes post types and taxonomies at 25.
  */
 function dwpb_test_cpt_register_post_type() {
 

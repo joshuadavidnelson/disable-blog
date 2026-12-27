@@ -1,8 +1,5 @@
 <?php
 /**
- * Tests for Disable_Blog_Admin::redirect_admin_pages(), its is_admin_page() gate, and each
- * individual redirect_admin_* delegate method.
- *
  * @package DisableBlog
  */
 
@@ -22,15 +19,11 @@ require_once __DIR__ . '/Support/fixtures/class-admin-functions-double.php';
 class AdminRedirectsTest extends TestCase {
 
 	/**
-	 * The global $pagenow as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_pagenow;
 
 	/**
-	 * The superglobal $_GET as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var array
 	 */
 	private $original_get;
@@ -40,8 +33,7 @@ class AdminRedirectsTest extends TestCase {
 
 		global $pagenow;
 		$this->original_pagenow = $pagenow ?? null;
-		// A null $pagenow is indistinguishable from an unset one to isset(), which is all
-		// redirect_admin_pages()'s first guard and is_admin_page() ever check it with.
+		// A null value counts as unset to the plugin's isset() check.
 		$pagenow = null;
 
 		$this->original_get = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -57,43 +49,17 @@ class AdminRedirectsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Stubs get_current_screen() (null, so the multisite guard's is_callable() check is
-	 * false), is_multisite() (false, so the guard's first condition is false) and
-	 * admin_url( 'index.php' ) (the unconditional $dashboard_url computed right after both
-	 * guards) -- everything redirect_admin_pages() needs before it reaches the dispatch loop.
-	 *
-	 * @param string $dashboard_url The url admin_url( 'index.php' ) should return.
-	 * @return void
-	 */
 	private function stub_dashboard_guards_pass( $dashboard_url ) {
 		WP_Mock::userFunction( 'get_current_screen' )->andReturn( null );
 		WP_Mock::userFunction( 'is_multisite' )->andReturn( false );
 		WP_Mock::userFunction( 'admin_url' )->with( 'index.php' )->andReturn( $dashboard_url );
 	}
 
-	/**
-	 * Stubs the two filters redirect_admin_pages() applies, in order, after the dispatch loop
-	 * computes $redirect_url: dwpb_admin_redirect_url (passthrough) and dwpb_redirect_admin
-	 * (unfiltered true, so the redirect isn't skipped) -- so $redirect_url reaches
-	 * $functions->redirect() unmodified by either.
-	 *
-	 * @param string $redirect_url The url expected to reach redirect() unmodified.
-	 * @return void
-	 */
 	private function stub_final_filters_passthrough( $redirect_url ) {
 		WP_Mock::onFilter( 'dwpb_admin_redirect_url' )->with( $redirect_url )->reply( $redirect_url );
 		WP_Mock::onFilter( 'dwpb_redirect_admin' )->with( true, $redirect_url )->reply( true );
 	}
 
-	/**
-	 * redirect_admin_pages()
-	 */
-
-	/**
-	 * The `! isset( $pagenow )` guard is the very first thing the method checks, so nothing
-	 * else may be stubbed here -- an unexpected call to an un-mocked WP function fatals.
-	 */
 	public function test_redirect_admin_pages_returns_early_when_pagenow_not_set() {
 		$functions = new Disable_Blog_Admin_Functions_Double();
 		$admin     = $this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions );
@@ -103,12 +69,9 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * On multisite, a network-admin screen must bail before the dispatch loop even starts.
-	 */
 	public function test_redirect_admin_pages_returns_early_on_multisite_network_admin_screen() {
 		global $pagenow;
-		$pagenow = 'post.php'; // Passes guard 1; must never be reached beyond guard 2.
+		$pagenow = 'post.php';
 
 		$screen = Mockery::mock();
 		$screen->shouldReceive( 'in_admin' )->once()->with( 'network' )->andReturn( true );
@@ -124,13 +87,9 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * is_multisite() alone must not be enough to bail -- $screen->in_admin( 'network' )
-	 * returning false must let execution continue into the dispatch loop.
-	 */
 	public function test_redirect_admin_pages_continues_past_guard_when_screen_not_on_network_admin() {
 		global $pagenow;
-		$pagenow = 'unrelated-page.php'; // Matches no admin_redirects slug.
+		$pagenow = 'unrelated-page.php';
 
 		$screen = Mockery::mock();
 		$screen->shouldReceive( 'in_admin' )->once()->with( 'network' )->andReturn( false );
@@ -151,10 +110,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * When $pagenow doesn't match any of the nine admin_redirects slugs, the loop never
-	 * finds a match, $redirect_url stays false, and no redirect happens.
-	 */
 	public function test_redirect_admin_pages_does_nothing_when_pagenow_matches_no_slug() {
 		global $pagenow;
 		$pagenow = 'unrelated-page.php';
@@ -173,15 +128,13 @@ class AdminRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * A matching page whose redirect function returns false must not end the loop. With
-	 * is_admin_page() forced to match every slug, redirect_admin_post() returns false and
-	 * redirect_admin_edit() returns a url, so that url reaching redirect() proves the loop
-	 * moved on from 'post' to 'edit'.
+	 * With every slug matching, redirect_admin_post() returns false and
+	 * redirect_admin_edit() a url. That url reaching redirect() shows that the loop
+	 * moved on.
 	 */
 	public function test_redirect_admin_pages_continues_past_slug_when_redirect_function_returns_false() {
 		global $pagenow;
-		// The value doesn't matter to is_admin_page() here (it's mocked to always match),
-		// but it must be a real string to pass the `! isset( $pagenow )` guard.
+		// Any string will do, since is_admin_page() is mocked to match.
 		$pagenow = 'post.php';
 
 		$dashboard_url = 'https://example.test/wp-admin/index.php';
@@ -189,10 +142,8 @@ class AdminRedirectsTest extends TestCase {
 		$this->stub_dashboard_guards_pass( $dashboard_url );
 		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
 
-		// $_GET['post'] is deliberately left unset, so redirect_admin_post() short-
-		// circuits to false without needing get_post_type() stubbed.
-		// $_GET['post_type'] is also left unset, so redirect_admin_edit() takes its
-		// url-returning branch on the very next iteration.
+		// With no post id or post type in the request, only the posts list has a url to
+		// redirect to.
 		WP_Mock::userFunction( 'admin_url' )->with( 'edit.php?post_type=page' )->andReturn( $edit_url );
 		WP_Mock::userFunction( 'esc_url_raw' )->with( false )->andReturn( '' );
 		WP_Mock::userFunction( 'esc_url_raw' )->with( $edit_url )->andReturn( $edit_url );
@@ -212,10 +163,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array( $edit_url ), $functions->redirect_calls );
 	}
 
-	/**
-	 * dwpb_admin_redirect_url is a global override applied after the per-page filter and
-	 * after the loop, so it must win over the per-page filtered value.
-	 */
 	public function test_redirect_admin_pages_dwpb_admin_redirect_url_filter_overrides_final_url() {
 		global $pagenow;
 		$pagenow = 'edit.php';
@@ -241,10 +188,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array( $global_override_url ), $functions->redirect_calls );
 	}
 
-	/**
-	 * dwpb_redirect_admin toggle: false disables the redirect entirely, even though a slug
-	 * matched and a redirect url was computed.
-	 */
 	public function test_redirect_admin_pages_dwpb_redirect_admin_false_skips_redirect_entirely() {
 		global $pagenow;
 		$pagenow = 'edit.php';
@@ -269,11 +212,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * Screens that redirect to another admin screen, and where to.
-	 *
-	 * @return array<string, array>
-	 */
 	public function data_screens() {
 		return array(
 			'posts list'       => array( 'edit.php', 'dwpb_redirect_admin_edit', 'edit.php?post_type=page' ),
@@ -306,11 +244,6 @@ class AdminRedirectsTest extends TestCase {
 		}
 	}
 
-	/**
-	 * Screens whose redirect method returns true instead of a url.
-	 *
-	 * @return array[]
-	 */
 	public function data_screens_redirected_without_a_url() {
 		return array(
 			'post.php'               => array( 'post', array( 'post' => 5 ) ),
@@ -321,14 +254,11 @@ class AdminRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * In 0.5.6, esc_url_raw( true ) turns the method's `true` into 'http://1', so that is what
-	 * the filters and redirect() receive rather than the dashboard url. wp_safe_redirect()
-	 * rejects it and falls back to wp-admin.
+	 * esc_url_raw( true ) turns the method's `true` into 'http://1', so that is
+	 * what the filters and redirect() receive. wp_safe_redirect() rejects it and
+	 * falls back to wp-admin.
 	 *
 	 * @dataProvider data_screens_redirected_without_a_url
-	 *
-	 * @param string $slug The admin page slug.
-	 * @param array  $get  The $_GET values for the request.
 	 */
 	public function test_redirect_admin_pages_redirects_screens_whose_method_returns_true( $slug, array $get ) {
 		global $pagenow;
@@ -353,9 +283,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array( 'http://1' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * @return array<string, array>
-	 */
 	public function data_is_admin_page() {
 		return array(
 			'front end'            => array( false, 'post.php', false ),
@@ -379,11 +306,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( $expected, $admin->is_admin_page( 'post' ) );
 	}
 
-	/**
-	 * What each redirect method returns for a request: true, false or an admin path.
-	 *
-	 * @return array<string, array>
-	 */
 	public function data_redirect_methods() {
 		return array(
 			'editing a post'             => array( 'redirect_admin_post', array( 'post' => 5 ), true ),
@@ -421,9 +343,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( $expected, $admin->$method() );
 	}
 
-	/**
-	 * The Comments and Discussion screens redirect only if no other post type supports comments.
-	 */
 	public function test_comment_screens_redirect_when_no_other_post_type_supports_comments() {
 		$this->stub_feature_cache_hit( 'comments', false );
 
@@ -441,10 +360,6 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertFalse( $admin->redirect_admin_edit_comments() );
 		$this->assertFalse( $admin->redirect_admin_options_discussion() );
 	}
-
-	/**
-	 * redirect_admin_options_writing()
-	 */
 
 	public function test_redirect_admin_options_writing_redirects_when_writing_options_removed() {
 		$url = 'https://example.test/wp-admin/options-general.php';
