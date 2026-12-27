@@ -385,6 +385,8 @@ class AdminCommentsTest extends TestCase {
 
 		$result = $admin->filter_wp_count_comments( new stdClass(), 0 );
 
+		// wp_count_comments() callers read properties, so this has to be an object.
+		$this->assertInstanceOf( stdClass::class, $result );
 		$this->assertSame( $expected, (array) $result );
 	}
 

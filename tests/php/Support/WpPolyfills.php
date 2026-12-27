@@ -54,7 +54,7 @@ function wp_parse_str( $string, &$array ) {
  * when the array is empty and the callback would never be invoked. A per-test
  * WP_Mock::userFunction() stub only declares it once that test has run, which would
  * make every test reaching get_allowed_query_vars() depend on execution order.
- * Patchwork still intercepts this declaration, so tests can override it as usual.
+ * Tests run this real implementation; WP_Mock::userFunction() can't override it.
  *
  * @param string $key The key to sanitize.
  * @return string

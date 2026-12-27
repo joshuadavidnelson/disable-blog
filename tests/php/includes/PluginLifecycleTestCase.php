@@ -427,6 +427,53 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		$this->assertTrue( $flush_called );
 	}
 
+	/**
+	 * The request WordPress really sends: 'plugin' is the plugin file, which never equals the
+	 * 'disable-blog' slug validate_request() compares it with, so every activation and
+	 * deactivation from the Plugins screen goes through check_admin_referer().
+	 */
+	public function test_public_static_method_runs_cleanup_after_referer_check_passes_for_a_plugins_screen_request() {
+		$_REQUEST = array(
+			'_wpnonce' => 'nonce-value',
+			'action'   => $this->single_action_value(),
+			'plugin'   => 'disable-blog/disable-blog.php',
+		);
+
+		$nonce_action = $this->single_nonce_action_prefix() . 'disable-blog/disable-blog.php';
+		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'nonce-value', $nonce_action )->andReturn( 1 );
+		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( $nonce_action )->andReturn( 1 );
+
+		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
+		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
+
+		$this->invoke_lifecycle_method();
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * The bulk version of the request above.
+	 */
+	public function test_public_static_method_runs_cleanup_after_referer_check_passes_for_a_bulk_request() {
+		$_REQUEST = array(
+			'_wpnonce' => 'nonce-value',
+			'action'   => $this->bulk_action_value(),
+			'checked'  => array( 'disable-blog/disable-blog.php' ),
+		);
+
+		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'nonce-value', 'bulk-plugins' )->andReturn( 1 );
+		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( 'bulk-plugins' )->andReturn( 1 );
+
+		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
+		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
+
+		$this->invoke_lifecycle_method();
+
+		$this->addToAssertionCount( 1 );
+	}
+
 	public function test_public_static_method_skips_referer_check_and_runs_cleanup_when_fully_validated() {
 		$_REQUEST = array(
 			'_wpnonce' => 'nonce-value',

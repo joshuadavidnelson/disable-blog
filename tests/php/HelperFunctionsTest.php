@@ -132,9 +132,19 @@ class HelperFunctionsTest extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_set' )
 			->once()
-			->with( 'post-types-supporting-comments', false, 'post-types-by-feature' );
+			// Compared strictly: Mockery's default matching treats an empty array as false.
+			->with( 'post-types-supporting-comments', Mockery::isSame( false ), 'post-types-by-feature' );
 
-		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )->with( false, array() )->reply( false );
+		// Returned as received, because onFilter()->with( false ) also matches an empty array.
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )
+			->with( false, array() )
+			->reply(
+				new WP_Mock\InvokedFilterValue(
+					function ( $post_types ) {
+						return $post_types;
+					}
+				)
+			);
 
 		$result = dwpb_post_types_with_feature( $feature );
 

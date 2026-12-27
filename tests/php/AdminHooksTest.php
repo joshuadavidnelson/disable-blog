@@ -380,7 +380,7 @@ class AdminHooksTest extends TestCase {
 	 * filter_widget_removal()
 	 */
 
-	public function test_filter_widget_removal_hides_categories_widget_when_category_used_elsewhere() {
+	public function test_filter_widget_removal_keeps_categories_widget_when_category_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', array( 'book' ) );
 
@@ -389,7 +389,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Categories' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_categories_widget_when_category_not_used_elsewhere() {
+	public function test_filter_widget_removal_removes_categories_widget_when_category_not_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', false );
 
@@ -398,7 +398,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Categories' ) );
 	}
 
-	public function test_filter_widget_removal_hides_recent_comments_widget_when_another_post_type_supports_comments() {
+	public function test_filter_widget_removal_keeps_recent_comments_widget_when_another_post_type_supports_comments() {
 		$this->stub_feature_cache_hit( 'comments', array( 'book' ) );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -406,7 +406,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Recent_Comments' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_recent_comments_widget_when_no_other_post_type_supports_comments() {
+	public function test_filter_widget_removal_removes_recent_comments_widget_when_no_other_post_type_supports_comments() {
 		$this->stub_feature_cache_hit( 'comments', false );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -414,7 +414,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Recent_Comments' ) );
 	}
 
-	public function test_filter_widget_removal_hides_tag_cloud_widget_when_post_tag_used_elsewhere() {
+	public function test_filter_widget_removal_keeps_tag_cloud_widget_when_post_tag_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
 
@@ -423,7 +423,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Tag_Cloud' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_tag_cloud_widget_when_post_tag_not_used_elsewhere() {
+	public function test_filter_widget_removal_removes_tag_cloud_widget_when_post_tag_not_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', false );
 

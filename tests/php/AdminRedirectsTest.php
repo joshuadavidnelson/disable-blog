@@ -481,6 +481,53 @@ class AdminRedirectsTest extends TestCase {
 	}
 
 	/**
+	 * Screens whose redirect method returns true instead of a url.
+	 *
+	 * @return array[]
+	 */
+	public function data_screens_redirected_without_a_url() {
+		return array(
+			'post.php'               => array( 'post', array( 'post' => 5 ) ),
+			'edit-tags.php'          => array( 'edit-tags', array( 'taxonomy' => 'post_tag' ) ),
+			'edit-comments.php'      => array( 'edit-comments', array() ),
+			'options-discussion.php' => array( 'options-discussion', array() ),
+		);
+	}
+
+	/**
+	 * In 0.5.6, esc_url_raw( true ) turns the method's `true` into 'http://1', so that is what
+	 * the filters and redirect() receive rather than the dashboard url. wp_safe_redirect()
+	 * rejects it and falls back to wp-admin.
+	 *
+	 * @dataProvider data_screens_redirected_without_a_url
+	 *
+	 * @param string $slug The admin page slug.
+	 * @param array  $get  The $_GET values for the request.
+	 */
+	public function test_redirect_admin_pages_redirects_screens_whose_method_returns_true( $slug, array $get ) {
+		global $pagenow;
+		$pagenow = $slug . '.php';
+		$_GET    = $get;
+
+		$this->stub_dashboard_guards_pass( 'https://example.test/wp-admin/index.php' );
+		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
+		WP_Mock::userFunction( 'get_post_type' )->with( 5 )->andReturn( 'post' );
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( 'post_tag', false );
+		$this->stub_feature_cache_hit( 'comments', false );
+		WP_Mock::userFunction( 'esc_url_raw' )->with( true )->andReturn( 'http://1' );
+		WP_Mock::onFilter( 'dwpb_redirect_admin_' . str_replace( '-', '_', $slug ) )->with( 'http://1' )->reply( 'http://1' );
+		$this->stub_final_filters_passthrough( 'http://1' );
+
+		$functions = new Disable_Blog_Admin_Functions_Double();
+		$admin     = $this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions );
+
+		$admin->redirect_admin_pages();
+
+		$this->assertSame( array( 'http://1' ), $functions->redirect_calls );
+	}
+
+	/**
 	 * is_admin_page()
 	 */
 
