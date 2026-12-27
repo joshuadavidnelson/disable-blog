@@ -1,10 +1,3 @@
-/**
- * Files or updates the core-compat issue for one leg of core-compat.yml.
- *
- * Env: FULL_VERSION (the version wp-env reported; empty when the environment
- * failed), MATRIX_WP, ENV_OUTCOME, SNAPSHOT, SUITE, DEBUGLOG, RUN_URL and
- * GH_TOKEN for the gh CLI. Reads artifacts/surface-diff.md when present.
- */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { posix } from 'node:path';
@@ -17,20 +10,18 @@ export const LABEL_DESCRIPTION = 'A WordPress release changed something Disable 
 export const REPORT_PATH = 'artifacts/surface-diff.md';
 export const TRUNK_VERSION_URL =
 	'https://raw.githubusercontent.com/WordPress/WordPress/master/wp-includes/version.php';
-// GitHub caps an issue body at 65536 characters.
+// GitHub's limit is 65536.
 export const BODY_LIMIT = 65000;
 export const TRUNCATION_NOTE = '_Report truncated; see the run artifact for the full diff._';
 
 /**
- * Drops the nightly build number (7.3-alpha-61234 becomes 7.3-alpha,
- * 7.2-RC2-65716 becomes 7.2-RC2) so one issue tracks a target from week to
- * week. Anything else is returned unchanged.
+ * Drops the nightly build number, so that one issue follows a version from week
+ * to week.
  */
 export function normalizeVersion( version: string ): string {
 	return version.replace( /^([0-9]+\.[0-9]+(\.[0-9]+)?-[A-Za-z]+[0-9]*)-[0-9]+$/, '$1' );
 }
 
-/** X.Y[-tag] from a core zip URL or file name, or the input as-is. */
 export function versionFromWp( wp: string ): string {
 	let name = posix.basename( wp );
 	if ( name.startsWith( 'wordpress-' ) ) {
@@ -42,21 +33,18 @@ export function versionFromWp( wp: string ): string {
 	return name;
 }
 
-/** The $wp_version value from a wp-includes/version.php source, or ''. */
 export function parseVersionPhp( source: string ): string {
 	const match = /^\$wp_version = '([^'\n]+)';/m.exec( source );
 	return match ? match[ 1 ] : '';
 }
 
-/** Only a failed environment on master needs trunk's version for the title. */
 export function needsTrunkVersion( fullVersion: string, matrixWp: string ): boolean {
 	return fullVersion === '' && matrixWp === 'master';
 }
 
 /**
- * The version in the issue title. Without a running site it comes from the
- * matrix value, and a branch name has no version, so master uses trunk's
- * version.php when that could be read.
+ * Without a running site the version comes from the matrix. `master` names no
+ * version, so its version.php is read.
  */
 export function targetVersion( fullVersion: string, matrixWp: string, trunkVersion = '' ): string {
 	if ( fullVersion !== '' ) {
@@ -93,11 +81,7 @@ export function bodyHead( info: RunInfo ): string {
 	);
 }
 
-/**
- * The head plus the surface report, truncated to fit under `limit`. Lengths
- * count code points. Trailing newlines in the report are dropped and one is
- * added back. A null report (no file, or an empty one) leaves just the head.
- */
+/** Counts code points, as GitHub's limit does. */
 export function buildIssueBody( head: string, report: string | null, limit = BODY_LIMIT ): string {
 	if ( report === null ) {
 		return head;
@@ -111,7 +95,6 @@ export function buildIssueBody( head: string, report: string | null, limit = BOD
 	return `${ head }${ text }\n`;
 }
 
-/** The number of the first issue with exactly this title, from gh's JSON. */
 export function findIssue( issuesJson: string, title: string ): number | null {
 	const issues = JSON.parse( issuesJson ) as Array<{ number?: number; title?: string }>;
 	return issues.find( ( issue ) => issue.title === title )?.number ?? null;
@@ -122,7 +105,7 @@ export interface RunOptions {
 	quiet?: boolean;
 }
 
-/** Runs a command and returns its stdout; throws when it exits non-zero. */
+/** Throws when the command exits non-zero. */
 export type Runner = ( command: string, args: string[], options?: RunOptions ) => string;
 
 export interface Deps {
@@ -133,7 +116,6 @@ export interface Deps {
 	log: ( text: string ) => void;
 }
 
-/** Trunk's version, or '' when it cannot be fetched or parsed. */
 export async function fetchTrunkVersion( fetchFn: typeof fetch ): Promise<string> {
 	try {
 		const response = await fetchFn( TRUNK_VERSION_URL );

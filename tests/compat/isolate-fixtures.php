@@ -1,24 +1,15 @@
 <?php
 /**
- * Force every e2e fixture toggle off for the surface dump's request.
+ * Switches every test fixture off while the core surface is dumped.
  *
- * Loaded through `wp --require=<this file>`, which runs before WordPress and
- * its must-use plugins load. `--skip-plugins` does not skip must-use plugins,
- * and the fixtures read their toggles while loading or on `init`, so the
- * overrides have to exist before WordPress starts. WordPress turns a
- * pre-populated `$wp_filter` into hooks when `plugin.php` loads.
- *
- * The toggle names come from the `register_setting()` calls in the fixtures,
- * so a new toggle is covered without editing this file.
+ * Must-use plugins load even with `--skip-plugins`, and they read their options
+ * as they load. So this runs before WordPress, through `wp --require`, and
+ * WordPress turns the entries in `$wp_filter` into filters when it starts. The
+ * option names are read from the fixtures, so a new one is covered.
  *
  * @package Disable_Blog
  */
 
-/**
- * The fixture toggle options registered in `tests/e2e/fixtures/`.
- *
- * @return string[]
- */
 function dwpb_compat_fixture_options() {
 	$options = array();
 	foreach ( (array) glob( dirname( __DIR__ ) . '/e2e/fixtures/*.php' ) as $file ) {
@@ -31,12 +22,6 @@ function dwpb_compat_fixture_options() {
 	return array_values( array_unique( $options ) );
 }
 
-/**
- * The value every fixture toggle reads during the dump: empty, which each
- * fixture treats as off.
- *
- * @return string
- */
 function dwpb_compat_fixture_off() {
 	return '';
 }

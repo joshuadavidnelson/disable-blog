@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 
 /**
- * Core surface snapshot: dump the parts of WordPress core Disable Blog
- * depends on, and diff them against the committed baseline.
+ * Compares the parts of WordPress core that Disable Blog depends on with a
+ * saved baseline.
  *
  * Usage:
- *   node tests/compat/surface.js dump    Print the current surface.
- *   node tests/compat/surface.js check   Diff against the baseline, write
- *                                        artifacts/surface-diff.md, exit 1 on any change.
- *   node tests/compat/surface.js update  Overwrite the baseline with the current surface.
+ *   node tests/compat/surface.js dump     Print the current surface.
+ *   node tests/compat/surface.js check    Write the differences to artifacts/surface-diff.md; exit 1 if there are any.
+ *   node tests/compat/surface.js update   Overwrite the baseline.
  */
 
 const fs = require( 'node:fs' );
@@ -37,8 +36,7 @@ const REPORT_PATH = path.join( REPO_ROOT, 'artifacts', 'surface-diff.md' );
  */
 
 /**
- * Parse the JSON printed between the dump's marker lines, ignoring
- * whatever wp-env prints around it.
+ * wp-env prints its own lines around the output.
  *
  * @param {string} stdout
  * @return {Record<string, unknown>}
@@ -73,8 +71,7 @@ function entryKey( value ) {
 }
 
 /**
- * Flatten one section into leaf keys. List entries become `prefix: entry`,
- * object keys nest as `outer.inner`, and scalars keep their value.
+ * List entries become `prefix: entry` and object keys `outer.inner`.
  *
  * @param {unknown}           value
  * @param {string}            prefix
@@ -99,8 +96,6 @@ function flatten( value, prefix = '', leaves = new Map() ) {
 }
 
 /**
- * List every difference between two surfaces, sorted by section then key.
- *
  * @param {Record<string, unknown>} baseline
  * @param {Record<string, unknown>} current
  * @return {Change[]}
@@ -156,8 +151,6 @@ function diffSurface( baseline, current ) {
 }
 
 /**
- * Render the changes as markdown, grouped by section.
- *
  * @param {Change[]} changes
  * @param {string}   baselineVersion
  * @param {string}   currentVersion
@@ -203,7 +196,7 @@ function renderReport( changes, baselineVersion, currentVersion ) {
 }
 
 /**
- * Render a check that could not compare, so a stale report is never left behind.
+ * Replaces the report of an earlier run, which would otherwise look current.
  *
  * @param {unknown} error
  * @return {string}
@@ -223,7 +216,7 @@ function renderFailure( error ) {
 }
 
 /**
- * Recursively sort object keys so the JSON is stable to diff and review.
+ * Keeps the diff of the baseline readable.
  *
  * @param {unknown} value
  * @return {unknown}
@@ -243,8 +236,7 @@ function sortKeys( value ) {
 }
 
 /**
- * The container path of the plugin checkout: the mapping wp-env gives the
- * repository root, or the checkout's basename when nothing maps it.
+ * wp-env uses the folder's name when nothing maps the repository.
  *
  * @return {string}
  */
@@ -274,8 +266,6 @@ function pluginContainerPath() {
 }
 
 /**
- * Run the dump inside the tests site with plugins and fixtures off.
- *
  * @return {Record<string, unknown>}
  */
 function dump() {

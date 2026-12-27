@@ -1,18 +1,6 @@
-/**
- * The `dwpb_remove_options_writing` filter (shipped default: `false`), via
- * `setFilterOverrides()`. Once true, `remove_writing_options()` redirects
- * `options-writing.php` to `options-general.php` and drops it from the
- * Settings submenu.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig } from '../../config/seed';
 import { adminUrl, menuLink, MENU_SETTINGS } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';

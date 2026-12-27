@@ -105,7 +105,7 @@ test( 'buildIssueBody appends the report with one trailing newline', () => {
 
 test( 'buildIssueBody truncates by code point to fit the limit', () => {
 	const head = 'Héad\n\n';
-	// Room is limit - 6 code points in the head - 100.
+	// The report's room: the limit, less the head's 6 characters and 100 to spare.
 	const fits = 'é'.repeat( 194 );
 	assert.equal( buildIssueBody( head, fits, 300 ), `${ head }${ fits }\n` );
 	assert.equal(

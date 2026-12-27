@@ -1,21 +1,6 @@
-/**
- * Author archives and the users sitemap at default state. Both are gated by
- * `dwpb_disable_author_archives`, which defaults to `false`, so archives
- * render normally — `redirects.spec.ts` already covers the (non-)redirect;
- * this spec covers content rendering and the sitemap. The `users` sitemap
- * provider is independently gated by `dwpb_author_archive_post_types` (empty
- * by default), so it's absent even though the archive page itself renders —
- * not a contradiction, just two separately-gated checks.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -29,8 +14,7 @@ test.describe( 'frontend: author archives (default state)', () => {
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// No author param: requestUtils authenticates as the wp-env admin
-		// ('admin'), which post creation defaults post_author to.
+		// Written by the API user, admin.
 		seededPost = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'author archive post' ),
 		} );
@@ -57,8 +41,7 @@ test.describe( 'frontend: author archives (default state)', () => {
 
 		expect( body ).not.toContain( 'wp-sitemap-users-1.xml' );
 
-		// Confirms the sitemap index itself rendered, so the missing users
-		// entry above is a targeted removal, not a broken document.
+		// Shows that the sitemap rendered.
 		expect( body ).toContain( 'wp-sitemap-posts-page-1.xml' );
 	} );
 } );

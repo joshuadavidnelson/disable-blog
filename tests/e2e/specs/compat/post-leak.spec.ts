@@ -1,31 +1,18 @@
 /**
- * Post leak crawl. Seeds a published post whose title, content, slug, terms
- * and comments carry a unique marker, then requests every surface a visitor
- * or an administrator can reach and fails on any body that contains it.
+ * Requests everything a visitor or an administrator can reach and fails when a
+ * response contains the seeded post's marker. REST routes come from the site
+ * itself, so one that core adds is covered at once.
  *
- * REST routes come from the live index, so a route core adds is crawled the
- * day it ships. A page with its own marker and the same comments is the
- * control: the crawl has to find it, or a quiet crawl proves nothing.
- *
- * Accepted leaks live in `tests/compat/leak-allowlist.json`. An entry that
- * no longer matches a hit fails the last test.
+ * The crawl must also find a page with its own marker, or an empty result would
+ * prove nothing. Accepted leaks are in `tests/compat/leak-allowlist.json`.
  */
 
-/**
- * External dependencies
- */
 import { request as playwrightRequest } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { createContentTracker } from '../../config/content-tracker';
 import { FIXTURE_TOGGLES, resetFixtures, setFixtures } from '../../config/fixtures';
 import { deletePosts, flushRewrites, seedPost, uniqueTitle } from '../../config/seed';
@@ -55,11 +42,6 @@ import type { AllowEntry, Hit, Probe } from '../../config/leak';
 
 const allow = allowlist as AllowEntry[];
 
-/**
- * One line per leak: where, who, and what the response showed.
- *
- * @param hit Leaked hit.
- */
 const describeHit = ( hit: Hit ): string =>
 	`${ hit.surface } ${ hit.actor } ${ hit.method } ${ hit.url } (${ hit.status })${ hit.excerpt ? ` … ${ hit.excerpt }` : '' }`;
 
@@ -73,12 +55,11 @@ interface SeededTarget {
 	noteId?: number;
 }
 
-// Dates no other content uses, so a calendar or date archive link to the
-// post's month can only come from the post.
+// No other content uses this month, so a link to it can only come from the
+// post.
 const POST_DATE = '2001-02-03 04:05:06';
 const PAGE_DATE = '2002-03-04 05:06:07';
 
-// Posts the Latest Posts block shows when it sets no count.
 const LATEST_POSTS_DEFAULT = 5;
 
 test.describe.configure( { mode: 'serial' } );
@@ -99,15 +80,6 @@ test.describe( 'compat: post leak crawl', () => {
 	let calendarPage: SeededPost;
 	let xmlrpcReaders: string[];
 
-	/**
-	 * Seed an approved and a pending discussion comment and a custom-type
-	 * comment on a target, plus a note and a reaction on that note where core
-	 * supports them.
-	 *
-	 * @param requestUtils Admin request utils.
-	 * @param post         Parent post or page.
-	 * @param marker       Marker each comment carries.
-	 */
 	async function seedComments(
 		requestUtils: RequestUtils,
 		post: SeededPost,
@@ -166,8 +138,8 @@ test.describe( 'compat: post leak crawl', () => {
 
 		const me = await requestUtils.rest< { id: number } >( { path: '/wp/v2/users/me' } );
 
-		// The post's author publishes nothing else, so any user listing that
-		// names them gives the post away.
+		// Publishes nothing else, so a user list that names this author gives the post
+		// away.
 		const users = await requestUtils.rest< { id: number; slug: string }[] >( {
 			path: '/wp/v2/users',
 			params: { search: ROLE_USERS.author.username },
@@ -178,8 +150,8 @@ test.describe( 'compat: post leak crawl', () => {
 			throw new Error( `No ${ ROLE_USERS.author.username } user; the auth project creates it.` );
 		}
 
-		// Feeds and the Latest Posts block show only the newest items, so the
-		// old target post reaches them only while the site has few posts.
+		// Feeds and the Latest Posts block show only the newest items, so they show
+		// this old post only while the site has few.
 		const sizes = JSON.parse(
 			await wpCliOk( [
 				'eval',
@@ -247,8 +219,8 @@ test.describe( 'compat: post leak crawl', () => {
 			content: '<!-- wp:calendar /-->',
 		} );
 
-		// `/random/` is a rewrite rule, so it reflects the current post type
-		// flags only once the rules are rebuilt.
+		// `/random/` is a rewrite rule, so it follows the post type's settings only
+		// after a flush.
 		await wpCliOk( [ 'rewrite', 'flush' ] );
 	} );
 
@@ -257,12 +229,6 @@ test.describe( 'compat: post leak crawl', () => {
 		await anon?.dispose();
 	} );
 
-	/**
-	 * Every probe that searches for one target: the discovered REST routes,
-	 * the targeted REST and ability probes, the front end and XML-RPC.
-	 *
-	 * @param seeded Target to probe for.
-	 */
 	async function probesFor( seeded: SeededTarget ): Promise< Record< 'rest' | 'front' | 'xmlrpc', Probe[] > > {
 		return {
 			rest: [
@@ -318,7 +284,7 @@ test.describe( 'compat: post leak crawl', () => {
 			);
 		}
 
-		// Logged-out requests may not filter comments by type.
+		// A visitor can't filter comments by type.
 		found( 'custom comment type list', ( url ) =>
 			url === `rest admin /wp-json/wp/v2/comments?type=${ CUSTOM_COMMENT_TYPE }&per_page=100`
 		);
@@ -351,8 +317,8 @@ test.describe( 'compat: post leak crawl', () => {
 			}
 		}
 
-		// The block renderer probes search for the post's marker, which a page
-		// never matches, so the control asserts that the routes render.
+		// A page can't show up here, because the probes search for the post's marker.
+		// This shows that the routes work.
 		for ( const block of [ 'core/latest-posts', 'core/calendar' ] ) {
 			const response = await adminFetch( requestUtils, `/wp-json/wp/v2/block-renderer/${ block }?context=edit` );
 
@@ -407,9 +373,8 @@ test.describe( 'compat: post leak crawl', () => {
 			} );
 
 			try {
-				// The author archive's random pick is limited to `post`, so the
-				// control names the type: the same redirect, a type the plugin
-				// leaves randomable.
+				// The author archive picks only from posts, so the request names a type that
+				// the plugin leaves random.
 				const hits = await runProbes(
 					( [ 'anon', 'admin' ] as const ).map( ( actor ) => ( {
 						surface: 'front',
@@ -436,8 +401,8 @@ test.describe( 'compat: post leak crawl', () => {
 		const ctx = { anon, admin: requestUtils };
 		const postCommentIds = target.commentIds.map( String );
 
-		// Reactions go first: trashing a note trashes its reactions, and
-		// restoring the note leaves them in the trash.
+		// Reactions go first, because trashing a note trashes them too and restoring it
+		// doesn't bring them back.
 		await wpCliOk( [ 'comment', 'trash', ...[ ...postCommentIds ].reverse() ] );
 		const trashed = await measureCounts( ctx );
 		await wpCliOk( [ 'comment', 'untrash', ...postCommentIds ] );
@@ -448,9 +413,7 @@ test.describe( 'compat: post leak crawl', () => {
 
 		expect( applyAllowlist( hits, allow, wp ).leaks.map( ( hit ) => `${ hit.actor } ${ hit.url }` ) ).toEqual( [] );
 
-		// Control: trashing one approved and one pending page comment moves
-		// every total that counts approved, pending or trashed comments, so the
-		// measurement can see a change on each key it compares.
+		// Shows that every total compared here can change.
 		const pageCommentIds = [ control.commentIds[ 0 ], control.pendingId ].map( String );
 
 		await wpCliOk( [ 'comment', 'trash', ...pageCommentIds ] );

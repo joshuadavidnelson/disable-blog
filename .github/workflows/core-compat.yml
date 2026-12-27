@@ -1,7 +1,6 @@
 name: "Core Compat"
 
-# schedule and workflow_dispatch run only from the default branch. The
-# pull_request trigger covers changes to this workflow and its shared action.
+# schedule and workflow_dispatch run only from the default branch.
 on:
   schedule:
   - cron: "17 6 * * 1"
@@ -80,7 +79,6 @@ jobs:
       continue-on-error: true
       run: "npm run test:e2e"
 
-    # Always, not just on failure: see e2e-playwright.yml.
     - name: "Collect the WordPress debug log"
       if: "always() && steps.env.conclusion == 'success'"
       continue-on-error: true
@@ -112,9 +110,8 @@ jobs:
         path: "artifacts/"
         retention-days: 7
 
-    # Pull requests never file issues: the check runs there to verify the
-    # workflow itself. Node is set up here too because the environment step
-    # can fail before it sets up Node.
+    # On a pull request this only tests the workflow, so it files no issue. The
+    # environment step can fail before it sets up Node.
     - name: "Setup Node.js for the issue script"
       if: "always() && github.event_name != 'pull_request' && (steps.env.conclusion == 'failure' || steps.snapshot.outcome == 'failure' || steps.suite.outcome == 'failure' || steps.debuglog.outcome == 'failure')"
       uses: "actions/setup-node@v7"

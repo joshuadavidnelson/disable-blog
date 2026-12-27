@@ -295,8 +295,6 @@ class Disable_Blog {
 	 * of the plugin.
 	 *
 	 * @since 0.4.0
-	 * @since 0.5.7 hooks disable_removed_sitemaps() on template_redirect.
-	 * @since 0.5.7 hooks remove_pingback_header_fallback() on the 'wp' action, for older WP.
 	 * @access private
 	 */
 	private function define_public_hooks() {
@@ -322,8 +320,7 @@ class Disable_Blog {
 		// Remove the X-Pingback HTTP header.
 		$this->loader->add_filter( 'wp_headers', $plugin_public, 'filter_wp_headers', 10, 1 );
 
-		// Fallback removal of the X-Pingback header for WP < 6.2, which sends it via a
-		// direct header() call after the 'wp_headers' filter above has already fired.
+		// Before WordPress 6.2 the header is sent after 'wp_headers' has run.
 		$this->loader->add_action( 'wp', $plugin_public, 'remove_pingback_header_fallback' );
 
 		// Hide Feed links.
@@ -342,8 +339,8 @@ class Disable_Blog {
 		// Conditionally remove author sitemaps, if author archives are not being supported.
 		$this->loader->add_filter( 'wp_sitemaps_add_provider', $plugin_public, 'wp_author_sitemaps', 100, 2 );
 
-		// 404 sitemap sub-file requests for providers removed entirely (e.g. users);
-		// priority 9 runs ahead of core's render_sitemaps() and redirect_public_pages() (both 10).
+		// Priority 9, before WordPress renders sitemaps and redirect_public_pages()
+		// runs, both at 10.
 		$this->loader->add_action( 'template_redirect', $plugin_public, 'disable_removed_sitemaps', 9 );
 	}
 

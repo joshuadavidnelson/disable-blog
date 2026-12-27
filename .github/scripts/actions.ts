@@ -1,10 +1,7 @@
 import { appendFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/**
- * Appends a step output to the file GitHub Actions reads after the step.
- * Values must be single-line.
- */
+/** Values must be single-line. */
 export function setOutput(
 	name: string,
 	value: string,
@@ -17,17 +14,13 @@ export function setOutput(
 	appendFileSync( file, `${ name }=${ value }\n` );
 }
 
-/**
- * True when the module at `moduleUrl` is the script node was started with,
- * so a script runs its entry point only when invoked directly, not when a
- * test imports it.
- */
+/** Keeps a script from running when a test imports it. */
 export function isMain( moduleUrl: string ): boolean {
 	const script = process.argv[ 1 ];
 	if ( ! script ) {
 		return false;
 	}
-	// import.meta.url holds the real path, so resolve symlinks such as
-	// macOS /tmp before comparing.
+	// import.meta.url holds the real path, while argv can go through a symlink such
+	// as macOS /tmp.
 	return pathToFileURL( realpathSync( script ) ).href === moduleUrl;
 }
