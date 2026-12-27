@@ -7,10 +7,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
@@ -22,27 +18,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
  * @covers Disable_Blog_Public::wp_author_sitemaps
  */
 class PublicMiscTest extends TestCase {
-
-	/**
-	 * The global $wp_query as it stood before the test, so it can be restored in tear_down().
-	 *
-	 * @var mixed
-	 */
-	private $original_wp_query;
-
-	protected function set_up() {
-		parent::set_up();
-
-		global $wp_query;
-		$this->original_wp_query = $wp_query ?? null;
-	}
-
-	protected function tear_down() {
-		global $wp_query;
-		$wp_query = $this->original_wp_query;
-
-		parent::tear_down();
-	}
 
 	/**
 	 * Invokes the private get_disabled_xmlrpc_methods() method via Reflection.
@@ -354,8 +329,8 @@ class PublicMiscTest extends TestCase {
 
 	/**
 	 * The isset() guard must skip the lookup entirely for a taxonomy key not present in the
-	 * input -- if dwpb_post_types_with_tax( 'category' ) were called anyway, the un-mocked
-	 * esc_attr( 'category' ) call inside it would fatal here.
+	 * input -- if dwpb_post_types_with_tax( 'category' ) were called anyway, its
+	 * filter has no expectation here and strict mode would fail the test.
 	 */
 	public function test_wp_sitemaps_taxonomies_skips_lookup_for_taxonomy_key_not_present() {
 		$this->stub_tax_lookup_plumbing();

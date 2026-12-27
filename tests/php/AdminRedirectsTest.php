@@ -6,10 +6,6 @@
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-admin-functions-double.php';
 
 /**
@@ -177,14 +173,10 @@ class AdminRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Continue semantics: is_admin_page() is forced (as in the break test below) to report
-	 * a match for every slug the loop checks, so 'post' (the first row) and then 'edit'
-	 * (the second row) are both reached. redirect_admin_post() is driven to return false --
-	 * neither boolean true nor a non-empty string -- so the 'post' row's `else` arm hits
-	 * `continue` rather than `break`, and the loop moves on to check 'edit' instead of
-	 * stopping. dwpb_redirect_admin_edit firing, and its url reaching redirect(), is what
-	 * proves the loop actually continued: if `continue` were replaced with `break`, the
-	 * loop would stop at 'post' and $functions->redirect_calls would stay empty.
+	 * A matching page whose redirect function returns false must not end the loop. With
+	 * is_admin_page() forced to match every slug, redirect_admin_post() returns false and
+	 * redirect_admin_edit() returns a url, so that url reaching redirect() proves the loop
+	 * moved on from 'post' to 'edit'.
 	 */
 	public function test_redirect_admin_pages_continues_past_slug_when_redirect_function_returns_false() {
 		global $pagenow;
@@ -198,8 +190,7 @@ class AdminRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
 
 		// $_GET['post'] is deliberately left unset, so redirect_admin_post() short-
-		// circuits to false without needing get_post_type() stubbed -- this is what
-		// drives the 'post' row into the `continue` arm.
+		// circuits to false without needing get_post_type() stubbed.
 		// $_GET['post_type'] is also left unset, so redirect_admin_edit() takes its
 		// url-returning branch on the very next iteration.
 		WP_Mock::userFunction( 'admin_url' )->with( 'edit.php?post_type=page' )->andReturn( $edit_url );

@@ -132,14 +132,9 @@ class LoaderTest extends TestCase {
 
 	/**
 	 * A requested class whose mapped filename exists in includes/ must be included, making
-	 * the class available. Disable_Blog_Functions is deliberately not required by the test
-	 * bootstrap, so it starts undefined in a fresh process -- but DisableBlogFunctionsTest.php
-	 * and DisableBlogTest.php both require it directly (outside bootstrap.php) to exercise it,
-	 * and PHPUnit's suite discovery loads every *Test.php file up front regardless of run
-	 * order. Isolated so this test's "not yet defined" assumption holds regardless: the
-	 * child process only re-runs bootstrap.php plus this file, neither of which loads it (a
-	 * second, non-include_once autoloader() include of an already-declared class would fatal
-	 * on redeclaration).
+	 * the class available. Disable_Blog is the one class bootstrap.php doesn't load, but
+	 * DisableBlogTest.php does and PHPUnit loads every test file up front, so this runs in its
+	 * own process, where only bootstrap.php and this file are loaded.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -152,11 +147,11 @@ class LoaderTest extends TestCase {
 			->with( $includes_dir )
 			->andReturn( dirname( $includes_dir ) . '/' );
 
-		$this->assertFalse( class_exists( 'Disable_Blog_Functions', false ) );
+		$this->assertFalse( class_exists( 'Disable_Blog', false ) );
 
-		$this->loader->autoloader( 'Disable_Blog_Functions' );
+		$this->loader->autoloader( 'Disable_Blog' );
 
-		$this->assertTrue( class_exists( 'Disable_Blog_Functions', false ) );
+		$this->assertTrue( class_exists( 'Disable_Blog', false ) );
 	}
 
 	/**
