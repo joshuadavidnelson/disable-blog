@@ -105,7 +105,7 @@ class Disable_Blog {
 		if ( false === $current_version || DWPB_VERSION !== $current_version ) {
 			// do things on update.
 
-			// Rebuild the rewrite rules on the next request.
+			// WordPress rebuilds its rewrite rules when this option is missing.
 			delete_option( 'rewrite_rules' );
 
 			// Save current version.
@@ -269,7 +269,6 @@ class Disable_Blog {
 		// Remove and update available permalink structure tags.
 		$this->loader->add_filter( 'available_permalink_structure_tags', $plugin_admin, 'available_permalink_structure_tags', 10, 1 );
 
-		// Turn off random content redirects (WP 7.2) if no post type supports them.
 		$this->loader->add_filter( 'wp_enable_random_content_redirect', $plugin_admin, 'random_content_redirect', 10, 1 );
 
 		// Remove the "post" post type from the query block in the metadata settings.

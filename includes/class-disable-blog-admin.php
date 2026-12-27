@@ -926,7 +926,7 @@ class Disable_Blog_Admin {
 		// Implode the post types into a string for the query.
 		$in_post_types = implode( "','", $sanitized_post_types );
 
-		// Leave out the same comment types as core: notes from WP 6.9, their reactions from WP 7.2.
+		// Core leaves these types out of its own counts.
 		$excluded_types = array();
 		if ( is_wp_version_compatible( '6.9' ) ) {
 			$excluded_types[] = 'note';
@@ -1447,7 +1447,7 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Turn off random content redirects if no post type supports them.
+	 * Turn off random content redirects (WP 7.2) if no post type supports them.
 	 *
 	 * Also removes the "Random base" field from the permalink settings.
 	 *
