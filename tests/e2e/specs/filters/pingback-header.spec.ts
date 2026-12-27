@@ -1,29 +1,11 @@
 /**
- * `dwpb_remove_pingback_header`, via the generic filter-override mechanism.
- *
- * Two call sites strip the X-Pingback header: `filter_wp_headers()` on
- * `wp_headers`, and `remove_pingback_header_fallback()` on `wp` (added to
- * catch core < 6.2, which sent X-Pingback via a direct `header()` call in
- * `WP::handle_404()` that bypassed `wp_headers` entirely).
- *
- * On the core version this suite runs against, `WP::send_headers()` only
- * ever adds X-Pingback for `is_singular()` requests, and `handle_404()`
- * makes no `header()` call of its own -- so no request can isolate the
- * fallback from `filter_wp_headers()`; the single-page test below covers
- * both call sites at once.
- *
- * Control: frontend/search-and-head.spec.ts asserts the header is stripped
- * at the filter's shipped default (`true`).
+ * The plugin removes the header in two places, for WordPress before and after
+ * 6.2. No request can tell them apart on a current version, so this test covers
+ * both at once.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -37,8 +19,8 @@ test.describe( 'filters: X-Pingback header override (dwpb_remove_pingback_header
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// pingStatus 'open' so pings_open() is true and core would set
-		// X-Pingback absent the plugin's filter.
+		// Without open pings WordPress sends no header, so there would be nothing to
+		// remove.
 		pageWithPingsOpen = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'pingback header override page' ),
 			pingStatus: 'open',

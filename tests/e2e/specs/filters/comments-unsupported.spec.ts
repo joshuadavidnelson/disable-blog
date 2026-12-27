@@ -1,24 +1,6 @@
-/**
- * wp-admin behaviour when `dwpb_post_types_with_feature( 'comments' )` is
- * forced false via a `dwpb_post_types_supporting_comments` override.
- * `page`/`attachment` support comments by default, so this spec flips that
- * gate: the Comments menu, Discussion settings submenu, and admin-bar
- * comments bubble disappear, and `edit-comments.php`/`options-discussion.php`
- * redirect to the dashboard (both return a plain boolean `true`, which
- * `redirect_admin_pages()` special-cases to `admin_url( 'index.php' )`).
- *
- * The Dashboard's JS-console regression guard for this state lives in
- * `admin/dashboard-console.spec.ts` instead of here.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig } from '../../config/seed';
 import {
 	MENU_COMMENTS,
@@ -31,7 +13,6 @@ import {
 import { expectRedirect } from '../../config/redirects';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
-// Parent "+ New" dropdown node, used as a control that the toolbar rendered.
 const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
 
 test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_comments === false)', () => {

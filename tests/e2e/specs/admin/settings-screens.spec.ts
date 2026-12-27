@@ -1,28 +1,10 @@
 /**
- * Settings screens (Reading, Writing, Permalinks) and their notices, default
- * plugin state.
- *
- * The permalinks screen has two independent mechanisms: JS hides the
- * category_base/tag_base rows, while available_permalink_structure_tags()
- * drops the %category% button server-side.
- *
- * Default state leaves `%author%` in place (dwpb_disable_author_archives
- * defaults false) while `%category%` goes, which is what makes the author
- * assertions usable as controls.
- *
- * The reading-settings describe restores in afterEach, not the test body: a
- * body is abandoned mid-unwind on timeout, stranding the setting for every
- * later spec.
+ * Settings are restored in `afterEach`, because a test that times out never
+ * reaches its last lines.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { formTableRow, noticeWith } from '../../config/admin';
 import { setReadingSettings, siteConfig } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
@@ -41,14 +23,12 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
 		await expect( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
 
-		// rss_use_excerpt's row has no <label for>, only a <legend>, so match
-		// on its radio inputs instead.
+		// This row has no label.
 		const rssUseExcerptRow = page.locator( 'tr', {
 			has: page.locator( 'input[name="rss_use_excerpt"]' ),
 		} );
 		await expect( rssUseExcerptRow ).toBeHidden();
 
-		// Control: the front-page chooser row is excluded from the hide rule.
 		await expect( page.locator( '#front-static-pages' ) ).toBeVisible();
 	} );
 
@@ -56,7 +36,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 		let previous: ReadingSettings | undefined;
 
 		test.afterEach( async ( { requestUtils } ) => {
-			// Restore the exact prior value rather than re-running setupSite().
 			if ( previous ) {
 				await setReadingSettings( requestUtils, previous );
 				previous = undefined;
@@ -109,8 +88,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 			const strings = await pluginStrings( requestUtils );
 			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
 
-			// On options-reading.php the notice tells the user to pick a page
-			// right here rather than linking to Reading Settings.
 			await expect(
 				noticeWith( page, 'Select a page for your homepage below.' )
 			).toBeVisible();
@@ -126,9 +103,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 				showOnFront: 'posts',
 			} ) );
 
-			// post_type=post/no post_type redirects elsewhere via
-			// redirect_admin_edit(), so post_type=page is required to reach
-			// the 'edit' screen base at all.
+			// The posts list redirects.
 			await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
 			const strings = await pluginStrings( requestUtils );
@@ -137,9 +112,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 		} );
 	} );
 
-	// options-writing.php's Formatting and Link Manager sections no longer
-	// exist on modern WordPress, so there's no neighbouring row left to assert
-	// against; the tests below check the heading instead.
+	// WordPress has no other row left on this screen.
 
 	test( 'the writing screen hides the post format row', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'options-writing.php' );
@@ -163,7 +136,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 	} ) => {
 		await admin.visitAdminPage( 'options-writing.php' );
 
-		// Removed server-side, not just hidden, hence toHaveCount( 0 ).
 		await expect( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
 		await expect( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
 
@@ -176,15 +148,13 @@ test.describe( 'admin: settings screens (default state)', () => {
 	} ) => {
 		await admin.visitAdminPage( 'options-permalink.php' );
 
-		// Scoped to .available-structure-tags: the Help tab also mentions
-		// "%category%" in prose, which an unscoped match would hit too.
+		// The Help tab mentions the tag too.
 		const availableTags = page.locator( '.available-structure-tags' );
 		const categoryButton = availableTags.locator( 'button', { hasText: '%category%' } );
 		const authorButton = availableTags.locator( 'button', { hasText: '%author%' } );
 
 		await expect( categoryButton ).toHaveCount( 0 );
 
-		// Control: author archives stay enabled by default.
 		await expect( authorButton ).toBeVisible();
 	} );
 
@@ -194,15 +164,12 @@ test.describe( 'admin: settings screens (default state)', () => {
 	} ) => {
 		await admin.visitAdminPage( 'options-permalink.php' );
 
-		// Without this, a wrong page/redirect would make formTableRow() match
-		// nothing, and toBeHidden() below would pass vacuously.
+		// Without the field, the check for a hidden row would pass on any page.
 		await expect( page.locator( '#category_base' ) ).toHaveCount( 1 );
 		await expect( page.locator( '#tag_base' ) ).toHaveCount( 1 );
 
-		// toHaveClass() on the row itself, not just toBeHidden() -- the
-		// "Optional" table's own "hidden" class (asserted below) would satisfy
-		// toBeHidden() on every row inside it regardless of whether hideRow()
-		// ran on this row specifically.
+		// The class on the row itself, because the hidden table around it would hide
+		// the row either way.
 		await expect( formTableRow( page, 'category_base' ) ).toHaveClass(
 			/(^|\s)hidden(\s|$)/
 		);
@@ -210,13 +177,9 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect( formTableRow( page, 'category_base' ) ).toBeHidden();
 		await expect( formTableRow( page, 'tag_base' ) ).toBeHidden();
 
-		// CSS locators, not getByRole()/getByText(): a `display: none` element
-		// drops out of the accessibility tree, so a role/text query would find
-		// nothing once the "hidden" class lands, rather than finding it and
-		// reporting it hidden.
+		// CSS rather than a role or text query, which doesn't find hidden elements.
 		const optionalHeading = page.locator( 'h2.title', { hasText: 'Optional' } );
-		// Positional rather than by class: core only names this paragraph
-		// `permalink-structure-optional-description` from WordPress 7.0.
+		// By position, because WordPress names this paragraph only from 7.0.
 		const optionalDescription = page.locator( 'h2.title:has-text("Optional") + p' );
 
 		await expect( optionalHeading ).toHaveCount( 1 );
@@ -224,7 +187,6 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect( optionalHeading ).toBeHidden();
 		await expect( optionalDescription ).toBeHidden();
 
-		// Control: confirms the page loaded normally rather than some other/blank screen.
 		await expect( page.getByRole( 'heading', { name: 'Permalink Settings' } ) ).toBeVisible();
 	} );
 } );

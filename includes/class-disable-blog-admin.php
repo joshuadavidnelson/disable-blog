@@ -51,7 +51,7 @@ class Disable_Blog_Admin {
 	 * @since 0.4.0
 	 * @param string                       $plugin_name The name of this plugin.
 	 * @param string                       $version     The version of this plugin.
-	 * @param Disable_Blog_Functions|null  $functions   Optional functions instance, e.g. a test double. Defaults to a new instance.
+	 * @param Disable_Blog_Functions|null  $functions   Optional. Defaults to a new instance.
 	 */
 	public function __construct( $plugin_name, $version, $functions = null ) {
 		$this->plugin_name = $plugin_name;
@@ -251,8 +251,7 @@ class Disable_Blog_Admin {
 				// Check the function for redirect clearance, or custom url.
 				$redirect = $this->$function();
 
-				// Boolean check must precede esc_url_raw(): esc_url_raw( true ) returns
-				// "http://1", which would wrongly be treated as a custom redirect url.
+				// Checked before esc_url_raw(), which turns true into "http://1".
 				if ( true === $redirect ) {
 					$url = $dashboard_url;
 				} elseif ( is_string( $redirect ) && ! empty( $redirect ) ) {
@@ -274,7 +273,7 @@ class Disable_Blog_Admin {
 				 */
 				$redirect_url = apply_filters( $filter, $url );
 
-				// Deprecated alias of dwpb_redirect_admin_tools, kept for back-compat.
+				// The old filter name is still supported.
 				if ( 'tools' === $pagename ) {
 					$redirect_url = apply_filters_deprecated( 'dwpb_redirect_admin_options_tools', array( $redirect_url ), '0.5.7', 'dwpb_redirect_admin_tools' );
 				}
@@ -359,7 +358,6 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the term.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool|string
 	 */
 	public function redirect_admin_term() {
@@ -430,7 +428,6 @@ class Disable_Blog_Admin {
 	 * The admin redirect arguments checked to redirect the tools.php screen.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 named to match what redirect_admin_pages() calls.
 	 * @return bool
 	 */
 	public function redirect_admin_tools() {
@@ -606,9 +603,6 @@ class Disable_Blog_Admin {
 	 * @uses dwpb_post_types_with_feature()
 	 * @since 0.1.0
 	 * @since 0.4.1 dry out the code with a foreach loop
-	 * @since 0.5.7 covers only the widgets core registers as metaboxes. Recent
-	 *              Drafts renders inside Quick Press, and Incoming Links left
-	 *              core in WordPress 3.8.
 	 * @return void
 	 */
 	public function remove_dashboard_widgets() {
@@ -1212,8 +1206,7 @@ class Disable_Blog_Admin {
 		/**
 		 * Disable the user post column.
 		 *
-		 * @since 0.5.0
-		 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+		 * @since 0.5.7
 		 * @param bool $bool True to remove the column, defaults to true.
 		 * @return bool
 		 */
@@ -1241,8 +1234,7 @@ class Disable_Blog_Admin {
 			/**
 			 * Create a new column for 'pages' similar to the original 'post' column.
 			 *
-			 * @since 0.5.0
-			 * @since 0.5.7 uses the plugin's `dwpb_` prefix.
+			 * @since 0.5.7
 			 * @param bool $bool True to remove the column, defaults to true.
 			 * @return bool
 			 */

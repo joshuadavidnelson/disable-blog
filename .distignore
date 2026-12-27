@@ -26,7 +26,7 @@
 /tsconfig.json
 /.wp-env.override.json
 
-# Test suites and e2e output
+# Tests
 /tests/
 /playwright/
 /artifacts/
