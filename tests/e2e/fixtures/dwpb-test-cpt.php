@@ -1,11 +1,16 @@
 <?php
 /**
  * E2E mu-plugin fixture: register a public custom post type ('news') that
- * uses the built-in 'category' and 'post_tag' taxonomies, for the Playwright
- * suite.
+ * uses the built-in 'category' and 'post_tag' taxonomies and supports
+ * comments, for the Playwright suite.
  *
- * TOGGLE: `dwpb_test_cpt_enabled` (boolean, default false), a `show_in_rest`
- * option so a spec can flip it via `PUT /wp-json/wp/v2/settings`.
+ * TOGGLES, all `show_in_rest` options so a spec can flip them via
+ * `PUT /wp-json/wp/v2/settings`:
+ *
+ *   dwpb_test_cpt_enabled            registers 'news' (boolean, default false).
+ *   dwpb_test_cpt_features           the post features 'news' uses, comma
+ *                                    separated (default all three:
+ *                                    'category,post_tag,comments').
  *
  * Most of the plugin's filters gate on "is any post type OTHER than 'post'
  * using this taxonomy/feature?", unreachable in a stock install. This toggle
@@ -36,7 +41,7 @@ if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 // add_action()/add_filter() calls below, silently unregistering every hook.
 
 /**
- * Register the `dwpb_test_cpt_enabled` toggle option.
+ * Register the toggle options.
  *
  * @return void
  */
@@ -49,7 +54,18 @@ function dwpb_test_cpt_register_settings() {
 			'type'         => 'boolean',
 			'default'      => false,
 			'show_in_rest' => true,
-			'description'  => 'E2E fixture: register a public "news" post type using category + post_tag.',
+			'description'  => 'E2E fixture: register a public "news" post type.',
+		)
+	);
+
+	register_setting(
+		'options',
+		'dwpb_test_cpt_features',
+		array(
+			'type'         => 'string',
+			'default'      => 'category,post_tag,comments',
+			'show_in_rest' => true,
+			'description'  => 'E2E fixture: the post features the "news" post type uses.',
 		)
 	);
 }
@@ -69,6 +85,8 @@ function dwpb_test_cpt_register_post_type() {
 		return;
 	}
 
+	$features = explode( ',', get_option( 'dwpb_test_cpt_features', 'category,post_tag,comments' ) );
+
 	register_post_type(
 		'news',
 		array(
@@ -79,8 +97,8 @@ function dwpb_test_cpt_register_post_type() {
 			'public'       => true,
 			'show_in_rest' => true,
 			'has_archive'  => true,
-			'taxonomies'   => array( 'category', 'post_tag' ),
-			'supports'     => array( 'title', 'editor', 'author', 'comments' ),
+			'taxonomies'   => array_intersect( array( 'category', 'post_tag' ), $features ),
+			'supports'     => array_merge( array( 'title', 'editor', 'author' ), array_intersect( array( 'comments' ), $features ) ),
 			'rewrite'      => array( 'slug' => 'news' ),
 		)
 	);

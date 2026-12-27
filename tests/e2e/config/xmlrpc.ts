@@ -1,8 +1,8 @@
 /**
  * XML-RPC request/response plumbing for `/xmlrpc.php`, shared by every spec
  * that talks to the endpoint directly: `rest-xmlrpc/xmlrpc.spec.ts`,
- * `filters/cpt-branches.spec.ts` (taxonomy methods restored via
- * `dwpb_test_cpt_enabled`), and `filters/xmlrpc-restore.spec.ts` (the
+ * `filters/post-type-features.spec.ts` (taxonomy methods restored via
+ * `dwpb_test_cpt_features`), and `filters/xmlrpc-restore.spec.ts` (the
  * `dwpb_disabled_xmlrpc_methods` escape hatch). Centralized here so a
  * wire-format change touches one file instead of three copies.
  */

@@ -3,7 +3,7 @@
  * Returning `false` from this filter (instead of an array) short-circuits
  * the entire XML-RPC removal loop, restoring every method on the plugin's
  * fixed list — not just the taxonomy-conditional subset
- * `filters/cpt-branches.spec.ts` exercises.
+ * `filters/post-type-features.spec.ts` exercises.
  *
  * `demo.sayHello` is used instead of `pingback.ping` to prove the restore:
  * WordPress 7.1 removes `pingback.ping` itself on any non-production

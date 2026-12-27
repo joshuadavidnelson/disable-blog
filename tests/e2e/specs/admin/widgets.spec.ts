@@ -10,7 +10,7 @@
  * (deprecated) Link Manager is on, which is off in this environment
  * regardless of the plugin.
  *
- * `cptEnabled` (filters/cpt-branches.spec.ts) can't exercise
+ * `cptEnabled` (filters/post-type-features.spec.ts) can't exercise
  * `filter_widget_removal()`'s taxonomy branches: `wp_widgets_init()` runs on
  * `init` priority 1, before the fixture's `register_post_type()` call at
  * priority 10, so the taxonomy doesn't exist yet when `remove_widgets()`
