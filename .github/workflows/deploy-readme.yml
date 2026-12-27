@@ -3,8 +3,7 @@ on:
   push:
     branches:
     - stable
-    # Only what this workflow sends to WordPress.org, so merging tests or other
-    # development files doesn't start it.
+    # Only the files this workflow sends to WordPress.org.
     paths:
     - "readme.txt"
     - ".wordpress-org/**"
