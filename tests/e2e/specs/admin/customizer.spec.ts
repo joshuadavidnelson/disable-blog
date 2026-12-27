@@ -1,36 +1,15 @@
-/**
- * The Customizer (`customize.php`), default plugin state.
- *
- * Both hooks fire directly inside `wp-admin/customize.php`'s own document,
- * not the site-preview iframe, so `page.content()` sees their output without
- * opening the (JS-driven, normally-collapsed) Homepage Settings panel.
- *
- * `has_front_page()` is true for the whole suite by default (global-setup's
- * `setupSite()`), so the default-state assertion below is "present"; the
- * negative control clears that reading setting the same way
- * `admin/settings-screens.spec.ts` does.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { setReadingSettings } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 
 /**
- * A selector `customizer_styles()` hides only when `has_front_page()` is
- * true. Genesis-theme specific, so it can't collide with anything the
- * pinned theme or WordPress core itself renders on this screen.
+ * Specific to the Genesis theme, so nothing else on this screen can contain it.
  */
 const HIDDEN_CONTROL_MARKER = 'customize-control-genesis_trackbacks_posts';
 
-/** The customizer-only script `customizer_scripts()` enqueues. */
 const CUSTOMIZER_SCRIPT_SRC = 'assets/js/disable-blog-customizer.js';
 
 test.describe( 'admin: customizer styles (default state)', () => {
@@ -64,8 +43,6 @@ test.describe( 'admin: customizer styles (default state)', () => {
 
 			await admin.visitAdminPage( 'customize.php' );
 
-			// Not vacuous: the test above proves this exact marker is present
-			// when has_front_page() is true.
 			expect( await page.content() ).not.toContain( HIDDEN_CONTROL_MARKER );
 		} );
 	} );

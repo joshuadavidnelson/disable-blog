@@ -1,7 +1,5 @@
 <?php
 /**
- * Tests for includes/class-disable-blog-activator.php.
- *
  * @package DisableBlog
  */
 

@@ -2,12 +2,10 @@
 	'use strict';
 
 	/**
-	 * Find an element by selector and walk up a number of parentNode levels,
-	 * adding the 'hidden' class to whatever is found.
+	 * Hide an element, or one of its ancestors.
 	 *
-	 * Returns null instead of throwing when the selector or an ancestor is
-	 * missing, so one absent element can't kill the rest of the calling
-	 * switch statement.
+	 * Returns null for a missing element, because an error would stop the rest of
+	 * the script.
 	 *
 	 * @param {string} selector CSS selector to look up.
 	 * @param {number} [levels] Number of parentNode levels to walk up before hiding. Default 0.
@@ -38,11 +36,8 @@
 
 				case 'index': // Dashboard.
 
-					// If we don't support comments, the dashboard welcome panel
-					// shouldn't show the comment toggle.
-					//
-					// Dead on WP 6.1+: core removed this welcome-panel markup, so the
-					// selector never matches there; hideRow() no-ops instead of throwing.
+					// If we don't support comments, the dashboard welcome panel shouldn't show the
+					// comment toggle. WordPress 6.1 and later doesn't have it.
 					if ( typeof dwpb.commentsSupported !== 'undefined' && ! dwpb.commentsSupported ) {
 						hideRow( '.welcome-icon.welcome-comments', 1 );
 					}

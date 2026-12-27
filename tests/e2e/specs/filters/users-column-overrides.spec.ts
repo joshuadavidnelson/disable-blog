@@ -1,25 +1,9 @@
 /**
- * Back-compat coverage for the two `dpwb_`-prefixed filters
- * `manage_users_columns()` fires on `users.php`: `dpwb_disable_user_post_column`
- * and `dpwb_create_user_{$post_type}_column` were misspelled -- the plugin's
- * prefix is `dwpb_` everywhere else. Both now have a correctly-spelled
- * primary filter, with the old name still honored via
- * `apply_filters_deprecated()`.
- *
- * Each pair below is proven with the generic filter-override mechanism
- * (whose security guard allows both the `dwpb_` and `dpwb_` prefixes) plus a
- * control test confirming the un-overridden default, so the override
- * assertions can't pass vacuously.
+ * Both filters have an old name that is still supported, misspelled `dpwb_`.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	setFilterOverrides,
 	resetFilterOverrides,
@@ -58,9 +42,8 @@ test.describe( 'filters: dwpb_disable_user_post_column (users.php Posts column)'
 		page,
 		requestUtils,
 	} ) => {
-		// Only the deprecated alias is overridden -- the modern
-		// dwpb_disable_user_post_column filter is untouched, so this can only
-		// come from the apply_filters_deprecated() forwarding.
+		// Only the old name is set, so this target can only come through the deprecated
+		// filter.
 		await setFilterOverrides( requestUtils, {
 			dpwb_disable_user_post_column: false,
 		} );
@@ -100,9 +83,8 @@ test.describe( 'filters: dwpb_create_user_{$post_type}_column (users.php Pages c
 		page,
 		requestUtils,
 	} ) => {
-		// Only the deprecated alias is overridden -- the modern
-		// dwpb_create_user_{$post_type}_column filter is untouched, so this
-		// can only come from the apply_filters_deprecated() forwarding.
+		// Only the old name is set, so this target can only come through the deprecated
+		// filter.
 		await setFilterOverrides( requestUtils, {
 			dpwb_create_user_page_column: false,
 		} );

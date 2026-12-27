@@ -1,16 +1,10 @@
 <?php
 /**
- * Tests for Disable_Blog_Admin's comment-related surface: get_comment_counts(),
- * filter_wp_count_comments(), filter_admin_table_comment_count(), comment_filter(),
- * filter_comment_status(), filter_existing_comments(), filter_taxonomy_count() and
- * get_term_post_count_by_type().
- *
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-admin-wpdb-double.php';
 
@@ -27,22 +21,16 @@ require_once __DIR__ . '/Support/fixtures/class-admin-wpdb-double.php';
 class AdminCommentsTest extends TestCase {
 
 	/**
-	 * The global $wpdb as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wpdb;
 
 	/**
-	 * The global $pagenow as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_pagenow;
 
 	/**
-	 * The global $current_screen as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_current_screen;
@@ -67,17 +55,8 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Forces dwpb_post_types_with_feature( $feature ) to return $return_value.
-	 *
-	 * wp_cache_get() returning ANY array (even an empty one) is a cache HIT as far as
-	 * dwpb_post_types_with_feature() is concerned -- it skips get_post_types()/
-	 * post_type_supports() entirely and passes the cached value straight to the
-	 * dwpb_post_types_supporting_{$feature} filter, whose reply IS the function's return
-	 * value regardless of what was "cached".
-	 *
-	 * @param string     $feature      The feature slug (e.g. 'comments').
-	 * @param array|bool $return_value The value dwpb_post_types_with_feature() should return.
-	 * @return void
+	 * A cached array of any kind counts as a hit, so the filter's reply becomes the
+	 * result.
 	 */
 	private function stub_feature_cache_hit( $feature, $return_value ) {
 		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
@@ -90,15 +69,7 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Builds a $wpdb double whose get_results() answers $rows and whose ->comments /
-	 * ->posts table-name properties are set, exactly as get_comment_counts()'s SQL string
-	 * interpolation reads them.
-	 *
-	 * A plain declared class (rather than Mockery::mock()) so phpstan can see the
-	 * ->comments/->posts properties and the get_results() method for itself.
-	 *
-	 * @param array $rows The rows get_results() should return.
-	 * @return void
+	 * A declared class rather than a mock, so PHPStan knows its properties.
 	 */
 	private function stub_wpdb_get_results( array $rows ) {
 		global $wpdb;
@@ -110,10 +81,6 @@ class AdminCommentsTest extends TestCase {
 			}
 		);
 	}
-
-	/**
-	 * get_comment_counts()
-	 */
 
 	public function test_get_comment_counts_returns_zeroed_counts_when_no_post_types_support_comments() {
 		$this->stub_feature_cache_hit( 'comments', false );
@@ -134,9 +101,7 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * `! is_array( $supported_post_types )` is the second half of the early-return `||`
-	 * check; a truthy, non-array reply (never returned by the real helper, but a valid
-	 * filter reply) is the only way to prove that half is evaluated and honored.
+	 * The real helper never returns a truthy non-array, but a filter can.
 	 */
 	public function test_get_comment_counts_returns_zeroed_counts_when_supported_post_types_not_an_array() {
 		$this->stub_feature_cache_hit( 'comments', true );
@@ -252,10 +217,6 @@ class AdminCommentsTest extends TestCase {
 		$this->assertSame( 3, $counts['all'] );
 	}
 
-	/**
-	 * An unrecognized comment_approved value must hit the switch's `default: break;` arm
-	 * and leave every counter untouched.
-	 */
 	public function test_get_comment_counts_unrecognized_status_row_hits_default_arm() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
@@ -282,10 +243,6 @@ class AdminCommentsTest extends TestCase {
 		$this->assertSame( $expected, $admin->get_comment_counts() );
 	}
 
-	/**
-	 * All six switch arms in a single response, proving the running totals accumulate
-	 * correctly across rows rather than only in isolation.
-	 */
 	public function test_get_comment_counts_aggregates_every_status_across_multiple_rows() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
@@ -332,19 +289,14 @@ class AdminCommentsTest extends TestCase {
 		$this->assertSame( $expected, $admin->get_comment_counts() );
 	}
 
-	/**
-	 * filter_wp_count_comments()
-	 */
-
 	public function test_filter_wp_count_comments_returns_cached_value_when_post_id_zero_and_cache_hit() {
 		$cached = (object) array( 'all' => 5 );
 		WP_Mock::userFunction( 'wp_cache_get' )->once()->with( 'comments-0', 'counts' )->andReturn( $cached );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
-		// Deliberately nothing else stubbed: get_comment_counts()'s dependencies (e.g. the
-		// dwpb_post_types_supporting_comments filter) would throw under strict mode if
-		// reached, proving the cache hit short-circuits before get_comment_counts() runs.
+		// Nothing else is stubbed, so counting the comments again would fail in strict
+		// mode.
 		$this->assertSame( $cached, $admin->filter_wp_count_comments( new stdClass(), 0 ) );
 	}
 
@@ -369,7 +321,7 @@ class AdminCommentsTest extends TestCase {
 		$admin->method( 'get_comment_counts' )->willReturn( $computed );
 
 		$expected                          = $computed;
-		$expected['moderated']             = 3; // Overwritten from 'awaiting_moderation'.
+		$expected['moderated']             = 3;
 		unset( $expected['awaiting_moderation'] );
 
 		WP_Mock::userFunction( 'wp_cache_set' )->once()->with(
@@ -392,13 +344,8 @@ class AdminCommentsTest extends TestCase {
 		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$comments = (object) array( 'all' => 9 );
 
-		// Nothing stubbed: wp_cache_get()/get_comment_counts() must never be reached.
 		$this->assertSame( $comments, $admin->filter_wp_count_comments( $comments, 42 ) );
 	}
-
-	/**
-	 * filter_admin_table_comment_count()
-	 */
 
 	public function test_filter_admin_table_comment_count_rewrites_matching_views_on_edit_comments_screen() {
 		global $current_screen;
@@ -419,7 +366,7 @@ class AdminCommentsTest extends TestCase {
 		$views = array(
 			'all'      => 'All <span class="count">(5)</span>',
 			'trash'    => 'Trash <span class="count">(2)</span>',
-			'approved' => 'Approved <span class="count">(4)</span>', // No matching key in the updated counts.
+			'approved' => 'Approved <span class="count">(4)</span>',
 		);
 
 		$result = $admin->filter_admin_table_comment_count( $views );
@@ -437,13 +384,8 @@ class AdminCommentsTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$views = array( 'all' => 'All <span class="count">(5)</span>' );
 
-		// get_comment_counts() must never be reached: nothing further is stubbed.
 		$this->assertSame( $views, $admin->filter_admin_table_comment_count( $views ) );
 	}
-
-	/**
-	 * comment_filter()
-	 */
 
 	public function test_comment_filter_returns_unchanged_when_pagenow_not_set() {
 		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -500,10 +442,6 @@ class AdminCommentsTest extends TestCase {
 		$this->assertSame( array(), $result->query_vars );
 	}
 
-	/**
-	 * filter_comment_status()
-	 */
-
 	public function test_filter_comment_status_returns_false_for_post_post_type() {
 		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'post' );
 
@@ -522,10 +460,6 @@ class AdminCommentsTest extends TestCase {
 		$this->assertFalse( $admin->filter_comment_status( false, 5 ) );
 	}
 
-	/**
-	 * filter_existing_comments()
-	 */
-
 	public function test_filter_existing_comments_returns_empty_array_for_post_post_type() {
 		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'post' );
 
@@ -542,10 +476,6 @@ class AdminCommentsTest extends TestCase {
 
 		$this->assertSame( $comments, $admin->filter_existing_comments( $comments, 5 ) );
 	}
-
-	/**
-	 * filter_taxonomy_count()
-	 */
 
 	public function test_filter_taxonomy_count_updates_count_for_category_tag() {
 		global $current_screen;
@@ -607,7 +537,6 @@ class AdminCommentsTest extends TestCase {
 		$tag->term_id  = 3;
 		$tag->count    = 2;
 
-		// get_current_screen() must never be reached: nothing further is stubbed.
 		$admin->filter_taxonomy_count( array(), $tag );
 
 		$this->assertSame( 2, $tag->count );
@@ -618,34 +547,14 @@ class AdminCommentsTest extends TestCase {
 
 		$tag           = new stdClass();
 		$tag->taxonomy = 'category';
-		// The count and term id properties are deliberately left unset.
 
 		$actions = array( 'edit' => '<a>Edit</a>' );
 		$this->assertSame( $actions, $admin->filter_taxonomy_count( $actions, $tag ) );
 	}
 
 	/**
-	 * get_term_post_count_by_type()
-	 */
-
-	/**
-	 * Makes the next `new WP_Query( $args )` call return an instance whose ->posts is
-	 * $posts, and records the constructor args into $captured_args by reference.
-	 *
-	 * Uses Mockery::mock( 'overload:WP_Query' ) rather than a same-named fixture class: a
-	 * real `class WP_Query` declared in tests/php/ would be picked up by phpstan.neon.dist's
-	 * directory scan and shadow the real WP_Query stub phpstan resolves from
-	 * szepeviktor/phpstan-wordpress when analysing includes/class-disable-blog-admin.php's own
-	 * WP_Query usage (see class-wp-post-stub.php's docblock for the same reasoning). An
-	 * overload mock is instead defined purely at runtime, so phpstan's static scan never sees
-	 * it -- but that also means the instance handed back for the ->posts assignment below is
-	 * only known to phpstan as Mockery\MockInterface, which declares no ->posts property.
-	 * There is no supported way to type that without the disallowed phpstan-mockery
-	 * extension; see this file's scoped phpstan.neon.dist ignores for the resulting errors.
-	 *
-	 * @param array      $posts         The posts array the query should report.
-	 * @param array|null $captured_args Set by reference to the args WP_Query was constructed with.
-	 * @return void
+	 * Overloads WP_Query rather than declaring one in tests/, which PHPStan would
+	 * use in place of the real class.
 	 */
 	private function stub_wp_query_returns_posts( array $posts, &$captured_args = null ) {
 		$container = Mockery::getContainer();
@@ -663,8 +572,7 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Declaring WP_Query (even as a mock) is permanent for the rest of the process, so
-	 * every test using stub_wp_query_returns_posts() must run isolated.
+	 * Isolated, because a declared WP_Query stays for the rest of the process.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -690,9 +598,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Proves the query args passed to `new WP_Query()` are wired correctly: the taxonomy,
-	 * term id and post type all land in the expected places.
-	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */

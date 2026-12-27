@@ -1,26 +1,6 @@
-/**
- * The "unless another post type uses it" branches of the `dwpb_*` filter API,
- * unlocked by registering a second post type ('news') that uses the built-in
- * 'category'/'post_tag' taxonomies, via the `dwpb-test-cpt.php` mu-plugin
- * fixture. With `dwpb_test_cpt_enabled` on, `dwpb_post_types_with_tax()`
- * returns `array( 'news' )` instead of `false`, which un-redirects the
- * category/tag archives, scopes their query to non-'post' types, and
- * restores the taxonomy REST routes, admin menu links, `edit-tags.php`,
- * taxonomy sitemaps, and XML-RPC methods.
- *
- * Rewrite rules must be flushed after the fixture is toggled on (so
- * `/news/...` and the taxonomy archive URLs resolve) and again after it's
- * toggled off in `afterAll`, so no later spec inherits stale rules.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig, uniqueTitle, flushRewrites } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -42,7 +22,6 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 
 		await setFixtures( requestUtils, { [ FIXTURE_TOGGLES.cptEnabled ]: true } );
 
-		// Required so /news/... and the taxonomy archive base URLs resolve.
 		await flushRewrites( requestUtils );
 
 		newsItem = await content.seedPost( requestUtils, {
@@ -68,11 +47,8 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 			tags: [ tagTerm.termId ],
 		} );
 
-		// A second 'post' on categoryTerm, for the taxonomy-count test below:
-		// the raw cached WP_Term->count only ever reflects 'news' (1), so two
-		// 'post's on the term (2) is what makes the 'post'-scoped screen's
-		// count observably different from that cached value, proving
-		// get_term_post_count_by_type() actually re-queried.
+		// Makes the count for posts (2) differ from the count WordPress caches on the
+		// term (1).
 		await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'cpt other post 2' ),
 			categories: [ categoryTerm.termId ],
@@ -84,12 +60,10 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 
 		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.cptEnabled ] );
 
-		// Flush again so no later spec inherits rewrite rules built with 'news'.
 		await flushRewrites( requestUtils );
 	} );
 
 	test( 'the news CPT is publicly reachable', async ( { request } ) => {
-		// Proves the fixture itself works before anything else here is asserted.
 		const response = await request.get( newsItem.permalink );
 
 		expect( response.status() ).toBe( 200 );
@@ -129,9 +103,7 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 	test( 'the Categories admin menu returns', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		// 'news' registers 'category' itself, so core parents the Categories
-		// submenu under News (href*= matches regardless), and it's CSS-hidden
-		// until News is the active/hovered menu — assert DOM presence, not visibility.
+		// Hidden until its parent menu is open.
 		await expect(
 			page.locator( '#adminmenu a[href*="edit-tags.php?taxonomy=category"]' )
 		).toHaveCount( 1 );
@@ -146,10 +118,7 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		admin,
 		page,
 	} ) => {
-		// categoryTerm sits on 1 'news' post and 2 'post's. filter_taxonomy_count()
-		// re-queries by $screen->post_type, so each screen shows only its own
-		// share -- not the raw cached count (which is 1 either way; see the
-		// beforeAll comment), and not the 3-post combined total.
+		// Each screen counts only its own post type.
 		await admin.visitAdminPage( 'edit-tags.php', 'taxonomy=category&post_type=news' );
 		await expect(
 			termRowLocator( page, categoryTerm.termId ).locator( '.column-posts' )

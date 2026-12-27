@@ -19,8 +19,6 @@ class Disable_Blog_Functions {
 	 * Redirect function, checks that a redirect looks safe and then runs it.
 	 *
 	 * @since 0.5.0
-	 * @since 0.5.7 the front-end loop guard compares against the full request
-	 *              URI, query string included.
 	 * @param string $redirect_url the url to redirect to.
 	 * @return void
 	 */
@@ -32,8 +30,8 @@ class Disable_Blog_Functions {
 			$current_url = admin_url( add_query_arg( array(), $wp->request ) );
 		} else {
 
-			// $wp->request is path-only, so a redirect differing only by query
-			// string would otherwise look like a loop.
+			// $wp->request has no query string, so a redirect that only changes the query
+			// string would look like a loop.
 			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 			$current_url = home_url( $request_uri );
 
@@ -60,13 +58,12 @@ class Disable_Blog_Functions {
 			$redirect_url = $this->parse_query_string( $redirect_url );
 		}
 
-		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) ); // phpcs:ignore WordPressVIPMinimum.Security.ExitAfterRedirect.NoExit -- terminate() below calls exit.
+		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) ); // phpcs:ignore WordPressVIPMinimum.Security.ExitAfterRedirect.NoExit -- terminate() calls exit.
 		$this->terminate();
 	}
 
 	/**
-	 * Wraps `exit` so a test subclass can override it to observe termination
-	 * without actually ending the process.
+	 * A separate method, so tests can replace it.
 	 *
 	 * @since 0.5.7
 	 * @return void
@@ -90,7 +87,7 @@ class Disable_Blog_Functions {
 
 		// Setup an array of the current query string variables.
 		$query_vars = array();
-		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- wp_parse_str() itself parses the raw query string into an array; the parsed $query_vars are filtered against an allow-list below before use, not the raw string.
+		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only allowed keys are used below.
 
 		// Only allow specific query vars.
 		$allowed_query_vars = $this->get_allowed_query_vars();

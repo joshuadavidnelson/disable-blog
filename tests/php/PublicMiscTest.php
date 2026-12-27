@@ -1,16 +1,10 @@
 <?php
 /**
- * Tests for the remaining Disable_Blog_Public surface: xmlrpc_methods(), its private
- * get_disabled_xmlrpc_methods() helper, filter_wp_headers(), remove_pingback_header_fallback(),
- * wp_sitemaps_post_types(), wp_sitemaps_taxonomies(), wp_author_sitemaps() and
- * disable_removed_sitemaps().
- *
  * @package DisableBlog
  */
 
-// Not required by tests/php/bootstrap.php on purpose (see ConstructorInjectionTest.php's note;
-// LoaderTest's autoloader test needs Disable_Blog_Functions to remain undefined until its own
-// isolated process). require_once is safe regardless of which test file happens to load first.
+// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
+// it.
 require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
@@ -27,8 +21,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 class PublicMiscTest extends TestCase {
 
 	/**
-	 * The global $wp_query as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_query;
@@ -47,12 +39,6 @@ class PublicMiscTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Invokes the private get_disabled_xmlrpc_methods() method via Reflection.
-	 *
-	 * @param Disable_Blog_Public $public Instance to invoke on.
-	 * @return array|bool
-	 */
 	private function invoke_get_disabled_xmlrpc_methods( Disable_Blog_Public $public ) {
 		$reflection = new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' );
 		$reflection->setAccessible( true );
@@ -60,12 +46,6 @@ class PublicMiscTest extends TestCase {
 		return $reflection->invoke( $public );
 	}
 
-	/**
-	 * The base, taxonomy-independent list of xmlrpc methods get_disabled_xmlrpc_methods()
-	 * always starts from.
-	 *
-	 * @return string[]
-	 */
 	private function base_xmlrpc_methods() {
 		return array(
 			'wp.getUsersBlogs',
@@ -94,12 +74,6 @@ class PublicMiscTest extends TestCase {
 		);
 	}
 
-	/**
-	 * The category-taxonomy-specific xmlrpc methods, added only when no other post type uses
-	 * the 'category' taxonomy.
-	 *
-	 * @return string[]
-	 */
 	private function category_xmlrpc_methods() {
 		return array(
 			'wp.newCategory',
@@ -112,23 +86,10 @@ class PublicMiscTest extends TestCase {
 		);
 	}
 
-	/**
-	 * The full method list get_disabled_xmlrpc_methods() builds and passes to the
-	 * dwpb_disabled_xmlrpc_methods filter when neither taxonomy is used elsewhere -- the
-	 * category and post_tag stubs every test in this section that needs this uses.
-	 *
-	 * @return string[]
-	 */
 	private function all_xmlrpc_methods() {
 		return array_merge( $this->base_xmlrpc_methods(), $this->category_xmlrpc_methods(), array( 'wp.getTags' ) );
 	}
 
-	/**
-	 * Stubs the WordPress functions dwpb_post_types_with_tax() calls on every invocation,
-	 * regardless of taxonomy or cache state.
-	 *
-	 * @return void
-	 */
 	private function stub_tax_lookup_plumbing() {
 		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
 		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
@@ -137,13 +98,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Forces dwpb_post_types_with_tax( $taxonomy ) to return $return_value, via the
-	 * dwpb_taxonomy_support short-circuit filter -- requires stub_tax_lookup_plumbing() to
-	 * have been called first in the same test.
-	 *
-	 * @param string     $taxonomy     The taxonomy slug ('post_tag' or 'category').
-	 * @param array|bool $return_value The value dwpb_post_types_with_tax() should return.
-	 * @return void
+	 * Needs stub_tax_lookup_plumbing() first.
 	 */
 	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
 		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
@@ -152,12 +107,6 @@ class PublicMiscTest extends TestCase {
 			->reply( $return_value );
 	}
 
-	/**
-	 * Asserts disable_removed_sitemaps() had no 404 side effect: sets up global $wp_query so a
-	 * set_404() call would fail the test, and rejects any status_header()/nocache_headers() call.
-	 *
-	 * @return void
-	 */
 	private function assert_no_404_side_effects() {
 		global $wp_query;
 		$wp_query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
@@ -166,10 +115,6 @@ class PublicMiscTest extends TestCase {
 		WP_Mock::userFunction( 'status_header' )->never();
 		WP_Mock::userFunction( 'nocache_headers' )->never();
 	}
-
-	/**
-	 * get_disabled_xmlrpc_methods() (private)
-	 */
 
 	public function test_get_disabled_xmlrpc_methods_includes_taxonomy_methods_when_neither_taxonomy_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
@@ -222,9 +167,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $this->base_xmlrpc_methods(), $this->invoke_get_disabled_xmlrpc_methods( $public ) );
 	}
 
-	/**
-	 * Returning false from dwpb_disabled_xmlrpc_methods disables the functionality entirely.
-	 */
 	public function test_get_disabled_xmlrpc_methods_filter_returning_false_disables_functionality() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', false );
@@ -238,8 +180,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * array_filter() preserves keys, so a non-string entry dropped from the middle leaves a gap
-	 * instead of the array being reindexed.
+	 * array_filter() preserves keys, so the dropped entry leaves a gap.
 	 */
 	public function test_get_disabled_xmlrpc_methods_filters_out_non_string_entries() {
 		$this->stub_tax_lookup_plumbing();
@@ -255,10 +196,6 @@ class PublicMiscTest extends TestCase {
 			$this->invoke_get_disabled_xmlrpc_methods( $public )
 		);
 	}
-
-	/**
-	 * xmlrpc_methods()
-	 */
 
 	public function test_xmlrpc_methods_removes_configured_methods_and_keeps_others() {
 		$this->stub_tax_lookup_plumbing();
@@ -295,10 +232,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $methods, $public->xmlrpc_methods( $methods ) );
 	}
 
-	/**
-	 * filter_wp_headers()
-	 */
-
 	public function test_filter_wp_headers_removes_pingback_header_by_default() {
 		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( true );
 
@@ -332,29 +265,18 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $headers, $public->filter_wp_headers( $headers ) );
 	}
 
-	/**
-	 * remove_pingback_header_fallback()
-	 */
-
 	public function test_remove_pingback_header_fallback_returns_early_when_filter_disables_it() {
 		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( false );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
-		// The early return means headers_sent()/header_remove() below it are never reached; both
-		// are genuine internal PHP functions WP_Mock/Patchwork refuses to override ("Cannot
-		// override internal PHP functions!"), so unlike every other WP function in this suite,
-		// they can't be stubbed with a ->never() expectation to prove that directly.
+		// The header functions can't be mocked, so this can't be checked directly.
 		$this->assertNull( $public->remove_pingback_header_fallback() );
 	}
 
 	/**
-	 * headers_sent() and header_remove() are both genuine internal PHP functions, so neither can
-	 * be stubbed via WP_Mock (see the note above) -- there is no way, short of a source change
-	 * adding an injectable seam, to simulate the "not yet sent" branch that would call
-	 * header_remove(). By the time any PHPUnit test runs, PHPUnit's own CLI banner output has
-	 * already made the real headers_sent() report true for the rest of the process, so this
-	 * exercises the real "already sent" branch for real rather than simulating it.
+	 * The header functions can't be mocked, and PHPUnit has already printed output,
+	 * so only the path for sent headers runs here.
 	 */
 	public function test_remove_pingback_header_fallback_skips_header_remove_once_headers_have_actually_been_sent() {
 		$this->assertTrue( headers_sent(), "Expected PHPUnit's own CLI output to have already marked headers as sent." );
@@ -367,12 +289,8 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated: a fresh process has produced no output yet, so headers_sent() genuinely starts
-	 * false here -- unlike the shared-process test above, this reaches the real
-	 * header_remove( 'X-Pingback' ) call rather than skipping it. header_remove() is a real
-	 * internal PHP function with no observable return value or (in the CLI SAPI used by this
-	 * suite) any readable header list, so there is nothing further to assert about its effect;
-	 * this test's purpose is exercising that line for real, not proving its side effect.
+	 * In its own process, because only there no output has been sent yet and
+	 * header_remove() is reached.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -386,10 +304,6 @@ class PublicMiscTest extends TestCase {
 
 		$this->assertNull( $public->remove_pingback_header_fallback() );
 	}
-
-	/**
-	 * wp_sitemaps_post_types()
-	 */
 
 	public function test_wp_sitemaps_post_types_removes_post_key() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
@@ -411,10 +325,6 @@ class PublicMiscTest extends TestCase {
 
 		$this->assertSame( $input, $public->wp_sitemaps_post_types( $input ) );
 	}
-
-	/**
-	 * wp_sitemaps_taxonomies()
-	 */
 
 	public function test_wp_sitemaps_taxonomies_removes_both_when_neither_used_by_other_post_types() {
 		$this->stub_tax_lookup_plumbing();
@@ -452,9 +362,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * The isset() guard must skip the lookup entirely for a taxonomy key not present in the
-	 * input -- if dwpb_post_types_with_tax( 'category' ) were called anyway, the un-mocked
-	 * esc_attr( 'category' ) call inside it would fatal here.
+	 * The other lookup isn't stubbed, so calling it would fail in strict mode.
 	 */
 	public function test_wp_sitemaps_taxonomies_skips_lookup_for_taxonomy_key_not_present() {
 		$this->stub_tax_lookup_plumbing();
@@ -466,10 +374,6 @@ class PublicMiscTest extends TestCase {
 
 		$this->assertSame( array(), $result );
 	}
-
-	/**
-	 * wp_author_sitemaps()
-	 */
 
 	public function test_wp_author_sitemaps_returns_provider_unchanged_when_name_is_not_users() {
 		$functions = new Disable_Blog_Public_Functions_Double();
@@ -513,10 +417,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'users' ) );
 	}
 
-	/**
-	 * The dwpb_disable_user_sitemap filter must be able to force the sitemap off even though
-	 * the computed default would have kept it.
-	 */
 	public function test_wp_author_sitemaps_dwpb_disable_user_sitemap_filter_can_force_disable() {
 		$functions                                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return   = false;
@@ -528,10 +428,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertFalse( $public->wp_author_sitemaps( new stdClass(), 'users' ) );
 	}
 
-	/**
-	 * The dwpb_disable_user_sitemap filter must be able to force the sitemap back on even
-	 * though the computed default would have disabled it.
-	 */
 	public function test_wp_author_sitemaps_dwpb_disable_user_sitemap_filter_can_force_enable() {
 		$functions                                   = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = true;
@@ -544,10 +440,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'users' ) );
 	}
 
-	/**
-	 * disable_removed_sitemaps()
-	 */
-
 	public function test_disable_removed_sitemaps_returns_early_when_sitemap_query_var_empty() {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( '' );
 		$this->assert_no_404_side_effects();
@@ -558,11 +450,8 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated, with a real registry in place (so a mutated guard would fall through all the
-	 * way to the provider check below): 'index' is never a registered provider name, so if the
-	 * 'index' exclusion itself were dropped, isset( $providers['index'] ) would be false and
-	 * this would 404 instead of returning early. Proves the 'index' check specifically, rather
-	 * than incidentally passing via the sibling "wp_sitemaps_get_server undefined" guard.
+	 * With a registry in place, because 'index' is never a provider and would
+	 * otherwise get a 404.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -583,8 +472,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * wp_sitemaps_get_server() is a WordPress core function this test environment never
-	 * defines, so function_exists() naturally reports false here.
+	 * The function doesn't exist in this suite.
 	 */
 	public function test_disable_removed_sitemaps_returns_early_when_wp_sitemaps_get_server_undefined() {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'posts' );
@@ -597,9 +485,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated: declares the global wp_sitemaps_get_server() function, which cannot be
-	 * undeclared afterward and would otherwise make function_exists() report true for every
-	 * later test, including the "undefined" case above.
+	 * In its own process, because a declared function can't be removed again.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -619,10 +505,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated: same permanence concern as above, plus requires the WP_Sitemaps/
-	 * WP_Sitemaps_Registry fixture, which -- like the WC() precedent in IntegrationsTest --
-	 * can't be declared inline in this method (PHP disallows nesting a class declaration
-	 * inside another class's method body) and so lives in its own file.
+	 * In its own process, because a declared function can't be removed again.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -651,8 +534,6 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated: see the two notes above.
-	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
@@ -679,10 +560,6 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * Isolated: see the two notes above. Proves the dwpb_disable_removed_sitemaps filter
-	 * actually changes the outcome, using the exact same "removed provider" setup as the 404
-	 * test above -- the only difference is the filter override.
-	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
