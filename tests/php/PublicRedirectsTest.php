@@ -1,8 +1,5 @@
 <?php
 /**
- * Tests for Disable_Blog_Public::redirect_public_pages() and the pre_get_posts
- * query-modification methods.
- *
  * @package DisableBlog
  */
 
@@ -16,8 +13,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 class PublicRedirectsTest extends TestCase {
 
 	/**
-	 * The global $post as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_post;
@@ -37,19 +32,6 @@ class PublicRedirectsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * redirect_public_pages()
-	 */
-
-	/**
-	 * Stubs get_query_var( 'sitemap'/'sitemap-stylesheet' ), is_admin() and
-	 * get_option( 'page_on_front' )/get_permalink() so the function's four early-return
-	 * guards all pass and execution reaches the $public_redirects map.
-	 *
-	 * @param int    $page_on_front_id The page_on_front option value.
-	 * @param string $homepage_url     The url get_permalink() should return for it.
-	 * @return void
-	 */
 	private function stub_guards_pass( $page_on_front_id = 5, $homepage_url = 'https://example.test/' ) {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
@@ -59,13 +41,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Stubs every WordPress function the six $public_redirects array entries call while being
-	 * built -- all six are evaluated unconditionally as part of constructing the array literal,
-	 * regardless of which one (if any) the foreach later breaks on. Defaults make every entry
-	 * false; pass $overrides to make specific ones true.
-	 *
-	 * @param array $overrides Values to override in the default (all-false) condition set.
-	 * @return void
+	 * All six conditions are evaluated on every request, whichever one matches, so
+	 * each needs a stub.
 	 */
 	private function stub_redirect_conditions( array $overrides = array() ) {
 		$c = array_merge(
@@ -100,26 +77,11 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );
 	}
 
-	/**
-	 * Stubs the two filters redirect_public_pages() applies, in order, after the
-	 * $public_redirects loop computes $redirect_url: dwpb_redirect_front_end (unfiltered
-	 * true, so the redirect isn't skipped) and dwpb_front_end_redirect_url (passthrough),
-	 * so $redirect_url reaches $functions->redirect() unmodified by either.
-	 *
-	 * @param string $redirect_url The url expected to reach redirect() unmodified.
-	 * @return void
-	 */
 	private function stub_front_end_redirect_passthrough( $redirect_url ) {
 		WP_Mock::onFilter( 'dwpb_redirect_front_end' )->with( true )->reply( true );
 		WP_Mock::onFilter( 'dwpb_front_end_redirect_url' )->with( $redirect_url )->reply( $redirect_url );
 	}
 
-	/**
-	 * Runs redirect_public_pages() and returns every url it redirected to.
-	 *
-	 * @param bool $disable_author_archives What disable_author_archives() answers.
-	 * @return string[]
-	 */
 	private function redirected_to( $disable_author_archives = false ) {
 		$functions                                 = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = $disable_author_archives;
@@ -130,10 +92,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Requests that must bail before any redirect is considered. Each row fails one guard only;
-	 * nothing past the guards is stubbed, so going further fails the test.
-	 *
-	 * @return array<string, array>
+	 * Each row fails one guard only. Nothing past the guards is stubbed, so going
+	 * further fails the test.
 	 */
 	public function data_guards() {
 		return array(
@@ -157,10 +117,8 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * Each disabled page: the condition that matches it, the filter for its url, and the
-	 * taxonomy that no other post type may use.
-	 *
-	 * @return array<string, array>
+	 * Each row: the condition that matches the page, the filter for its url, and
+	 * the taxonomy that no other post type may use.
 	 */
 	public function data_pages() {
 		return array(
@@ -194,11 +152,6 @@ class PublicRedirectsTest extends TestCase {
 		}
 	}
 
-	/**
-	 * Pages that match a condition but must be left alone.
-	 *
-	 * @return array<string, array>
-	 */
 	public function data_pages_left_alone() {
 		return array(
 			'no global post'               => array( 'is_singular_post', null ),
@@ -222,9 +175,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $this->redirected_to() );
 	}
 
-	/**
-	 * When two rows match, only the first one declared is used.
-	 */
 	public function test_redirect_public_pages_only_first_matching_row_wins() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions(
@@ -248,9 +198,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertSame( array(), $this->redirected_to() );
 	}
 
-	/**
-	 * The global url filter runs last, so it wins over the per-page one.
-	 */
 	public function test_redirect_public_pages_dwpb_front_end_redirect_url_overrides_final_url() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_home' => true ) );
@@ -260,10 +207,6 @@ class PublicRedirectsTest extends TestCase {
 
 		$this->assertSame( array( 'https://example.test/global-override/' ), $this->redirected_to() );
 	}
-
-	/**
-	 * modify_query()
-	 */
 
 	public function test_modify_query_returns_early_when_is_admin() {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
@@ -286,10 +229,9 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * The archive being viewed, the post types its lookup reports, the filter on them, what
-	 * that filter returns, and the post types the query should get (null for no change).
-	 *
-	 * @return array<string, array>
+	 * Each row: the archive, the post types its lookup reports, the filter on them,
+	 * what that filter returns, and the post types the query should get (null for
+	 * no change).
 	 */
 	public function data_archives() {
 		return array(
@@ -340,10 +282,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions )->modify_query( $query );
 	}
 
-	/**
-	 * set_post_types_in_query()
-	 */
-
 	public function test_set_post_types_in_query_without_filter_sets_query_and_returns_true() {
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'book' ) );
@@ -381,10 +319,6 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertFalse( $public->set_post_types_in_query( $query, array( 'book' ) ) );
 	}
 
-	/**
-	 * A filter is free to reply with a non-array value; the is_array() guard must stop that
-	 * from ever reaching $query->set(), which requires an array for its 'post_type' value.
-	 */
 	public function test_set_post_types_in_query_returns_false_when_filter_replies_with_non_array() {
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldNotReceive( 'set' );

@@ -1,53 +1,33 @@
 <?php
 /**
- * Tests for includes/class-disable-blog-loader.php.
- *
  * @package DisableBlog
  */
 
 /**
- * A minimal stand-in for the real WP_Hook object that Disable_Blog_Loader::remove_filter()
- * reads via the global $wp_filter. Only exposes what the source actually touches:
- * a $callbacks array keyed by priority, and a remove_filter() method.
+ * Stands in for the WP_Hook objects in $wp_filter, with only what
+ * remove_filter() uses.
  */
 class LoaderTestFakeWpHook {
 
 	/**
-	 * Callbacks keyed by priority, each shaped like WP_Hook::callbacks.
-	 *
 	 * @var array
 	 */
 	public $callbacks = array();
 
 	/**
-	 * Arguments captured from every remove_filter() call made against this fake.
-	 *
 	 * @var array
 	 */
 	public $remove_filter_calls = array();
 
 	/**
-	 * The value remove_filter() should report back.
-	 *
 	 * @var bool
 	 */
 	private $remove_filter_return;
 
-	/**
-	 * @param bool $remove_filter_return The value remove_filter() should report back.
-	 */
 	public function __construct( $remove_filter_return = true ) {
 		$this->remove_filter_return = $remove_filter_return;
 	}
 
-	/**
-	 * Records the call and reports back the configured result, like WP_Hook::remove_filter().
-	 *
-	 * @param string $tag                The hook name.
-	 * @param array  $function_to_remove The [object, method] callback being removed.
-	 * @param int    $priority           The priority it was registered at.
-	 * @return bool
-	 */
 	public function remove_filter( $tag, $function_to_remove, $priority ) {
 		$this->remove_filter_calls[] = array( $tag, $function_to_remove, $priority );
 
@@ -55,15 +35,8 @@ class LoaderTestFakeWpHook {
 	}
 }
 
-/**
- * A throwaway component class used only so remove_filter()'s instanceof check has
- * something concrete to compare against.
- */
 class LoaderTestFakeComponent {
 
-	/**
-	 * A stand-in callback method; never actually invoked by the tests.
-	 */
 	public function my_method() {}
 }
 
@@ -73,15 +46,11 @@ class LoaderTestFakeComponent {
 class LoaderTest extends TestCase {
 
 	/**
-	 * The loader instance under test.
-	 *
 	 * @var Disable_Blog_Loader
 	 */
 	private $loader;
 
 	/**
-	 * $wp_filter as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_filter;
@@ -102,12 +71,6 @@ class LoaderTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Reads a protected property off the loader via Reflection.
-	 *
-	 * @param string $name Property name.
-	 * @return mixed
-	 */
 	private function get_loader_property( $name ) {
 		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
 		$property->setAccessible( true );
@@ -115,26 +78,13 @@ class LoaderTest extends TestCase {
 		return $property->getValue( $this->loader );
 	}
 
-	/**
-	 * The directory the real class-disable-blog-loader.php file lives in, computed the
-	 * same way __DIR__ resolves inside that file, so the plugin_dir_path() stub can be
-	 * asserted against the exact argument the source passes.
-	 *
-	 * @return string
-	 */
 	private function includes_dir() {
 		return dirname( __DIR__, 2 ) . '/includes';
 	}
 
 	/**
-	 * autoloader()
-	 */
-
-	/**
-	 * A requested class whose mapped filename exists in includes/ must be included, making
-	 * the class available. Disable_Blog is the one class bootstrap.php doesn't load, but
-	 * DisableBlogTest.php does and PHPUnit loads every test file up front, so this runs in its
-	 * own process, where only bootstrap.php and this file are loaded.
+	 * Isolated, because DisableBlogTest.php loads the Disable_Blog class too and
+	 * PHPUnit loads every test file up front.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -154,10 +104,6 @@ class LoaderTest extends TestCase {
 		$this->assertTrue( class_exists( 'Disable_Blog', false ) );
 	}
 
-	/**
-	 * A class name that maps to no file under includes/ must be silently ignored: no error,
-	 * and the class never becomes defined.
-	 */
 	public function test_autoloader_ignores_a_class_with_no_matching_file() {
 		$includes_dir = $this->includes_dir();
 
@@ -170,10 +116,6 @@ class LoaderTest extends TestCase {
 
 		$this->assertFalse( class_exists( 'Totally_Unrelated_Non_Plugin_Class', false ) );
 	}
-
-	/**
-	 * add_action() / add_filter()
-	 */
 
 	public function test_add_action_buffers_the_tuple_with_default_priority_and_args() {
 		$component = new stdClass();
@@ -224,14 +166,9 @@ class LoaderTest extends TestCase {
 		$this->assertCount( 1, $this->get_loader_property( 'actions' ) );
 	}
 
-	/**
-	 * run()
-	 */
-
 	public function test_run_flushes_buffered_hooks_through_wordpress() {
-		// Real objects with real methods, because the [object, method] tuples passed to
-		// WP_Mock::expectFilterAdded()/expectActionAdded() below must be genuine callables
-		// per their docblock type; WP_Mock never actually invokes them.
+		// Real objects, because WP_Mock's expectFilterAdded() and expectActionAdded()
+		// need genuine callables.
 		$filter_component = new class() {
 			public function filter_cb() {}
 		};
@@ -250,17 +187,6 @@ class LoaderTest extends TestCase {
 		WP_Mock::assertHooksAdded();
 	}
 
-	/**
-	 * remove_filter() / remove_action()
-	 */
-
-	/**
-	 * Registers LoaderTestFakeComponent::$method on 'some_tag', and nothing else.
-	 *
-	 * @param int    $priority The priority to register at.
-	 * @param string $method   The method name.
-	 * @return LoaderTestFakeWpHook
-	 */
 	private function register_callback( $priority, $method = 'my_method' ) {
 		global $wp_filter;
 
@@ -273,9 +199,6 @@ class LoaderTest extends TestCase {
 		return $hook;
 	}
 
-	/**
-	 * @return array<string, array>
-	 */
 	public function data_matching_callbacks() {
 		return array(
 			'remove_filter'                   => array( 'remove_filter', 20, array( 20 ) ),
@@ -298,9 +221,6 @@ class LoaderTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @return array<string, array>
-	 */
 	public function data_callbacks_that_do_not_match() {
 		return array(
 			'another priority' => array( 20, 'my_method', LoaderTestFakeComponent::class ),

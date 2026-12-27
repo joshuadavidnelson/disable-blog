@@ -1,18 +1,7 @@
 <?php
 /**
- * Tests for the remaining Disable_Blog_Admin surface: modify_post_type_arguments(),
- * modify_taxonomies_arguments(), admin_notices(), update_posts_page_notice(),
- * posts_page_notice(), page_post_states(), available_permalink_structure_tags(),
- * filter_block_type_metadata(), site_status_tests() and get_test_rest_availability().
- *
- * Disable_Blog_Admin::__construct() is deliberately not covered again here --
- * ConstructorInjectionTest.php does that.
- *
  * @package DisableBlog
  */
-
-// page_post_states() tests below use WP_Post, already required globally by
-// tests/php/bootstrap.php's require of Support/fixtures/class-wp-post-stub.php.
 
 /**
  * @covers Disable_Blog_Admin::modify_post_type_arguments
@@ -29,31 +18,21 @@
 class AdminMiscTest extends TestCase {
 
 	/**
-	 * The global $wp_post_types as it stood before the test, so it can be restored in
-	 * tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_post_types;
 
 	/**
-	 * The global $wp_taxonomies as it stood before the test, so it can be restored in
-	 * tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_taxonomies;
 
 	/**
-	 * $_COOKIE as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var array
 	 */
 	private $original_cookie;
 
 	/**
-	 * $_SERVER as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var array
 	 */
 	private $original_server;
@@ -78,13 +57,6 @@ class AdminMiscTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Stubs has_front_page()'s two get_option() calls (and the absint() of the second).
-	 *
-	 * @param string $show_on_front The show_on_front option value.
-	 * @param int    $page_on_front The page_on_front option value.
-	 * @return void
-	 */
 	private function stub_has_front_page( $show_on_front, $page_on_front ) {
 		WP_Mock::userFunction( 'get_option' )->with( 'show_on_front' )->andReturn( $show_on_front );
 		if ( 'page' === $show_on_front ) {
@@ -93,10 +65,6 @@ class AdminMiscTest extends TestCase {
 		}
 	}
 
-	/**
-	 * modify_post_type_arguments()
-	 */
-
 	public function test_modify_post_type_arguments_disables_expected_properties_when_all_set() {
 		global $wp_post_types;
 
@@ -104,7 +72,7 @@ class AdminMiscTest extends TestCase {
 		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest' ) as $arg ) {
 			$post_type->$arg = true;
 		}
-		$post_type->label = 'Posts'; // A property NOT in the removal list, to prove it's untouched.
+		$post_type->label = 'Posts';
 
 		$wp_post_types = array( 'post' => $post_type );
 
@@ -124,7 +92,6 @@ class AdminMiscTest extends TestCase {
 
 		$post_type              = new stdClass();
 		$post_type->has_archive = true;
-		// 'rewrite' and every other removable property are deliberately left unset.
 
 		$wp_post_types = array( 'post' => $post_type );
 
@@ -150,15 +117,6 @@ class AdminMiscTest extends TestCase {
 		$this->assertFalse( property_exists( $page_type, 'exclude_from_search' ) );
 	}
 
-	/**
-	 * modify_taxonomies_arguments()
-	 */
-
-	/**
-	 * Both built-in post taxonomies must be handled.
-	 *
-	 * @return array[]
-	 */
 	public function data_post_taxonomies() {
 		return array(
 			'categories' => array( 'category' ),
@@ -168,8 +126,6 @@ class AdminMiscTest extends TestCase {
 
 	/**
 	 * @dataProvider data_post_taxonomies
-	 *
-	 * @param string $taxonomy The taxonomy slug.
 	 */
 	public function test_modify_taxonomies_arguments_removes_post_and_disables_public_args_when_only_post_type( $taxonomy ) {
 		global $wp_taxonomies;
@@ -207,9 +163,7 @@ class AdminMiscTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->modify_taxonomies_arguments();
 
-		// 'post' is still stripped from object_type unconditionally...
 		$this->assertNotContains( 'post', $category->object_type );
-		// ...but the public arguments are left alone, since another post type uses it.
 		$this->assertTrue( $category->public );
 	}
 
@@ -220,8 +174,6 @@ class AdminMiscTest extends TestCase {
 		$post_format->public = true;
 		$wp_taxonomies        = array( 'post_format' => $post_format );
 
-		// Neither dwpb_post_types_with_tax() nor anything else may be reached: nothing
-		// is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->modify_taxonomies_arguments();
 
@@ -233,7 +185,7 @@ class AdminMiscTest extends TestCase {
 		global $wp_taxonomies;
 
 		$category               = new stdClass();
-		$category->object_type  = array( 'book' ); // 'post' is not present -- array_search() returns false.
+		$category->object_type  = array( 'book' );
 		$wp_taxonomies           = array( 'category' => $category );
 
 		$this->stub_tax_lookup_plumbing();
@@ -249,7 +201,7 @@ class AdminMiscTest extends TestCase {
 		global $wp_taxonomies;
 
 		$category              = new stdClass();
-		$category->object_type = 'post'; // Not an array -- is_array() gate skips the removal block entirely.
+		$category->object_type = 'post';
 		$wp_taxonomies          = array( 'category' => $category );
 
 		$this->stub_tax_lookup_plumbing();
@@ -261,16 +213,11 @@ class AdminMiscTest extends TestCase {
 		$this->assertSame( 'post', $category->object_type );
 	}
 
-	/**
-	 * admin_notices()
-	 */
-
 	public function test_admin_notices_returns_early_on_unsupported_screen() {
 		$current_screen       = new stdClass();
 		$current_screen->base = 'dashboard';
 		WP_Mock::userFunction( 'get_current_screen' )->once()->andReturn( $current_screen );
 
-		// has_front_page() must never be reached: nothing further is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
 		ob_start();
@@ -326,7 +273,6 @@ class AdminMiscTest extends TestCase {
 			}
 		);
 
-		// get_admin_url() must never be reached: nothing further is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
 		ob_start();
@@ -374,10 +320,6 @@ class AdminMiscTest extends TestCase {
 		$this->assertSame( '', ob_get_clean() );
 	}
 
-	/**
-	 * update_posts_page_notice()
-	 */
-
 	public function test_update_posts_page_notice_swaps_the_notice_when_editing_the_posts_page() {
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'page_for_posts' )->andReturn( 5 );
 		WP_Mock::userFunction( 'get_the_ID' )->once()->andReturn( 5 );
@@ -393,14 +335,9 @@ class AdminMiscTest extends TestCase {
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'page_for_posts' )->andReturn( 5 );
 		WP_Mock::userFunction( 'get_the_ID' )->once()->andReturn( 9 );
 
-		// remove_action()/add_action() must never be reached: nothing further is stubbed.
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->update_posts_page_notice();
 	}
-
-	/**
-	 * posts_page_notice()
-	 */
 
 	public function test_posts_page_notice_echoes_expected_markup() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -412,10 +349,6 @@ class AdminMiscTest extends TestCase {
 		$this->assertStringContainsString( 'notice notice-warning inline', $output );
 		$this->assertStringContainsString( 'redirected to the homepage', $output );
 	}
-
-	/**
-	 * page_post_states()
-	 */
 
 	public function test_page_post_states_adds_redirected_state_when_front_page_set_and_ids_match() {
 		$this->stub_has_front_page( 'page', 5 );
@@ -449,17 +382,11 @@ class AdminMiscTest extends TestCase {
 
 		$post = new WP_Post( array( 'ID' => 5 ) );
 
-		// get_option( 'page_for_posts' ) must never be reached: has_front_page() short-
-		// circuits the && before it.
 		$admin       = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$post_states = array( 'existing' => 'Existing' );
 
 		$this->assertSame( $post_states, $admin->page_post_states( $post_states, $post ) );
 	}
-
-	/**
-	 * available_permalink_structure_tags()
-	 */
 
 	public function test_available_permalink_structure_tags_removes_category_when_unsupported() {
 		$this->stub_tax_lookup_plumbing();
@@ -508,17 +435,11 @@ class AdminMiscTest extends TestCase {
 	}
 
 	public function test_available_permalink_structure_tags_no_op_when_keys_absent() {
-		// Neither dwpb_post_types_with_tax() nor dwpb_disable_author_archives may be
-		// reached: nothing is stubbed.
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->available_permalink_structure_tags( array( 'month' => '%monthnum%' ) );
 
 		$this->assertSame( array( 'month' => '%monthnum%' ), $result );
 	}
-
-	/**
-	 * filter_block_type_metadata()
-	 */
 
 	public function test_filter_block_type_metadata_leaves_unrelated_block_unchanged() {
 		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -561,13 +482,8 @@ class AdminMiscTest extends TestCase {
 	}
 
 	/**
-	 * Documents behavior, not a distinct branch: the guard's `! is_string( $metadata['name'] )`
-	 * half is unreachable-as-observable. Proven by mutation -- deleting that half of the
-	 * guard and rerunning this test still passes, because the subsequent
-	 * `'core/query' === $metadata['name']` strict comparison already evaluates to false for
-	 * any non-string $metadata['name'] under PHP's strict-equality type rules, independent
-	 * of the guard. This test asserts the function's actual (correct) output for a
-	 * non-string name; it does not, and cannot, isolate the is_string() check itself.
+	 * The strict comparison with 'core/query' already rules out any name that isn't
+	 * a string, so this test can't isolate the is_string() check.
 	 */
 	public function test_filter_block_type_metadata_bails_when_name_not_a_string() {
 		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -575,10 +491,6 @@ class AdminMiscTest extends TestCase {
 
 		$this->assertSame( $metadata, $admin->filter_block_type_metadata( $metadata ) );
 	}
-
-	/**
-	 * site_status_tests()
-	 */
 
 	public function test_site_status_tests_replaces_rest_availability_test_callback() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -601,17 +513,6 @@ class AdminMiscTest extends TestCase {
 		$this->assertSame( $tests, $admin->site_status_tests( $tests ) );
 	}
 
-	/**
-	 * get_test_rest_availability()
-	 */
-
-	/**
-	 * Stubs everything get_test_rest_availability() unconditionally reaches before its
-	 * wp_remote_get() branch check: wp_unslash( $_COOKIE ), wp_create_nonce(),
-	 * the https_local_ssl_verify filter, rest_url() and add_query_arg().
-	 *
-	 * @return void
-	 */
 	private function stub_get_test_rest_availability_common() {
 		WP_Mock::userFunction( 'wp_unslash' )->with( array() )->andReturn( array() );
 		WP_Mock::userFunction( 'wp_create_nonce' )->once()->with( 'wp_rest' )->andReturn( 'a-nonce' );
@@ -663,7 +564,7 @@ class AdminMiscTest extends TestCase {
 		$response = array( 'body' => 'Not Found' );
 		WP_Mock::userFunction( 'wp_remote_get' )->once()->andReturn( $response );
 		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $response )->andReturn( false );
-		// Called twice: once for the elseif condition, once again inside the error message.
+		// Once for the condition, once for the error message.
 		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->twice()->with( $response )->andReturn( 404 );
 		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->with( $response )->andReturn( 'Not Found' );
 		WP_Mock::userFunction( 'esc_html' )->with( 'Not Found' )->andReturn( 'Not Found' );
@@ -693,10 +594,6 @@ class AdminMiscTest extends TestCase {
 		$this->assertStringContainsString( 'context', $result['description'] );
 	}
 
-	/**
-	 * Proves the Basic-auth header is only added when PHP_AUTH_USER/PHP_AUTH_PW are both
-	 * present on $_SERVER -- every other test in this group leaves them unset.
-	 */
 	public function test_get_test_rest_availability_includes_basic_auth_header_when_present() {
 		// phpcs:disable WordPressVIPMinimum.Variables.ServerVariables.BasicAuthentication -- exercising the exact same $_SERVER keys the method under test reads.
 		$_SERVER['PHP_AUTH_USER'] = 'admin';

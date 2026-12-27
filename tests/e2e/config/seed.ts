@@ -1,30 +1,12 @@
 /**
- * Content seeding + inspection helpers shared by every spec.
- *
- * Posts go through the `dwpb-test/v1` mu-plugin fixture, not core REST: the
- * plugin sets `show_in_rest => false` on `post`, so `POST /wp/v2/posts`
- * 404s. Pages are untouched by the plugin, so `seedPage()` uses core REST
- * (`/wp/v2/pages`) normally.
- *
- * The PHP fixture's JSON is snake_case; every helper here converts it to
- * camelCase before returning.
- *
- * @see tests/e2e/fixtures/dwpb-test-api.php
+ * Posts are created through the test API, because the plugin removes them from
+ * core's REST API. Pages use core's.
  */
 
-/**
- * External dependencies
- */
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { TEST_API } from './roles';
 
-/**
- * Reading-settings state established by `dwpb-test/v1/setup`.
- */
 export interface SiteConfig {
 	homeId: number;
 	blogId: number;
@@ -33,9 +15,6 @@ export interface SiteConfig {
 	permalinkStructure: string;
 }
 
-/**
- * A post or page seeded by {@link seedPost} / {@link seedPage}.
- */
 export interface SeededPost {
 	id: number;
 	permalink: string;
@@ -44,9 +23,6 @@ export interface SeededPost {
 	postStatus: string;
 }
 
-/**
- * Status-relevant state of a post/page, as reported by `/post-state/<id>`.
- */
 export interface PostState {
 	id: number;
 	postStatus: string;
@@ -60,15 +36,8 @@ export interface PostState {
 let titleCounter = 0;
 
 /**
- * Build a title unique across specs, runs, workers and shards, to avoid slug
- * collisions and cross-spec locator matches.
- *
- * The counter only separates calls within one process, so the pid is mixed in
- * too — two shards can otherwise start inside the same millisecond and
- * produce identical titles. It stays decimal: in base 36 some pids read like
- * `1x0`, which WordPress prints with a multiplication sign.
- *
- * @param prefix Human-readable prefix, usually the spec name.
+ * The pid keeps parallel shards apart. It stays decimal: in base 36 some pids
+ * read like `1x0`, which WordPress prints with a multiplication sign.
  */
 export function uniqueTitle( prefix: string ): string {
 	titleCounter += 1;
@@ -78,13 +47,6 @@ export function uniqueTitle( prefix: string ): string {
 
 let cachedSiteConfig: SiteConfig | null = null;
 
-/**
- * Idempotently seed the Home/Blog pages and reading settings, via
- * `dwpb-test/v1/setup`. Always re-fetches — use {@link siteConfig} for a
- * memoized read.
- *
- * @param requestUtils Admin request utils.
- */
 export async function setupSite( requestUtils: RequestUtils ): Promise< SiteConfig > {
 	const response = await requestUtils.rest< {
 		home_id: number;
@@ -108,13 +70,7 @@ export async function setupSite( requestUtils: RequestUtils ): Promise< SiteConf
 	return cachedSiteConfig;
 }
 
-/**
- * Memoized wrapper around {@link setupSite}. Values are static for a run
- * unless a spec changes them directly, in which case it must restore them
- * via {@link setupSite}.
- *
- * @param requestUtils Admin request utils.
- */
+/** Restore any setting a spec changes, or this cached copy goes stale. */
 export async function siteConfig( requestUtils: RequestUtils ): Promise< SiteConfig > {
 	if ( ! cachedSiteConfig ) {
 		return setupSite( requestUtils );
@@ -123,37 +79,19 @@ export async function siteConfig( requestUtils: RequestUtils ): Promise< SiteCon
 	return cachedSiteConfig;
 }
 
-/**
- * Reading-settings values the `dwpb-test/v1/reading-settings` route reads
- * and writes.
- */
 export interface ReadingSettings {
 	showOnFront: string;
 	pageOnFront: number;
 	pageForPosts: number;
 }
 
-/**
- * The subset of {@link ReadingSettings} a spec wants to change. Omitted keys
- * are left untouched by the route.
- */
 export interface SetReadingSettingsArgs {
 	showOnFront?: string;
 	pageOnFront?: number;
 	pageForPosts?: number;
 }
 
-/**
- * Set `show_on_front` / `page_on_front` / `page_for_posts` directly via
- * `dwpb-test/v1/reading-settings`, bypassing core REST.
- *
- * WordPress 5.9's `/wp/v2/settings` doesn't expose these keys at all, so a
- * `PUT` against them silently no-ops there instead of erroring. Returns the
- * values it overwrote so a caller can restore exactly what it changed.
- *
- * @param requestUtils Admin request utils.
- * @param args         Settings to change. Omitted keys are left untouched.
- */
+/** WordPress 5.9 ignores these keys in `/wp/v2/settings` without an error. */
 export async function setReadingSettings(
 	requestUtils: RequestUtils,
 	args: SetReadingSettingsArgs
@@ -185,12 +123,6 @@ export async function setReadingSettings(
 	};
 }
 
-/**
- * Wipe every post, non-Home/Blog page, comment, and non-default
- * category/post_tag term, via `dwpb-test/v1/reset-content`.
- *
- * @param requestUtils Admin request utils.
- */
 export async function resetContent( requestUtils: RequestUtils ): Promise< void > {
 	await requestUtils.rest( {
 		method: 'POST',
@@ -205,23 +137,12 @@ export interface SeedPostArgs {
 	author?: number;
 	commentStatus?: 'open' | 'closed';
 	pingStatus?: 'open' | 'closed';
-	/** Post type slug. Defaults (server-side) to `post`. */
 	postType?: string;
 	postDate?: string;
 	categories?: number[];
 	tags?: number[];
 }
 
-/**
- * Create a post via `dwpb-test/v1/create-post` (`wp_insert_post()`) — core
- * REST won't allow this post type under this plugin.
- *
- * The response carries no title, so the {@link SeededPost} title is the
- * value passed in, not read back from the server.
- *
- * @param requestUtils Admin request utils.
- * @param args         Post attributes.
- */
 export async function seedPost(
 	requestUtils: RequestUtils,
 	args: SeedPostArgs
@@ -268,14 +189,6 @@ export interface SeedPageArgs {
 	date?: string;
 }
 
-/**
- * Create a page via core REST (`POST /wp/v2/pages`) — pages are untouched by
- * the plugin, so unlike {@link seedPost} this does not go through the test
- * API fixture.
- *
- * @param requestUtils Admin request utils.
- * @param args         Page attributes.
- */
 export async function seedPage(
 	requestUtils: RequestUtils,
 	args: SeedPageArgs
@@ -317,12 +230,6 @@ export interface SeedCommentArgs {
 	authorEmail?: string;
 }
 
-/**
- * Create a comment via `dwpb-test/v1/create-comment` (`wp_insert_comment()`).
- *
- * @param requestUtils Admin request utils.
- * @param args         Comment attributes.
- */
 export async function seedComment(
 	requestUtils: RequestUtils,
 	args: SeedCommentArgs
@@ -343,17 +250,9 @@ export async function seedComment(
 export interface SeedTermArgs {
 	taxonomy: string;
 	name: string;
-	/** Post id to assign the newly created term to. */
 	assignTo?: number;
 }
 
-/**
- * Create a category/post_tag term via `dwpb-test/v1/create-term`
- * (`wp_insert_term()`), optionally assigning it straight onto a post.
- *
- * @param requestUtils Admin request utils.
- * @param args         Term attributes.
- */
 export async function seedTerm(
 	requestUtils: RequestUtils,
 	args: SeedTermArgs
@@ -380,14 +279,8 @@ export async function seedTerm(
 }
 
 /**
- * Read a post's/page's status-relevant state via `dwpb-test/v1/post-state/<id>`.
- *
- * Reports `comments_open` / `pings_open` as WordPress evaluates them, not
- * just the raw `comment_status` column — the only option at all for `post`,
- * which has no core REST route under this plugin.
- *
- * @param requestUtils Admin request utils.
- * @param id           Post id.
+ * `commentsOpen` and `pingsOpen` are what WordPress evaluates, not the stored
+ * status.
  */
 export async function postState(
 	requestUtils: RequestUtils,
@@ -416,16 +309,7 @@ export async function postState(
 	};
 }
 
-/**
- * Force-delete posts/pages by id, via `dwpb-test/v1/post/<id>`.
- *
- * Handles any post type, and never throws — already-gone ids are tolerated
- * by the route, and this typically runs from `afterEach`, where a failure
- * would fail an otherwise-passing test.
- *
- * @param requestUtils Admin request utils.
- * @param ids          Post/page ids to remove.
- */
+/** Never throws, because a failed cleanup would fail a test that passed. */
 export async function deletePosts(
 	requestUtils: RequestUtils,
 	ids: number[]
@@ -438,21 +322,12 @@ export async function deletePosts(
 					path: `/${ TEST_API }/post/${ id }`,
 				} );
 			} catch {
-				// Best-effort — see the docblock above.
 			}
 		} )
 	);
 }
 
-/**
- * Delete terms by id, in whichever taxonomy owns each one, via
- * `dwpb-test/v1/term/<id>`.
- *
- * Never throws, for the same reason as {@link deletePosts}.
- *
- * @param requestUtils Admin request utils.
- * @param ids          Term ids to remove.
- */
+/** Never throws, like `deletePosts()`. */
 export async function deleteTerms(
 	requestUtils: RequestUtils,
 	ids: number[]
@@ -465,20 +340,14 @@ export async function deleteTerms(
 					path: `/${ TEST_API }/term/${ id }`,
 				} );
 			} catch {
-				// Best-effort — see the docblock above.
 			}
 		} )
 	);
 }
 
 /**
- * Flush rewrite rules via `dwpb-test/v1/flush-rewrites`.
- *
- * Needed after a spec changes the permalink structure or a redirect-related
- * option directly (rather than through `setupSite()`) and expects the new
- * rules to take effect within the same test.
- *
- * @param requestUtils Admin request utils.
+ * Needed for a new post type or permalink structure to take effect in the same
+ * test.
  */
 export async function flushRewrites( requestUtils: RequestUtils ): Promise< void > {
 	await requestUtils.rest( {

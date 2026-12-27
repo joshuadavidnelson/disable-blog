@@ -1,19 +1,8 @@
-/**
- * The Customizer's Homepage Settings section, default plugin state. The
- * plugin hides two of its controls while a static front page is set, and
- * replaces its description.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Admin } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 
-/**
- * Internal dependencies
- */
 import { setReadingSettings } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
 import { STRINGS } from '../../config/strings';

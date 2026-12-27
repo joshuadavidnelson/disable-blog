@@ -1,8 +1,5 @@
 <?php
 /**
- * Tests for the Disable_Blog_Functions instance that Disable_Blog_Admin and
- * Disable_Blog_Public build for themselves.
- *
  * @package DisableBlog
  */
 
@@ -12,9 +9,6 @@
  */
 class ConstructorInjectionTest extends TestCase {
 
-	/**
-	 * The constructor must set up a real Disable_Blog_Functions instance.
-	 */
 	public function test_admin_constructor_builds_a_real_functions_instance() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
@@ -24,9 +18,6 @@ class ConstructorInjectionTest extends TestCase {
 		$this->assertInstanceOf( Disable_Blog_Functions::class, $property->getValue( $admin ) );
 	}
 
-	/**
-	 * The constructor must set up a real Disable_Blog_Functions instance.
-	 */
 	public function test_public_constructor_builds_a_real_functions_instance() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 

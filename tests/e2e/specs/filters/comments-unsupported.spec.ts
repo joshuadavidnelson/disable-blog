@@ -1,19 +1,6 @@
-/**
- * wp-admin behaviour when `dwpb_post_types_with_feature( 'comments' )` is
- * forced false via a `dwpb_post_types_supporting_comments` override.
- * `page`/`attachment` support comments by default, so this spec flips that
- * gate: the Comments menu, Discussion settings submenu, and admin-bar
- * comments bubble disappear, and both screens redirect.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	ADMIN_BAR_NEW_CONTENT,
 	MENU_COMMENTS,
@@ -47,7 +34,6 @@ test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_commen
 		await expect.soft( page.locator( MENU_COMMENTS ) ).toHaveCount( 0 );
 		await expect.soft( menuLink( page, 'options-discussion.php' ) ).toHaveCount( 0 );
 
-		// Controls: the rest of the menu is untouched.
 		await expect.soft( page.locator( MENU_PAGES ) ).toBeVisible();
 		await expect.soft( page.locator( MENU_SETTINGS ) ).toBeVisible();
 	} );

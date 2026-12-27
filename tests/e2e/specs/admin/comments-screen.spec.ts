@@ -1,22 +1,6 @@
-/**
- * The admin comments list table (`edit-comments.php`), default plugin state.
- *
- * `comment_filter()` (on `pre_get_comments`) scopes the query's post_type to
- * `dwpb_post_types_with_feature( 'comments' )` -- 'page'/'attachment' by
- * default -- excluding every comment on a 'post'.
- * `filter_admin_table_comment_count()` rewrites each view's count with the
- * same post-type-scoped SQL rather than trusting `wp_count_comments()`'s
- * cache.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { seedComment, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -56,19 +40,15 @@ test.describe( 'admin: comments list table (default state)', () => {
 		} );
 
 		test.afterAll( async ( { requestUtils } ) => {
-			// Force-deleting the post/page also deletes its comments.
 			await content.cleanup( requestUtils );
 		} );
 
 		test( 'post comments are filtered out of the comments list', async ( { admin, page } ) => {
 			await admin.visitAdminPage( 'edit-comments.php' );
 
-			// Scoped to #the-comment-list rows: core also emits a hidden
-			// <textarea class="comment"> per row (inline-edit's data carrier)
-			// duplicating the body, which an unscoped getByText() would also match.
+			// WordPress repeats each comment in a hidden textarea, which an unscoped match
+			// would also find.
 
-			// Control: the page's comment is a supported post type, so it must
-			// still be listed.
 			await expect(
 				page.locator( '#the-comment-list tr', { hasText: pageCommentContent } )
 			).toHaveCount( 1 );
@@ -112,8 +92,6 @@ test.describe( 'admin: comments list table (default state)', () => {
 			page,
 			requestUtils,
 		} ) => {
-			// Force-delete the page's comment, leaving only the 'post' comment,
-			// which comment_filter() excludes from every view's query entirely.
 			await requestUtils.rest( {
 				method: 'DELETE',
 				path: `/wp/v2/comments/${ pageCommentId }?force=true`,
@@ -121,9 +99,7 @@ test.describe( 'admin: comments list table (default state)', () => {
 
 			await admin.visitAdminPage( 'edit-comments.php' );
 
-			// Core's own empty-state copy. Scoped to #the-comment-list: core also
-			// renders a hidden #the-extra-comment-list clone repeating this same
-			// text, which an unscoped match would also hit.
+			// WordPress repeats this text in a hidden second list.
 			await expect(
 				page.locator( '#the-comment-list' ).getByText( 'No comments found.' )
 			).toBeVisible();
@@ -142,9 +118,7 @@ test.describe( 'admin: comments list table (default state)', () => {
 			page,
 			requestUtils,
 		} ) => {
-			// A before/after delta, not an absolute count: the "All" count is
-			// site-wide, so a fresh pair of comments (one supported type, one
-			// 'post') proves the post comment contributes zero to the delta.
+			// The count covers the whole site, so compare before and after.
 			await admin.visitAdminPage( 'edit-comments.php' );
 
 			const allCount = page.locator( '.subsubsub .all-count' );

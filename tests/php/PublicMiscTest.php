@@ -1,9 +1,5 @@
 <?php
 /**
- * Tests for the remaining Disable_Blog_Public surface: xmlrpc_methods(), its private
- * get_disabled_xmlrpc_methods() helper, filter_wp_headers(),
- * wp_sitemaps_post_types(), wp_sitemaps_taxonomies() and wp_author_sitemaps().
- *
  * @package DisableBlog
  */
 
@@ -19,12 +15,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
  */
 class PublicMiscTest extends TestCase {
 
-	/**
-	 * Invokes the private get_disabled_xmlrpc_methods() method via Reflection.
-	 *
-	 * @param Disable_Blog_Public $public Instance to invoke on.
-	 * @return array|bool
-	 */
 	private function invoke_get_disabled_xmlrpc_methods( Disable_Blog_Public $public ) {
 		$reflection = new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' );
 		$reflection->setAccessible( true );
@@ -32,12 +22,6 @@ class PublicMiscTest extends TestCase {
 		return $reflection->invoke( $public );
 	}
 
-	/**
-	 * The base, taxonomy-independent list of xmlrpc methods get_disabled_xmlrpc_methods()
-	 * always starts from.
-	 *
-	 * @return string[]
-	 */
 	private function base_xmlrpc_methods() {
 		return array(
 			'wp.getUsersBlogs',
@@ -69,12 +53,6 @@ class PublicMiscTest extends TestCase {
 		);
 	}
 
-	/**
-	 * The category-taxonomy-specific xmlrpc methods, added only when no other post type uses
-	 * the 'category' taxonomy.
-	 *
-	 * @return string[]
-	 */
 	private function category_xmlrpc_methods() {
 		return array(
 			'wp.newCategory',
@@ -87,20 +65,9 @@ class PublicMiscTest extends TestCase {
 		);
 	}
 
-	/**
-	 * The full method list get_disabled_xmlrpc_methods() builds and passes to the
-	 * dwpb_disabled_xmlrpc_methods filter when neither taxonomy is used elsewhere -- the
-	 * category and post_tag stubs every test in this section that needs this uses.
-	 *
-	 * @return string[]
-	 */
 	private function all_xmlrpc_methods() {
 		return array_merge( $this->base_xmlrpc_methods(), $this->category_xmlrpc_methods(), array( 'wp.getTags' ) );
 	}
-
-	/**
-	 * get_disabled_xmlrpc_methods() (private)
-	 */
 
 	public function test_get_disabled_xmlrpc_methods_includes_taxonomy_methods_when_neither_taxonomy_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
@@ -153,9 +120,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $this->base_xmlrpc_methods(), $this->invoke_get_disabled_xmlrpc_methods( $public ) );
 	}
 
-	/**
-	 * Returning false from dwpb_disabled_xmlrpc_methods disables the functionality entirely.
-	 */
 	public function test_get_disabled_xmlrpc_methods_filter_returning_false_disables_functionality() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', false );
@@ -169,8 +133,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * array_filter() preserves keys, so a non-string entry dropped from the middle leaves a gap
-	 * instead of the array being reindexed.
+	 * array_filter() preserves keys, so the dropped entry leaves a gap.
 	 */
 	public function test_get_disabled_xmlrpc_methods_filters_out_non_string_entries() {
 		$this->stub_tax_lookup_plumbing();
@@ -186,10 +149,6 @@ class PublicMiscTest extends TestCase {
 			$this->invoke_get_disabled_xmlrpc_methods( $public )
 		);
 	}
-
-	/**
-	 * xmlrpc_methods()
-	 */
 
 	public function test_xmlrpc_methods_removes_configured_methods_and_keeps_others() {
 		$this->stub_tax_lookup_plumbing();
@@ -226,10 +185,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $methods, $public->xmlrpc_methods( $methods ) );
 	}
 
-	/**
-	 * filter_wp_headers()
-	 */
-
 	public function test_filter_wp_headers_removes_pingback_header_by_default() {
 		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( true );
 
@@ -263,10 +218,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $headers, $public->filter_wp_headers( $headers ) );
 	}
 
-	/**
-	 * wp_sitemaps_post_types()
-	 */
-
 	public function test_wp_sitemaps_post_types_removes_post_key() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
@@ -287,10 +238,6 @@ class PublicMiscTest extends TestCase {
 
 		$this->assertSame( $input, $public->wp_sitemaps_post_types( $input ) );
 	}
-
-	/**
-	 * wp_sitemaps_taxonomies()
-	 */
 
 	public function test_wp_sitemaps_taxonomies_removes_both_when_neither_used_by_other_post_types() {
 		$this->stub_tax_lookup_plumbing();
@@ -328,9 +275,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
-	 * The isset() guard must skip the lookup entirely for a taxonomy key not present in the
-	 * input -- if dwpb_post_types_with_tax( 'category' ) were called anyway, its
-	 * filter has no expectation here and strict mode would fail the test.
+	 * The other lookup isn't stubbed, so calling it would fail in strict mode.
 	 */
 	public function test_wp_sitemaps_taxonomies_skips_lookup_for_taxonomy_key_not_present() {
 		$this->stub_tax_lookup_plumbing();
@@ -342,10 +287,6 @@ class PublicMiscTest extends TestCase {
 
 		$this->assertSame( array(), $result );
 	}
-
-	/**
-	 * wp_author_sitemaps()
-	 */
 
 	public function test_wp_author_sitemaps_returns_provider_unchanged_when_name_is_not_users() {
 		$functions = new Disable_Blog_Public_Functions_Double();
@@ -389,10 +330,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'users' ) );
 	}
 
-	/**
-	 * The dwpb_disable_user_sitemap filter must be able to force the sitemap off even though
-	 * the computed default would have kept it.
-	 */
 	public function test_wp_author_sitemaps_dwpb_disable_user_sitemap_filter_can_force_disable() {
 		$functions                                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return   = false;
@@ -404,10 +341,6 @@ class PublicMiscTest extends TestCase {
 		$this->assertFalse( $public->wp_author_sitemaps( new stdClass(), 'users' ) );
 	}
 
-	/**
-	 * The dwpb_disable_user_sitemap filter must be able to force the sitemap back on even
-	 * though the computed default would have disabled it.
-	 */
 	public function test_wp_author_sitemaps_dwpb_disable_user_sitemap_filter_can_force_enable() {
 		$functions                                   = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = true;

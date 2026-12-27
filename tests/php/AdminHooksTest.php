@@ -1,17 +1,9 @@
 <?php
 /**
- * Tests for the remaining Disable_Blog_Admin hook-callback surface: remove_menu_pages(),
- * remove_dashboard_widgets(), remove_widgets(), filter_widget_removal(),
- * remove_admin_bar_links(), remove_writing_options(), admin_body_class(), has_front_page(),
- * disable_press_this(), enqueue_styles(), enqueue_scripts(), customizer_styles(),
- * customizer_scripts() and plugin_links().
- *
  * @package DisableBlog
  */
 
-// DWPB_URL is only ever defined by disable-blog.php, which this suite never loads.
-// enqueue_scripts() and customizer_scripts() both read it directly, so it must exist before
-// either runs; guarded so re-running this file within the same process is safe.
+// Normally defined by disable-blog.php, which this suite never loads.
 if ( ! defined( 'DWPB_URL' ) ) {
 	define( 'DWPB_URL', 'https://example.test/wp-content/plugins/disable-blog/' );
 }
@@ -35,15 +27,11 @@ if ( ! defined( 'DWPB_URL' ) ) {
 class AdminHooksTest extends TestCase {
 
 	/**
-	 * The global $wp_admin_bar as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_wp_admin_bar;
 
 	/**
-	 * The global $pagenow as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_pagenow;
@@ -66,24 +54,10 @@ class AdminHooksTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Forces remove_writing_options()'s dwpb_remove_options_writing filter to $return_value.
-	 *
-	 * @param bool $return_value The value the filter should reply with.
-	 * @return void
-	 */
 	private function stub_remove_writing_options( $return_value ) {
 		WP_Mock::onFilter( 'dwpb_remove_options_writing' )->with( false )->reply( $return_value );
 	}
 
-	/**
-	 * remove_menu_pages()
-	 */
-
-	/**
-	 * With comments supported elsewhere and the writing page kept, only edit.php and its
-	 * tools.php submenu entry are removed.
-	 */
 	public function test_remove_menu_pages_removes_only_edit_and_tools_by_default() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( false );
@@ -102,10 +76,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_menu_pages();
 	}
 
-	/**
-	 * When no post type (other than 'post') supports comments, edit-comments.php and the
-	 * Settings > Discussion submenu entry are removed too.
-	 */
 	public function test_remove_menu_pages_also_removes_comments_pages_when_unsupported() {
 		$this->stub_feature_cache_hit( 'comments', false );
 		$this->stub_remove_writing_options( false );
@@ -127,9 +97,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_menu_pages();
 	}
 
-	/**
-	 * When remove_writing_options() is true, the writing submenu entry is removed too.
-	 */
 	public function test_remove_menu_pages_removes_writing_page_when_remove_writing_options_true() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( true );
@@ -149,9 +116,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_menu_pages();
 	}
 
-	/**
-	 * dwpb_menu_pages_to_remove must be able to add an extra top-level page to remove.
-	 */
 	public function test_remove_menu_pages_dwpb_menu_pages_to_remove_filter_can_add_a_page() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( false );
@@ -174,8 +138,7 @@ class AdminHooksTest extends TestCase {
 	}
 
 	/**
-	 * dwpb_menu_subpages_to_remove must be able to replace the subpages map entirely,
-	 * including the backwards-compatible single-string (rather than array) subpage form.
+	 * A plain string instead of an array is the older form and still has to work.
 	 */
 	public function test_remove_menu_pages_dwpb_menu_subpages_to_remove_filter_supports_string_value() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
@@ -197,13 +160,8 @@ class AdminHooksTest extends TestCase {
 	}
 
 	/**
-	 * remove_dashboard_widgets()
-	 */
-
-	/**
-	 * Expects the two widgets core no longer registers itself to be removed as usual.
-	 *
-	 * @return void
+	 * WordPress no longer registers these two itself, so on a current version there
+	 * is nothing else to remove.
 	 */
 	private function stub_retired_dashboard_widgets() {
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_recent_drafts' )->with( true )->reply( true );
@@ -245,16 +203,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_dashboard_widgets();
 	}
 
-	/**
-	 * remove_widgets()
-	 */
-
-	/**
-	 * The full list of widget classes remove_widgets() considers unregistering, in the
-	 * order the method itself declares them.
-	 *
-	 * @return string[]
-	 */
 	private function widget_class_names() {
 		return array(
 			'WP_Widget_Recent_Comments',
@@ -278,10 +226,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_widgets();
 	}
 
-	/**
-	 * dwpb_unregister_widgets must be able to keep a single widget registered without
-	 * affecting the others.
-	 */
 	public function test_remove_widgets_dwpb_unregister_widgets_filter_can_keep_one_widget() {
 		foreach ( $this->widget_class_names() as $widget ) {
 			$unregister = 'WP_Widget_Categories' !== $widget;
@@ -296,10 +240,6 @@ class AdminHooksTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_widgets();
 	}
-
-	/**
-	 * filter_widget_removal()
-	 */
 
 	public function test_filter_widget_removal_keeps_categories_widget_when_category_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
@@ -353,20 +293,12 @@ class AdminHooksTest extends TestCase {
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Tag_Cloud' ) );
 	}
 
-	/**
-	 * A widget name matching none of the three special cases passes $show through unchanged,
-	 * with no dependency on dwpb_post_types_with_tax()/dwpb_post_types_with_feature() at all.
-	 */
 	public function test_filter_widget_removal_passes_through_unrelated_widget_unchanged() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Links' ) );
 		$this->assertFalse( $admin->filter_widget_removal( false, 'WP_Widget_Links' ) );
 	}
-
-	/**
-	 * remove_admin_bar_links()
-	 */
 
 	public function test_remove_admin_bar_links_removes_comments_menu_when_unsupported_elsewhere() {
 		global $wp_admin_bar;
@@ -392,10 +324,6 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_admin_bar_links();
 	}
 
-	/**
-	 * remove_writing_options()
-	 */
-
 	public function test_remove_writing_options_false_by_default() {
 		$this->stub_remove_writing_options( false );
 
@@ -411,10 +339,6 @@ class AdminHooksTest extends TestCase {
 
 		$this->assertTrue( $admin->remove_writing_options() );
 	}
-
-	/**
-	 * admin_body_class()
-	 */
 
 	public function test_admin_body_class_appends_class_when_front_page_set() {
 		WP_Mock::userFunction( 'get_option' )->with( 'show_on_front' )->andReturn( 'page' );
@@ -434,10 +358,6 @@ class AdminHooksTest extends TestCase {
 		$this->assertSame( 'some-classes', $admin->admin_body_class( 'some-classes' ) );
 	}
 
-	/**
-	 * has_front_page()
-	 */
-
 	public function test_has_front_page_true_when_static_front_page_set() {
 		WP_Mock::userFunction( 'get_option' )->with( 'show_on_front' )->andReturn( 'page' );
 		WP_Mock::userFunction( 'get_option' )->with( 'page_on_front' )->andReturn( 5 );
@@ -449,8 +369,7 @@ class AdminHooksTest extends TestCase {
 	}
 
 	/**
-	 * show_on_front !== 'page' short-circuits the && before get_option( 'page_on_front' ) is
-	 * ever called -- leaving it unstubbed here is what proves that.
+	 * page_on_front isn't stubbed, so reading it would fail the test.
 	 */
 	public function test_has_front_page_false_when_show_on_front_is_not_page() {
 		WP_Mock::userFunction( 'get_option' )->with( 'show_on_front' )->andReturn( 'posts' );
@@ -470,10 +389,6 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->has_front_page() );
 	}
 
-	/**
-	 * disable_press_this()
-	 */
-
 	public function test_disable_press_this_terminates_via_wp_die() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
@@ -482,10 +397,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin->disable_press_this();
 	}
-
-	/**
-	 * enqueue_styles()
-	 */
 
 	public function test_enqueue_styles_registers_expected_handle_and_version() {
 		WP_Mock::userFunction( 'plugin_dir_url' )
@@ -504,10 +415,6 @@ class AdminHooksTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_styles();
 	}
-
-	/**
-	 * enqueue_scripts()
-	 */
 
 	public function test_enqueue_scripts_localizes_expected_vars() {
 		global $pagenow;
@@ -529,11 +436,8 @@ class AdminHooksTest extends TestCase {
 				'dwpb',
 				Mockery::on(
 					function ( $js_vars ) {
-						// WP_Mock's ->with() matches plain arrays with loose (==) comparison,
-						// under which a non-empty array or truthy string is indistinguishable
-						// from (bool) true. assertSame() enforces the real per-key types
-						// (string 'page', strict bool for the three *Supported flags) that
-						// wp_localize_script()/json_encode() actually depend on.
+						// with() compares arrays loosely, so a truthy string would pass for true.
+						// The script needs the exact types.
 						$this->assertSame(
 							array(
 								'page'                => 'edit',
@@ -551,10 +455,6 @@ class AdminHooksTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_scripts();
 	}
-
-	/**
-	 * customizer_styles()
-	 */
 
 	public function test_customizer_styles_outputs_style_block_when_front_page_set() {
 		WP_Mock::userFunction( 'get_option' )->with( 'show_on_front' )->andReturn( 'page' );
@@ -582,10 +482,6 @@ class AdminHooksTest extends TestCase {
 		$this->assertSame( '', $output );
 	}
 
-	/**
-	 * customizer_scripts()
-	 */
-
 	public function test_customizer_scripts_enqueues_and_localizes_expected_vars() {
 		WP_Mock::userFunction( 'wp_enqueue_script' )
 			->once()
@@ -610,10 +506,6 @@ class AdminHooksTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->customizer_scripts();
 	}
-
-	/**
-	 * plugin_links()
-	 */
 
 	public function test_plugin_links_returns_unchanged_links_when_user_cannot_install_plugins() {
 		WP_Mock::userFunction( 'current_user_can' )->once()->with( 'install_plugins' )->andReturn( false );

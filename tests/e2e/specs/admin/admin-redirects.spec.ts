@@ -1,19 +1,6 @@
-/**
- * Admin-screen 301 redirects, default plugin state.
- *
- * Assertions go through `expectRedirect()`/`expectStatus()` rather than
- * `page.goto()`, to avoid Chromium's 301 caching serving a stale redirect
- * (see `frontend/redirects.spec.ts`).
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { siteConfig, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -49,8 +36,6 @@ test.describe( 'admin: redirects (default state)', () => {
 	test.afterAll( async ( { requestUtils } ) => {
 		await content.cleanup( requestUtils );
 	} );
-
-	// redirect_admin_edit() / redirect_admin_post_new()
 
 	test( 'the posts list redirects to the pages list', async ( { request } ) => {
 		await expectRedirect( request, adminUrl( 'edit.php' ), editPageTarget, 301 );
@@ -94,8 +79,6 @@ test.describe( 'admin: redirects (default state)', () => {
 		}
 	} );
 
-	// Controls: prove the redirect is targeted, not a blanket catch-all
-
 	test( 'the pages list is not redirected', async ( { request } ) => {
 		await expectStatus( request, editPhp( 'page' ), 200 );
 	} );
@@ -110,9 +93,8 @@ test.describe( 'admin: redirects (default state)', () => {
 	test( 'a third-party tools.php subpage is not redirected by the plugin', async ( {
 		request,
 	} ) => {
-		// Not a bare status check: core itself 302s an unregistered
-		// tools.php?page=... slug, so this asserts specifically that the
-		// response isn't the plugin's own 301-to-dashboard.
+		// WordPress itself sends a 302 for an unknown tools page, so a status check
+		// alone isn't enough.
 		const response = await request.get(
 			adminUrl( 'tools.php?page=some-plugin-page' ),
 			{ maxRedirects: 0 }

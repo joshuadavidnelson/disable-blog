@@ -1,21 +1,6 @@
-/**
- * `dwpb_remove_pingback_header`, via the generic filter-override mechanism.
- *
- * `filter_wp_headers()` strips the X-Pingback header unless the filter
- * returns false.
- *
- * Control: frontend/search-and-head.spec.ts asserts the header is stripped
- * at the filter's shipped default (`true`).
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
@@ -29,8 +14,8 @@ test.describe( 'filters: X-Pingback header override (dwpb_remove_pingback_header
 	const content = createContentTracker();
 
 	test.beforeAll( async ( { requestUtils } ) => {
-		// pingStatus 'open' so pings_open() is true and core would set
-		// X-Pingback absent the plugin's filter.
+		// Without open pings WordPress sends no header, so there would be nothing to
+		// remove.
 		pageWithPingsOpen = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'pingback header override page' ),
 			pingStatus: 'open',

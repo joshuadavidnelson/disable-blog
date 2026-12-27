@@ -1,30 +1,11 @@
 /**
- * `dwpb_menu_pages_to_remove` and `dwpb_menu_subpages_to_remove`, via the
- * generic filter-override mechanism, with a filter-supplied addition rather
- * than just the plugin's own defaults (admin-menu.spec.ts).
- *
- * `dwpb_menu_pages_to_remove` filters a flat, numerically-indexed array, so
- * `{ append: [...] }` (`array_merge()`) adds a new entry cleanly.
- *
- * `dwpb_menu_subpages_to_remove` filters a `'parent.php' => [subpages]` map
- * instead. `array_merge()`'s append semantics only add new *integer* keys,
- * so appending here would land the pair under a numeric key rather than the
- * intended parent slug, and `remove_submenu_page()` would then be called
- * with that integer as the parent -- matching nothing. This block uses
- * `{ set: ... }` instead, supplying the whole map explicitly, which also
- * means the override REPLACES the plugin's default map rather than adding
- * to it -- deliberately omitting its `'tools.php' => [ 'tools.php' ]` entry
- * to prove that replacement below.
+ * The subpages filter takes a map of parent to subpages. An appended entry
+ * would get a numeric key and match nothing, so the test replaces the whole
+ * map.
  */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	MENU_AVAILABLE_TOOLS,
 	MENU_MEDIA,
@@ -51,7 +32,6 @@ test.describe( 'filters: dwpb_menu_pages_to_remove (append)', () => {
 
 		await expect( page.locator( MENU_MEDIA ) ).toHaveCount( 0 );
 
-		// Control: a top-level page not named in the override stays untouched.
 		await expect( page.locator( MENU_PAGES ) ).toBeVisible();
 	} );
 } );
@@ -59,8 +39,7 @@ test.describe( 'filters: dwpb_menu_pages_to_remove (append)', () => {
 test.describe( 'filters: dwpb_menu_subpages_to_remove (set)', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setFilterOverrides( requestUtils, {
-			// Deliberately omits the plugin's own default
-			// 'tools.php' => [ 'tools.php' ] entry -- see the file docblock.
+			// Leaves out the plugin's own tools.php entry on purpose.
 			dwpb_menu_subpages_to_remove: {
 				set: {
 					'options-general.php': [ 'options-permalink.php' ],
@@ -78,9 +57,6 @@ test.describe( 'filters: dwpb_menu_subpages_to_remove (set)', () => {
 
 		await expect( menuLink( page, 'options-permalink.php' ) ).toHaveCount( 0 );
 
-		// Control: Settings itself, and an entry the override left out
-		// (Writing, which the plugin's own defaults keep -- see
-		// filters/options-writing.spec.ts), stay visible.
 		await expect( page.locator( MENU_SETTINGS ) ).toBeVisible();
 		await expect( menuLink( page, 'options-writing.php' ) ).toBeVisible();
 	} );
@@ -88,8 +64,6 @@ test.describe( 'filters: dwpb_menu_subpages_to_remove (set)', () => {
 	test( 'omitting the default entry reinstates Available Tools', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		// Removed by the plugin's own default (admin-menu.spec.ts), but with
-		// no 'tools.php' key left in the replacement map, it comes back.
 		await expect( page.locator( MENU_AVAILABLE_TOOLS ) ).toBeVisible();
 		await expect( page.locator( MENU_TOOLS ) ).toBeVisible();
 	} );

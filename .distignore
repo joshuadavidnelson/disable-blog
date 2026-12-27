@@ -28,7 +28,7 @@
 /.wp-env.override.json
 /.wp-env.test.override.json
 
-# Test suites and e2e output
+# Tests
 /tests/
 /playwright/
 /artifacts/

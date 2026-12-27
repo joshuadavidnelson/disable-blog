@@ -1,22 +1,10 @@
 /**
- * Guaranteed-cleanup wrapper around the seed helpers in `config/seed.ts`:
- * each method records the id it creates, so a spec can seed content without
- * keeping its own id array and remove it all via `cleanup()` in one call.
- *
  * A plain object rather than a Playwright fixture, so one instance can span
- * both `beforeAll`+`afterAll` and `beforeEach`+`afterEach`.
- *
- * @see tests/e2e/config/seed.ts
+ * `beforeAll` and `afterAll`.
  */
 
-/**
- * External dependencies
- */
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import {
 	seedPost as seedPostRaw,
 	seedPage as seedPageRaw,
@@ -37,29 +25,18 @@ type SeededTerm = { termId: number; slug: string; link: string };
 type SeededComment = { id: number; approved: boolean };
 
 export interface ContentTracker {
-	/** Seed a post via {@link seedPostRaw} and track its id for cleanup. */
 	seedPost: ( requestUtils: RequestUtils, args: SeedPostArgs ) => Promise< SeededPost >;
-	/** Seed a page via {@link seedPageRaw} and track its id for cleanup. */
 	seedPage: ( requestUtils: RequestUtils, args: SeedPageArgs ) => Promise< SeededPost >;
-	/** Seed a term via {@link seedTermRaw} and track its id for cleanup. */
 	seedTerm: ( requestUtils: RequestUtils, args: SeedTermArgs ) => Promise< SeededTerm >;
-	/**
-	 * Seed a comment via {@link seedCommentRaw}. Not tracked separately --
-	 * deleting its post/page via {@link ContentTracker.cleanup} takes it too.
-	 */
+	/** Not tracked, because deleting its post deletes it too. */
 	seedComment: ( requestUtils: RequestUtils, args: SeedCommentArgs ) => Promise< SeededComment >;
 	/**
-	 * Remove everything seeded so far. Never throws -- safe to call
-	 * unconditionally from an afterEach/afterAll even if the matching seed
-	 * step failed partway through -- and drains its id lists so the tracker
-	 * stays reusable.
+	 * Never throws, so it is safe in an `afterAll` even when seeding failed
+	 * partway.
 	 */
 	cleanup: ( requestUtils: RequestUtils ) => Promise< void >;
 }
 
-/**
- * Create a fresh, empty {@link ContentTracker}.
- */
 export function createContentTracker(): ContentTracker {
 	const postIds: number[] = [];
 	const termIds: number[] = [];

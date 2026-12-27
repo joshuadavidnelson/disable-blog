@@ -1,8 +1,5 @@
 <?php
 /**
- * Tests for Disable_Blog_Public's feed surface: disable_feed(), feed_links_show_posts_feed(),
- * feed_links_show_comments_feed() and header_feeds().
- *
  * @package DisableBlog
  */
 
@@ -17,8 +14,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 class PublicFeedsTest extends TestCase {
 
 	/**
-	 * The global $post as it stood before the test, so it can be restored in tear_down().
-	 *
 	 * @var mixed
 	 */
 	private $original_post;
@@ -38,14 +33,6 @@ class PublicFeedsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Forces dwpb_post_types_with_feature( $feature ) to return $return_value, via the
-	 * dwpb_post_types_supporting_{$feature} filter that always applies to its computed result.
-	 *
-	 * @param string     $feature      The feature slug (e.g. 'comments').
-	 * @param array|bool $return_value The value dwpb_post_types_with_feature() should return.
-	 * @return void
-	 */
 	private function stub_post_types_with_feature_result( $feature, $return_value ) {
 		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
 		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
@@ -54,12 +41,6 @@ class PublicFeedsTest extends TestCase {
 		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )->with( false, array() )->reply( $return_value );
 	}
 
-	/**
-	 * The `$allowed_html` array wp_kses() is called with in the wp_die() message branch,
-	 * exactly as built in the source.
-	 *
-	 * @return array
-	 */
 	private function allowed_feed_html() {
 		return array(
 			'a' => array(
@@ -70,14 +51,6 @@ class PublicFeedsTest extends TestCase {
 		);
 	}
 
-	/**
-	 * disable_feed()
-	 */
-
-	/**
-	 * A comment feed must bail before ever touching $this->functions when another post type
-	 * still supports comments.
-	 */
 	public function test_disable_feed_returns_early_for_comment_feed_when_other_post_types_support_comments() {
 		$this->stub_post_types_with_feature_result( 'comments', array( 'book' ) );
 
@@ -89,10 +62,6 @@ class PublicFeedsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * A post feed ($is_comment_feed = false) must never call dwpb_post_types_with_feature() at
-	 * all -- if it did, the un-mocked WordPress functions inside it would fatal here.
-	 */
 	public function test_disable_feed_post_feed_never_checks_post_types_with_feature() {
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = false;
@@ -129,10 +98,6 @@ class PublicFeedsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	/**
-	 * Default behaviour: redirect() is called with the unfiltered home_url(), and neither the
-	 * dwpb_feed_message toggle nor wp_die() is reached.
-	 */
 	public function test_disable_feed_redirects_to_home_url_by_default() {
 		global $post;
 		$post            = new WP_Post();
@@ -151,9 +116,6 @@ class PublicFeedsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * The dwpb_redirect_feeds filter must be able to override the url that reaches redirect().
-	 */
 	public function test_disable_feed_dwpb_redirect_feeds_filter_overrides_url() {
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
@@ -176,10 +138,6 @@ class PublicFeedsTest extends TestCase {
 		$this->assertSame( array( 'https://example.test/custom-feed-redirect/' ), $functions->redirect_calls );
 	}
 
-	/**
-	 * dwpb_feed_message toggled true: wp_die() is reached (via the globally-throwing wp_die()
-	 * polyfill) instead of a redirect, carrying the default constructed message.
-	 */
 	public function test_disable_feed_dwpb_feed_message_true_reaches_wp_die_with_default_message() {
 		global $post;
 		$post            = new WP_Post();
@@ -209,9 +167,6 @@ class PublicFeedsTest extends TestCase {
 		$public->disable_feed( false );
 	}
 
-	/**
-	 * The dwpb_feed_die_message filter must be able to override the message wp_die() receives.
-	 */
 	public function test_disable_feed_dwpb_feed_die_message_filter_overrides_message() {
 		global $post;
 		$post            = new WP_Post();
@@ -242,20 +197,12 @@ class PublicFeedsTest extends TestCase {
 		$public->disable_feed( false );
 	}
 
-	/**
-	 * feed_links_show_posts_feed()
-	 */
-
 	public function test_feed_links_show_posts_feed_always_returns_false() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
 		$this->assertFalse( $public->feed_links_show_posts_feed( true ) );
 		$this->assertFalse( $public->feed_links_show_posts_feed( false ) );
 	}
-
-	/**
-	 * feed_links_show_comments_feed()
-	 */
 
 	public function test_feed_links_show_comments_feed_disables_link_when_no_other_post_types_support_comments() {
 		$this->stub_post_types_with_feature_result( 'comments', false );
@@ -273,10 +220,6 @@ class PublicFeedsTest extends TestCase {
 		$this->assertTrue( $public->feed_links_show_comments_feed( true ) );
 		$this->assertFalse( $public->feed_links_show_comments_feed( false ) );
 	}
-
-	/**
-	 * header_feeds()
-	 */
 
 	public function test_header_feeds_removes_all_four_feed_actions_from_wp_head() {
 		WP_Mock::userFunction( 'remove_action' )->once()->with( 'wp_head', 'feed_links', 2 );

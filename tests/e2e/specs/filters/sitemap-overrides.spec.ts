@@ -1,21 +1,6 @@
-/**
- * `dwpb_disable_user_sitemap`, via the generic filter-override mechanism.
- *
- * It overrides the computed "should the users sitemap be hidden" value inside
- * `wp_author_sitemaps()`, independent of the two conditions that normally
- * drive it -- see filters/author-archives.spec.ts.
- *
- * Control: frontend/author-archives.spec.ts asserts the shipped default.
- */
 
-/**
- * WordPress dependencies
- */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Internal dependencies
- */
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
 test.describe( 'filters: users sitemap override (dwpb_disable_user_sitemap)', () => {
