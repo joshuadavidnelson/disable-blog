@@ -15,13 +15,24 @@
 # Development tooling
 /.editorconfig
 /.wp-env.json
+/.wp-env.test.json
 /composer.json
 /composer.lock
 /package.json
 /package-lock.json
 /phpcs.xml
 /phpstan.neon.dist
+/phpunit.xml.dist
+/playwright.config.ts
+/tsconfig.json
+/.wp-env.override.json
+/.wp-env.test.override.json
+
+# Tests
 /tests/
+/playwright/
+/artifacts/
+/playwright-report/
 
 # Repository documentation; readme.txt is the WordPress.org readme
 /README.md
