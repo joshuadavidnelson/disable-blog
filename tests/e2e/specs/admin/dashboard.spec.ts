@@ -11,35 +11,41 @@ import {
 	rightNowPageCount,
 	rightNowCommentCount,
 } from '../../config/admin';
+import { createContentTracker } from '../../config/content-tracker';
+import { uniqueTitle } from '../../config/seed';
 
-test.describe( 'admin: dashboard (default state)', () => {
-	test.beforeEach( async ( { admin } ) => {
-		await admin.visitAdminPage( 'index.php' );
-	} );
+const content = createContentTracker();
 
-	test( 'the Quick Draft and Activity widgets are removed', async ( { page } ) => {
-		await expect( page.locator( DASHBOARD_QUICK_PRESS ) ).toHaveCount( 0 );
-		await expect( page.locator( DASHBOARD_ACTIVITY ) ).toHaveCount( 0 );
-	} );
+test.afterEach( async ( { requestUtils } ) => {
+	await content.cleanup( requestUtils );
+} );
 
-	test( 'other core dashboard widgets remain', async ( { page } ) => {
-		await expect( page.locator( DASHBOARD_RIGHT_NOW ) ).toBeVisible();
+test( 'admin: the dashboard drops blog widgets and counts (default state)', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	// Core prints each counter only when there is something to count.
+	await content.seedPost( requestUtils, { title: uniqueTitle( 'dashboard post' ) } );
+	const { id } = await content.seedPage( requestUtils, { title: uniqueTitle( 'dashboard page' ) } );
+	await content.seedComment( requestUtils, { postId: id, approved: true } );
 
-		// Which of the two shows depends on the WordPress version.
-		const untouchedCoreWidgets = page.locator(
-			`${ DASHBOARD_SITE_HEALTH }, ${ DASHBOARD_PRIMARY }`
-		);
+	await admin.visitAdminPage( 'index.php' );
 
-		await expect( untouchedCoreWidgets.first() ).toBeVisible();
-	} );
+	await expect.soft( page.locator( DASHBOARD_QUICK_PRESS ) ).toHaveCount( 0 );
+	await expect.soft( page.locator( DASHBOARD_ACTIVITY ) ).toHaveCount( 0 );
 
-	test( 'At a Glance hides the post and comment counts', async ( { page } ) => {
-		// Hidden with CSS, not removed.
-		await expect( rightNowPostCount( page ) ).toBeHidden();
-		await expect( rightNowCommentCount( page ) ).toBeHidden();
-	} );
+	// Hidden with CSS, not removed.
+	for ( const counter of [ rightNowPostCount( page ), rightNowCommentCount( page ) ] ) {
+		await expect.soft( counter ).toHaveCount( 1 );
+		await expect.soft( counter ).toBeHidden();
+	}
 
-	test( 'At a Glance still shows the page count', async ( { page } ) => {
-		await expect( rightNowPageCount( page ) ).toBeVisible();
-	} );
+	await expect.soft( page.locator( DASHBOARD_RIGHT_NOW ) ).toBeVisible();
+	await expect.soft( rightNowPageCount( page ) ).toBeVisible();
+
+	// Which of the two shows depends on the WordPress version.
+	await expect
+		.soft( page.locator( `${ DASHBOARD_SITE_HEALTH }, ${ DASHBOARD_PRIMARY }` ).first() )
+		.toBeVisible();
 } );

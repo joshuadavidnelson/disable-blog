@@ -1,8 +1,8 @@
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { siteConfig } from '../../config/seed';
 import {
+	ADMIN_BAR_NEW_CONTENT,
 	MENU_COMMENTS,
 	MENU_PAGES,
 	MENU_SETTINGS,
@@ -11,17 +11,11 @@ import {
 	menuLink,
 } from '../../config/admin';
 import { expectRedirect } from '../../config/redirects';
+import { siteConfig } from '../../config/seed';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
-
 test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_comments === false)', () => {
-	let dashboardTarget: string;
-
 	test.beforeAll( async ( { requestUtils } ) => {
-		const config = await siteConfig( requestUtils );
-		dashboardTarget = `${ config.homeUrl }${ adminUrl( 'index.php' ) }`;
-
 		await setFilterOverrides( requestUtils, {
 			dwpb_post_types_supporting_comments: false,
 		} );
@@ -31,31 +25,38 @@ test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_commen
 		await resetFilterOverrides( requestUtils );
 	} );
 
-	test( 'the Comments menu is removed', async ( { admin, page } ) => {
+	test( 'the Comments menu and Discussion settings submenu are removed', async ( {
+		admin,
+		page,
+	} ) => {
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		await expect( page.locator( MENU_COMMENTS ) ).toHaveCount( 0 );
-		await expect( page.locator( MENU_PAGES ) ).toBeVisible();
+		await expect.soft( page.locator( MENU_COMMENTS ) ).toHaveCount( 0 );
+		await expect.soft( menuLink( page, 'options-discussion.php' ) ).toHaveCount( 0 );
+
+		await expect.soft( page.locator( MENU_PAGES ) ).toBeVisible();
+		await expect.soft( page.locator( MENU_SETTINGS ) ).toBeVisible();
 	} );
 
-	test( 'the Discussion settings submenu is removed', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
+	test( 'the Comments and Discussion screens redirect to the dashboard', async ( {
+		request,
+		requestUtils,
+	} ) => {
+		const { homeUrl } = await siteConfig( requestUtils );
 
-		await expect( menuLink( page, 'options-discussion.php' ) ).toHaveCount( 0 );
-		await expect( page.locator( MENU_SETTINGS ) ).toBeVisible();
+		for ( const screen of [ 'edit-comments.php', 'options-discussion.php' ] ) {
+			await expectRedirect( request, adminUrl( screen ), homeUrl + adminUrl( 'index.php' ), 301 );
+		}
 	} );
 
-	test( 'edit-comments.php redirects to the dashboard', async ( { request } ) => {
-		await expectRedirect( request, adminUrl( 'edit-comments.php' ), dashboardTarget, 301 );
-	} );
+	test( 'the plugin script runs on the dashboard without errors', async ( { admin, page } ) => {
+		const errors: string[] = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 
-	test( 'options-discussion.php redirects to the dashboard', async ( { request } ) => {
-		await expectRedirect(
-			request,
-			adminUrl( 'options-discussion.php' ),
-			dashboardTarget,
-			301
-		);
+		await admin.visitAdminPage( 'index.php' );
+
+		expect( await page.evaluate( () => 'dwpb' in globalThis ) ).toBe( true );
+		expect( errors ).toEqual( [] );
 	} );
 
 	test( 'the admin-bar comments bubble is removed', async ( { admin, page } ) => {

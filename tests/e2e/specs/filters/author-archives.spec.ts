@@ -8,6 +8,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { userRowLocator } from '../../config/admin';
 import { siteConfig, uniqueTitle } from '../../config/seed';
+import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { expectRedirect } from '../../config/redirects';
 import { setFixtures, resetFixtures, FIXTURE_TOGGLES } from '../../config/fixtures';
@@ -83,6 +84,8 @@ test.describe( 'author archives: CPT-backed (dwpb_author_archive_post_types)', (
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	const content = createContentTracker();
+	let post: SeededPost;
+	let newsItem: SeededPost;
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setFixtures( requestUtils, {
@@ -90,6 +93,15 @@ test.describe( 'author archives: CPT-backed (dwpb_author_archive_post_types)', (
 		} );
 		await setFilterOverrides( requestUtils, {
 			dwpb_author_archive_post_types: { set: [ 'news' ] },
+		} );
+
+		// Written by the default API user, whose archive is /author/admin/.
+		post = await content.seedPost( requestUtils, {
+			title: uniqueTitle( 'author archive post' ),
+		} );
+		newsItem = await content.seedPost( requestUtils, {
+			title: uniqueTitle( 'author archive news' ),
+			postType: 'news',
 		} );
 	} );
 
@@ -102,18 +114,7 @@ test.describe( 'author archives: CPT-backed (dwpb_author_archive_post_types)', (
 
 	test( 'author archives serve CPT content when a post type opts in', async ( {
 		request,
-		requestUtils,
 	} ) => {
-		// Written by the default API user, whose archive is /author/admin/.
-		const post = await content.seedPost( requestUtils, {
-			title: uniqueTitle( 'author archive post' ),
-		} );
-
-		const newsItem = await content.seedPost( requestUtils, {
-			title: uniqueTitle( 'author archive news' ),
-			postType: 'news',
-		} );
-
 		const response = await request.get( '/author/admin/' );
 
 		expect( response.status() ).toBe( 200 );

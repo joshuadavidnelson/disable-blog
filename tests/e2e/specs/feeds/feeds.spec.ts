@@ -1,7 +1,7 @@
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { siteConfig, uniqueTitle } from '../../config/seed';
+import { siteConfig, uniqueTitle, resetContent } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { expectRedirect, expectStatus } from '../../config/redirects';
@@ -27,6 +27,9 @@ test.describe( 'feeds: default state', () => {
 		seededPost = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'feeds post' ),
 		} );
+
+		// Without a comment on a post, this feed has nothing the plugin would redirect.
+		await content.seedComment( requestUtils, { postId: seededPost.id, approved: true } );
 
 		seededPage = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'feeds page' ),
@@ -69,6 +72,22 @@ test.describe( 'feeds: default state', () => {
 		}
 	} );
 
+	test( 'query-string feed URLs redirect to the home URL', async ( { request } ) => {
+		for ( const format of [ 'feed', 'rdf', 'rss2', 'atom' ] ) {
+			await expectRedirect( request, `/?feed=${ format }`, homeUrl );
+		}
+	} );
+
+	test( 'a search feed still renders its results', async ( { request } ) => {
+		const response = await expectStatus(
+			request,
+			`/?s=${ encodeURIComponent( seededPage.title ) }&feed=rss2`,
+			200
+		);
+
+		expect( await response.text() ).toContain( seededPage.permalink );
+	} );
+
 	test( 'the site comments feed still renders', async ( { request } ) => {
 		// The feed stays because pages support comments.
 		const response = await request.get( '/comments/feed/', { maxRedirects: 0 } );
@@ -84,31 +103,6 @@ test.describe( 'feeds: default state', () => {
 
 		expect( response.status() ).toBe( 200 );
 		expect( response.headers()[ 'content-type' ] ).toContain( 'xml' );
-	} );
-
-	test( 'a query-string feed URL redirects to the home URL', async ( {
-		request,
-	} ) => {
-		await expectRedirect( request, '/?feed=rss2', homeUrl );
-	} );
-
-	test( 'every query-string feed format redirects to the home URL', async ( {
-		request,
-	} ) => {
-		const feedFormats = [ 'feed', 'rdf', 'rss2', 'atom' ];
-
-		for ( const format of feedFormats ) {
-			await expectRedirect( request, `/?feed=${ format }`, homeUrl );
-		}
-	} );
-
-	test( 'a query-string feed redirect has no post content', async ( {
-		request,
-	} ) => {
-		const response = await request.get( '/?feed=rss2', { maxRedirects: 0 } );
-		const body = await response.text();
-
-		expect( body ).not.toContain( seededPost.title );
 	} );
 
 	test( "a category archive's feed redirects, swept in by disable_feed()", async ( {
@@ -127,69 +121,14 @@ test.describe( 'feeds: default state', () => {
 		await expectRedirect( request, `${ tagTerm.link }feed/`, frontPageUrl );
 	} );
 
-	test( 'a search feed still renders its results', async ( { request } ) => {
-		const response = await expectStatus(
-			request,
-			`/?s=${ encodeURIComponent( seededPage.title ) }&feed=rss2`,
-			200
-		);
-
-		expect( await response.text() ).toContain( seededPage.permalink );
-	} );
-
 	test( "an author archive's feed redirects, swept in by disable_feed()", async ( {
 		request,
 	} ) => {
-		// Author archives are on here, so only disable_feed() catches this one.
 		await expectRedirect( request, '/author/admin/feed/', homeUrl );
 	} );
 } );
 
-test.describe( "feeds: a post's own feed without page redirects", () => {
-	test.use( { storageState: { cookies: [], origins: [] } } );
-
-	let homeUrl: string;
-	let seededPost: SeededPost;
-
-	const content = createContentTracker();
-
-	test.beforeAll( async ( { requestUtils } ) => {
-		const config = await siteConfig( requestUtils );
-		homeUrl = config.homeUrl;
-
-		seededPost = await content.seedPost( requestUtils, {
-			title: uniqueTitle( 'feeds singular post' ),
-		} );
-	} );
-
-	test.afterAll( async ( { requestUtils } ) => {
-		await content.cleanup( requestUtils );
-	} );
-
-	test.afterEach( async ( { requestUtils } ) => {
-		await resetFilterOverrides( requestUtils );
-	} );
-
-	test( "a post's own content feed redirects", async ( {
-		request,
-		requestUtils,
-	} ) => {
-		// With page redirects off, only disable_feed() is left to catch it.
-		await setFilterOverrides( requestUtils, {
-			dwpb_redirect_front_end: false,
-		} );
-
-		// Without withoutcomments=1, WordPress serves the comment feed here, which
-		// stays.
-		await expectRedirect(
-			request,
-			`${ seededPost.permalink }feed/?withoutcomments=1`,
-			homeUrl
-		);
-	} );
-} );
-
-test.describe( "feeds: disable_feed()'s sweep also catches tag archive feeds", () => {
+test.describe( "feeds: disable_feed() without page redirects", () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	let homeUrl: string;
@@ -232,4 +171,29 @@ test.describe( "feeds: disable_feed()'s sweep also catches tag archive feeds", (
 
 		await expectRedirect( request, `${ tagTerm.link }feed/`, homeUrl );
 	} );
+
+	test( "a post's own content feed redirects", async ( { request, requestUtils } ) => {
+		await setFilterOverrides( requestUtils, {
+			dwpb_redirect_front_end: false,
+		} );
+
+		// Without this parameter WordPress serves the post's comment feed, which stays.
+		await expectRedirect(
+			request,
+			`${ seededPost.permalink }feed/?withoutcomments=1`,
+			homeUrl
+		);
+	} );
+} );
+
+test( 'feeds: the main feed redirects on a site without posts', async ( {
+	request,
+	requestUtils,
+} ) => {
+	const { homeUrl } = await siteConfig( requestUtils );
+
+	// Every spec seeds its own content, so none misses any.
+	await resetContent( requestUtils );
+
+	await expectRedirect( request, '/feed/', homeUrl );
 } );

@@ -19,7 +19,7 @@
       "./vendor/bin/phpcs"
     ],
     "lint": [
-      "find *.php includes/ -type f -name '*.php' -print0 | xargs -0 -L1 -P4 -- php -l"
+      "find *.php includes/ tests/ -type f -name '*.php' -print0 | xargs -0 -L1 -P4 -- php -l"
     ],
     "test": [
       "./vendor/bin/phpunit"
@@ -61,7 +61,6 @@
     "phpunit/phpunit": "^9.6",
     "10up/wp_mock": "^1.1",
     "yoast/phpunit-polyfills": "^4.0",
-    "mockery/mockery": "^1.6",
-    "phpstan/phpstan-phpunit": "^2.0"
+    "mockery/mockery": "^1.6"
   }
 }
