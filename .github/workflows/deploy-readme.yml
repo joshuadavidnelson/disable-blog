@@ -3,14 +3,23 @@ on:
   push:
     branches:
     - stable
+    # Only the files this workflow sends to WordPress.org.
+    paths:
+    - "readme.txt"
+    - ".wordpress-org/**"
+permissions:
+  contents: "read"
+
 jobs:
   trunk:
     name: Push to trunk
     runs-on: ubuntu-latest
+    environment: wordpress-org-assets
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - name: WordPress.org plugin asset/readme update
-      uses: 10up/action-wordpress-plugin-asset-update@stable
+      # Pinned to a commit because this action receives the WordPress.org password.
+      uses: 10up/action-wordpress-plugin-asset-update@2480306f6f693672726d08b5917ea114cb2825f7 # 2.2.0
       env:
         SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
