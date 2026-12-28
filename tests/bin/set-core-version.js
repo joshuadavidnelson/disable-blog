@@ -6,13 +6,13 @@
  *   node ./tests/bin/set-core-version.js https://wordpress.org/wordpress-7.1.zip
  *   node ./tests/bin/set-core-version.js latest
  *
- * "latest" goes back to the version pinned in .wp-env.json.
+ * "latest" goes back to the version pinned in .wp-env.test.json.
  */
 
 const fs = require("fs");
 const { exit } = require("process");
 
-const path = `${process.cwd()}/.wp-env.override.json`;
+const path = `${process.cwd()}/.wp-env.test.override.json`;
 
 let config = fs.existsSync(path) ? require(path) : {};
 

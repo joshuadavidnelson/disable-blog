@@ -1657,6 +1657,19 @@ class Disable_Blog_Admin {
 	}
 
 	/**
+	 * Turn off random content redirects (WP 7.2) if no post type supports them.
+	 *
+	 * Also removes the "Random base" field from the permalink settings.
+	 *
+	 * @since 0.5.7
+	 * @param bool $enabled Whether random content redirects are enabled.
+	 * @return bool
+	 */
+	public function random_content_redirect( $enabled ) {
+		return $enabled && ! empty( get_post_types( array( 'randomable' => true ) ) );
+	}
+
+	/**
 	 * Filter the block settings to change the post type from 'post' to 'page'.
 	 *
 	 * @since 0.5.5

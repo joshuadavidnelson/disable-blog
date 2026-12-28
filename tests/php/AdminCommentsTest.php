@@ -1,0 +1,418 @@
+<?php
+/**
+ * @package DisableBlog
+ */
+
+require_once __DIR__ . '/Support/fixtures/class-admin-wpdb-double.php';
+
+/**
+ * @covers Disable_Blog_Admin::get_comment_counts
+ * @covers Disable_Blog_Admin::filter_comment_status
+ * @covers Disable_Blog_Admin::filter_existing_comments
+ * @covers Disable_Blog_Admin::filter_taxonomy_count
+ * @covers Disable_Blog_Admin::get_term_post_count_by_type
+ */
+class AdminCommentsTest extends TestCase {
+
+	/**
+	 * @var mixed
+	 */
+	private $original_wpdb;
+
+	/**
+	 * @var mixed
+	 */
+	private $original_pagenow;
+
+	/**
+	 * @var mixed
+	 */
+	private $original_current_screen;
+
+	protected function set_up() {
+		parent::set_up();
+
+		global $wpdb, $pagenow, $current_screen;
+		$this->original_wpdb           = $wpdb ?? null;
+		$this->original_pagenow        = $pagenow ?? null;
+		$this->original_current_screen = $current_screen ?? null;
+		$pagenow                       = null;
+	}
+
+	protected function tear_down() {
+		global $wpdb, $pagenow, $current_screen;
+		$wpdb           = $this->original_wpdb;
+		$pagenow        = $this->original_pagenow;
+		$current_screen = $this->original_current_screen;
+
+		parent::tear_down();
+	}
+
+	private function stub_wpdb_get_results( array $rows ) {
+		global $wpdb;
+		$wpdb = new Disable_Blog_Admin_Wpdb_Double( $rows );
+	}
+
+	public function test_get_comment_counts_leaves_out_comments_on_posts() {
+		$this->stub_wpdb_get_results( array() );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+		$admin->get_comment_counts();
+
+		global $wpdb;
+		$rule = "wp_comments.comment_post_ID NOT IN ( SELECT ID FROM wp_posts WHERE post_type = 'post' )";
+		$this->assertStringContainsString( "FROM wp_comments WHERE {$rule} GROUP BY comment_approved", preg_replace( '/\s+/', ' ', $wpdb->last_query ) );
+
+		$admin->get_comment_counts( 42 );
+		$this->assertStringContainsString( "WHERE wp_comments.comment_post_ID = 42 AND {$rule} GROUP BY", preg_replace( '/\s+/', ' ', $wpdb->last_query ) );
+	}
+
+	public function test_get_comment_counts_trash_row_only() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => 'trash',
+					'total'            => '2',
+				),
+			)
+		);
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$counts = $admin->get_comment_counts();
+
+		$this->assertSame( 2, $counts['trash'] );
+		$this->assertSame( 0, $counts['total_comments'] );
+		$this->assertSame( 0, $counts['all'] );
+	}
+
+	public function test_get_comment_counts_post_trashed_row_only() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => 'post-trashed',
+					'total'            => '1',
+				),
+			)
+		);
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$counts = $admin->get_comment_counts();
+
+		$this->assertSame( 1, $counts['post-trashed'] );
+		$this->assertSame( 0, $counts['total_comments'] );
+		$this->assertSame( 0, $counts['all'] );
+	}
+
+	public function test_get_comment_counts_spam_row_only() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => 'spam',
+					'total'            => '4',
+				),
+			)
+		);
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$counts = $admin->get_comment_counts();
+
+		$this->assertSame( 4, $counts['spam'] );
+		$this->assertSame( 4, $counts['total_comments'] );
+		$this->assertSame( 0, $counts['all'] );
+	}
+
+	public function test_get_comment_counts_approved_row_only() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => '1',
+					'total'            => '10',
+				),
+			)
+		);
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$counts = $admin->get_comment_counts();
+
+		$this->assertSame( 10, $counts['approved'] );
+		$this->assertSame( 10, $counts['total_comments'] );
+		$this->assertSame( 10, $counts['all'] );
+	}
+
+	public function test_get_comment_counts_awaiting_moderation_row_only() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => '0',
+					'total'            => '3',
+				),
+			)
+		);
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$counts = $admin->get_comment_counts();
+
+		$this->assertSame( 3, $counts['awaiting_moderation'] );
+		$this->assertSame( 3, $counts['moderated'] );
+		$this->assertSame( 3, $counts['total_comments'] );
+		$this->assertSame( 3, $counts['all'] );
+	}
+
+	public function test_get_comment_counts_unrecognized_status_row_hits_default_arm() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => 'unmapped-status',
+					'total'            => '99',
+				),
+			)
+		);
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$expected = array(
+			'moderated'           => 0,
+			'approved'            => 0,
+			'awaiting_moderation' => 0,
+			'spam'                => 0,
+			'trash'               => 0,
+			'post-trashed'        => 0,
+			'total_comments'      => 0,
+			'all'                 => 0,
+		);
+		$this->assertSame( $expected, $admin->get_comment_counts() );
+	}
+
+	public function test_get_comment_counts_aggregates_every_status_across_multiple_rows() {
+		$this->stub_wpdb_get_results(
+			array(
+				array(
+					'comment_approved' => 'trash',
+					'total'            => '2',
+				),
+				array(
+					'comment_approved' => 'post-trashed',
+					'total'            => '1',
+				),
+				array(
+					'comment_approved' => 'spam',
+					'total'            => '4',
+				),
+				array(
+					'comment_approved' => '1',
+					'total'            => '10',
+				),
+				array(
+					'comment_approved' => '0',
+					'total'            => '3',
+				),
+				array(
+					'comment_approved' => 'unmapped-status',
+					'total'            => '99',
+				),
+			)
+		);
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$expected = array(
+			'moderated'           => 3,
+			'approved'            => 10,
+			'awaiting_moderation' => 3,
+			'spam'                => 4,
+			'trash'               => 2,
+			'post-trashed'        => 1,
+			'total_comments'      => 17,
+			'all'                 => 13,
+		);
+		$this->assertSame( $expected, $admin->get_comment_counts() );
+	}
+
+	public function test_filter_comment_status_returns_false_for_post_post_type() {
+		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'post' );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertFalse( $admin->filter_comment_status( true, 5 ) );
+	}
+
+	public function test_filter_comment_status_passes_open_through_for_other_post_types() {
+		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'page' );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertTrue( $admin->filter_comment_status( true, 5 ) );
+		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'page' );
+		$this->assertFalse( $admin->filter_comment_status( false, 5 ) );
+	}
+
+	public function test_filter_existing_comments_returns_empty_array_for_post_post_type() {
+		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'post' );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertSame( array(), $admin->filter_existing_comments( array( 'a-comment' ), 5 ) );
+	}
+
+	public function test_filter_existing_comments_passes_comments_through_for_other_post_types() {
+		WP_Mock::userFunction( 'get_post_type' )->once()->with( 5 )->andReturn( 'page' );
+
+		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$comments = array( 'a-comment' );
+
+		$this->assertSame( $comments, $admin->filter_existing_comments( $comments, 5 ) );
+	}
+
+	public function test_filter_taxonomy_count_updates_count_for_category_tag() {
+		global $current_screen;
+		$current_screen            = new stdClass();
+		$current_screen->post_type = 'book';
+		WP_Mock::userFunction( 'get_current_screen' )->once()->andReturn( $current_screen );
+
+		$admin = $this->getMockBuilder( Disable_Blog_Admin::class )
+			->setConstructorArgs( array( 'disable-blog', '0.5.6' ) )
+			->onlyMethods( array( 'get_term_post_count_by_type' ) )
+			->getMock();
+		$admin->expects( $this->once() )
+			->method( 'get_term_post_count_by_type' )
+			->with( 7, 'category', 'book' )
+			->willReturn( 4 );
+
+		$tag           = new stdClass();
+		$tag->taxonomy = 'category';
+		$tag->term_id  = 7;
+		$tag->count    = 1;
+
+		$actions = array( 'edit' => '<a>Edit</a>' );
+		$result  = $admin->filter_taxonomy_count( $actions, $tag );
+
+		$this->assertSame( $actions, $result );
+		$this->assertSame( 4, $tag->count );
+	}
+
+	public function test_filter_taxonomy_count_updates_count_for_post_tag_tag() {
+		global $current_screen;
+		$current_screen            = new stdClass();
+		$current_screen->post_type = 'page';
+		WP_Mock::userFunction( 'get_current_screen' )->once()->andReturn( $current_screen );
+
+		$admin = $this->getMockBuilder( Disable_Blog_Admin::class )
+			->setConstructorArgs( array( 'disable-blog', '0.5.6' ) )
+			->onlyMethods( array( 'get_term_post_count_by_type' ) )
+			->getMock();
+		$admin->expects( $this->once() )
+			->method( 'get_term_post_count_by_type' )
+			->with( 9, 'post_tag', 'page' )
+			->willReturn( 0 );
+
+		$tag           = new stdClass();
+		$tag->taxonomy = 'post_tag';
+		$tag->term_id  = 9;
+		$tag->count    = 6;
+
+		$admin->filter_taxonomy_count( array(), $tag );
+
+		$this->assertSame( 0, $tag->count );
+	}
+
+	public function test_filter_taxonomy_count_leaves_unrelated_taxonomy_unchanged() {
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$tag           = new stdClass();
+		$tag->taxonomy = 'custom_tax';
+		$tag->term_id  = 3;
+		$tag->count    = 2;
+
+		$admin->filter_taxonomy_count( array(), $tag );
+
+		$this->assertSame( 2, $tag->count );
+	}
+
+	public function test_filter_taxonomy_count_leaves_tag_unchanged_when_required_properties_missing() {
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$tag           = new stdClass();
+		$tag->taxonomy = 'category';
+
+		$actions = array( 'edit' => '<a>Edit</a>' );
+		$this->assertSame( $actions, $admin->filter_taxonomy_count( $actions, $tag ) );
+		$this->assertSame( array( 'taxonomy' => 'category' ), get_object_vars( $tag ) );
+	}
+
+	/**
+	 * An overload mock, so WP_Query exists only in the isolated process of the test
+	 * that uses it.
+	 */
+	private function stub_wp_query_returns_posts( array $posts, &$captured_args = null ) {
+		$container = Mockery::getContainer();
+		$container->mock( 'overload:WP_Query' )
+			->shouldReceive( '__construct' )
+			->once()
+			->andReturnUsing(
+				function ( $args ) use ( $container, $posts, &$captured_args ) {
+					$captured_args    = $args;
+					$mocks            = $container->getMocks();
+					$instance         = end( $mocks );
+					$instance->posts  = $posts;
+				}
+			);
+	}
+
+	/**
+	 * Isolated, because a declared WP_Query stays for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_term_post_count_by_type_returns_post_count_when_posts_found() {
+		$this->stub_wp_query_returns_posts( array( 101, 102, 103 ) );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertSame( 3, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_term_post_count_by_type_returns_zero_when_no_posts_found() {
+		$this->stub_wp_query_returns_posts( array() );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertSame( 0, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
+	}
+
+	/**
+	 * The cap of 100 posts is also the highest count the term list can show.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_term_post_count_by_type_builds_expected_query_args() {
+		$captured_args = null;
+		$this->stub_wp_query_returns_posts( array(), $captured_args );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$admin->get_term_post_count_by_type( 7, 'post_tag', 'page' );
+
+		$this->assertSame(
+			array(
+				'fields'                 => 'ids',
+				'posts_per_page'         => 100,
+				'post_type'              => 'page',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => 'post_tag',
+						'field'    => 'id',
+						'terms'    => 7,
+					),
+				),
+			),
+			$captured_args
+		);
+	}
+}

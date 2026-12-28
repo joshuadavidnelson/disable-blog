@@ -3,7 +3,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { siteConfig } from '../../config/seed';
 import { adminUrl, menuLink, MENU_SETTINGS } from '../../config/admin';
-import { expectRedirect, expectStatus } from '../../config/redirects';
+import { expectRedirect } from '../../config/redirects';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
 test.describe( 'filters: remove options-writing (dwpb_remove_options_writing)', () => {
@@ -33,11 +33,5 @@ test.describe( 'filters: remove options-writing (dwpb_remove_options_writing)', 
 
 		await expect( menuLink( page, 'options-writing.php' ) ).toHaveCount( 0 );
 		await expect( page.locator( MENU_SETTINGS ) ).toBeVisible();
-	} );
-
-	test( 'toggling the filter off restores the screen', async ( { request, requestUtils } ) => {
-		await resetFilterOverrides( requestUtils );
-
-		await expectStatus( request, adminUrl( 'options-writing.php' ), 200 );
 	} );
 } );

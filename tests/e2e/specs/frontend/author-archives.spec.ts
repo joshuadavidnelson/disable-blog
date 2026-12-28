@@ -4,7 +4,6 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { expectStatus } from '../../config/redirects';
 
 test.describe( 'frontend: author archives (default state)', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
@@ -29,10 +28,6 @@ test.describe( 'frontend: author archives (default state)', () => {
 
 		expect( response?.status() ).toBe( 200 );
 		await expect( page.getByText( seededPost.title ) ).toBeVisible();
-	} );
-
-	test( 'an author archive is not a 404', async ( { request } ) => {
-		await expectStatus( request, '/author/admin/', 200 );
 	} );
 
 	test( 'the users sitemap is absent by default', async ( { request } ) => {

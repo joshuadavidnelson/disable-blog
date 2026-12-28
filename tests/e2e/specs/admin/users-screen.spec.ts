@@ -2,48 +2,32 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { userRowLocator } from '../../config/admin';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
-test.describe( 'admin: users screen (default state)', () => {
-	test( 'the Posts column is replaced by a Pages column', async ( {
-		admin,
-		page,
-		requestUtils,
-	} ) => {
-		const strings = await pluginStrings( requestUtils );
+test( 'admin: the users screen counts pages instead of posts (default state)', async ( {
+	admin,
+	page,
+	request,
+	requestUtils,
+} ) => {
+	const me = await requestUtils.rest< { id: number } >( { path: '/wp/v2/users/me' } );
 
-		await admin.visitAdminPage( 'users.php' );
+	await admin.visitAdminPage( 'users.php' );
 
-		await expect( page.locator( '#posts' ) ).toHaveCount( 0 );
+	await expect.soft( page.locator( '#posts' ) ).toHaveCount( 0 );
 
-		await expect( page.locator( 'th#page' ) ).toHaveText( strings.users_pages_column_label );
-	} );
+	await expect.soft( page.locator( 'th#page' ) ).toHaveText( STRINGS.users_pages_column_label );
 
-	test( 'the pages count links to the author-filtered pages list', async ( {
-		admin,
-		page,
-		requestUtils,
-	} ) => {
-		const me = await requestUtils.rest< { id: number } >( { path: '/wp/v2/users/me' } );
+	const row = userRowLocator( page, me.id );
+	const pagesLink = row.locator( '.column-page a' );
+	const pages = await request.get( `/wp-json/wp/v2/pages?author=${ me.id }` );
+	await expect
+		.soft( pagesLink.locator( '[aria-hidden]' ) )
+		.toHaveText( pages.headers()[ 'x-wp-total' ] );
+	await expect
+		.soft( pagesLink )
+		.toHaveAttribute( 'href', new RegExp( `edit\\.php\\?post_type=page&author=${ me.id }$` ) );
 
-		await admin.visitAdminPage( 'users.php' );
-
-		const link = userRowLocator( page, me.id ).locator( '.column-page a' );
-
-		await expect( link ).toHaveAttribute(
-			'href',
-			new RegExp( `edit\\.php\\?post_type=page&author=${ me.id }` )
-		);
-	} );
-
-	test( 'the View row action is present by default', async ( { admin, page, requestUtils } ) => {
-		const me = await requestUtils.rest< { id: number } >( { path: '/wp/v2/users/me' } );
-
-		await admin.visitAdminPage( 'users.php' );
-
-		// Row actions are hidden until hover.
-		const viewAction = userRowLocator( page, me.id ).locator( '.row-actions .view a' );
-
-		await expect( viewAction ).toHaveCount( 1 );
-	} );
+	// Row actions are hidden until hover.
+	await expect.soft( row.locator( '.row-actions .view a' ) ).toHaveCount( 1 );
 } );

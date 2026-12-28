@@ -236,46 +236,17 @@ function sortKeys( value ) {
 }
 
 /**
- * wp-env uses the folder's name when nothing maps the repository.
- *
- * @return {string}
- */
-function pluginContainerPath() {
-	for ( const file of [ '.wp-env.override.json', '.wp-env.json' ] ) {
-		const configPath = path.join( REPO_ROOT, file );
-		if ( ! fs.existsSync( configPath ) ) {
-			continue;
-		}
-		const config = JSON.parse( fs.readFileSync( configPath, 'utf8' ) );
-		/** @type {Record<string, string>} */
-		const mappings = {
-			...( config.mappings ?? {} ),
-			...( config.env?.tests?.mappings ?? {} ),
-		};
-		for ( const [ target, source ] of Object.entries( mappings ) ) {
-			if (
-				target.startsWith( 'wp-content/plugins/' ) &&
-				path.resolve( REPO_ROOT, source ) === path.resolve( REPO_ROOT )
-			) {
-				return target;
-			}
-		}
-	}
-
-	return `wp-content/plugins/${ path.basename( path.resolve( REPO_ROOT ) ) }`;
-}
-
-/**
  * @return {Record<string, unknown>}
  */
 function dump() {
 	const wpEnv = path.join( REPO_ROOT, 'node_modules', '.bin', 'wp-env' );
-	const dir = `${ pluginContainerPath() }/tests/compat`;
+	const dir = 'wp-content/plugins/disable-blog/tests/compat';
 	const result = spawnSync(
 		wpEnv,
 		[
+			'--config=.wp-env.test.json',
 			'run',
-			'tests-cli',
+			'cli',
 			'--',
 			'wp',
 			`--require=${ dir }/isolate-fixtures.php`,

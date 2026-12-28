@@ -105,6 +105,9 @@ class Disable_Blog {
 		if ( false === $current_version || DWPB_VERSION !== $current_version ) {
 			// do things on update.
 
+			// WordPress rebuilds its rewrite rules when this option is missing.
+			delete_option( 'rewrite_rules' );
+
 			// Comment queries and counts cached by an earlier version can include comments
 			// the rule hides.
 			dwpb_flush_comment_caches();
@@ -273,6 +276,8 @@ class Disable_Blog {
 		// Remove and update available permalink structure tags.
 		$this->loader->add_filter( 'available_permalink_structure_tags', $plugin_admin, 'available_permalink_structure_tags', 10, 1 );
 
+		$this->loader->add_filter( 'wp_enable_random_content_redirect', $plugin_admin, 'random_content_redirect', 10, 1 );
+
 		// Remove the "post" post type from the query block in the metadata settings.
 		$this->loader->add_filter( 'block_type_metadata', $plugin_admin, 'filter_block_type_metadata', 10, 1 );
 
@@ -317,6 +322,10 @@ class Disable_Blog {
 
 		// Redirect Public pages (single posts, archives, etc).
 		$this->loader->add_action( 'template_redirect', $plugin_public, 'redirect_public_pages' );
+
+		$this->loader->add_filter( 'request', $plugin_public, 'ignore_author_parameter' );
+
+		$this->loader->add_filter( 'option_page_on_front', $plugin_public, 'ignore_post_as_front_page' );
 
 		// Modify Query. Setting to priority 9 to allow default filter priority to override.
 		$this->loader->add_action( 'pre_get_posts', $plugin_public, 'modify_query', 9 );

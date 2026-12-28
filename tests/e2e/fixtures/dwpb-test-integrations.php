@@ -1,16 +1,15 @@
 <?php
 /**
- * Stands in for Disable Comments, WooCommerce and a plugin with its own sitemap,
- * none of which are installed on the test site. Runs at file scope, because the plugin looks for both on
- * `plugins_loaded`.
+ * Stands in for Disable Comments, WooCommerce and a plugin with its own sitemap
+ * and Tools page, which aren't installed on the test site. Runs at file scope,
+ * because the plugin looks for the first two on `plugins_loaded`.
  *
  * @package Disable_Blog\TestFixtures
  */
 
 defined( 'ABSPATH' ) || exit;
 
-// This directory is also mounted on the development site, which doesn't define
-// the constant.
+// Inert outside the test site: only .wp-env.test.json defines DWPB_TEST_FIXTURES.
 if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }
@@ -82,6 +81,11 @@ function dwpb_test_integrations_render_sitemap() {
 	exit;
 }
 add_action( 'template_redirect', 'dwpb_test_integrations_render_sitemap' );
+
+function dwpb_test_integrations_add_tools_page() {
+	add_management_page( 'DWPB test', 'DWPB test', 'manage_options', 'dwpb-test-tools', '__return_null' );
+}
+add_action( 'admin_menu', 'dwpb_test_integrations_add_tools_page' );
 
 if ( get_option( 'dwpb_test_integrations_disable_comments' ) && ! class_exists( 'Disable_Comments' ) ) {
 	class Disable_Comments {} // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- must match the real plugin's class name exactly, that's what class_exists() checks for.

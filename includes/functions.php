@@ -62,7 +62,10 @@ function dwpb_post_types_with_feature( $feature, $args = array() ) {
 		// Keep the array if there are any, otherwise make it return false.
 		$post_types_with_feature = empty( $post_types_with_feature ) ? false : $post_types_with_feature;
 
-		wp_cache_set( $cache_name, $post_types_with_feature, 'post-types-by-feature' );
+		// Custom post types are registered on init, so a list built earlier is incomplete.
+		if ( did_action( 'wp_loaded' ) ) {
+			wp_cache_set( $cache_name, $post_types_with_feature, 'post-types-by-feature' );
+		}
 	}
 
 	/**
