@@ -46,7 +46,7 @@ class PublicFeedsTest extends TestCase {
 
 	private function invoke_is_post_feed_request( Disable_Blog_Public $public ) {
 		$reflection = new ReflectionMethod( $public, 'is_post_feed_request' );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		return $reflection->invoke( $public );
 	}

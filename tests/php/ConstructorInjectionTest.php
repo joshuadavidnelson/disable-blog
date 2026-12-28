@@ -30,7 +30,7 @@ class ConstructorInjectionTest extends TestCase {
 			->reply( array( 'page', 'injected_cpt' ) );
 
 		$reflection = new ReflectionMethod( $admin, 'user_column_post_types' );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		$this->assertSame( array( 'page', 'injected_cpt' ), $reflection->invoke( $admin ) );
 	}
@@ -39,7 +39,7 @@ class ConstructorInjectionTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
 		$property = new ReflectionProperty( $admin, 'functions' );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 
 		$this->assertInstanceOf( Disable_Blog_Functions::class, $property->getValue( $admin ) );
 	}
@@ -71,7 +71,7 @@ class ConstructorInjectionTest extends TestCase {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
 		$property = new ReflectionProperty( $public, 'functions' );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 
 		$this->assertInstanceOf( Disable_Blog_Functions::class, $property->getValue( $public ) );
 	}

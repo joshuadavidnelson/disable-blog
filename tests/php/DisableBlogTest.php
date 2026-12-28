@@ -32,34 +32,34 @@ class DisableBlogTest extends TestCase {
 
 	private function set_property( $object, $name, $value ) {
 		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 		$property->setValue( $object, $value );
 	}
 
 	private function get_property( $object, $name ) {
 		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 
 		return $property->getValue( $object );
 	}
 
 	private function invoke_private( $object, $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( $object, $method );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		return $reflection->invokeArgs( $object, $args );
 	}
 
 	private function invoke_private_static( $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( Disable_Blog::class, $method );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		return $reflection->invokeArgs( null, $args );
 	}
 
 	private function get_loader_hooks( Disable_Blog_Loader $loader, $name ) {
 		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 
 		return $property->getValue( $loader );
 	}
