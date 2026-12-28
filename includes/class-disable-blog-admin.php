@@ -110,6 +110,8 @@ class Disable_Blog_Admin {
 				'show_in_nav_menus',
 				'show_in_menu',
 				'show_in_rest',
+				'show_in_abilities', // Added in WP 7.2.
+				'randomable', // Added in WP 7.2.
 			);
 
 			foreach ( $arguments_to_remove as $arg ) {
@@ -924,6 +926,16 @@ class Disable_Blog_Admin {
 		// Implode the post types into a string for the query.
 		$in_post_types = implode( "','", $sanitized_post_types );
 
+		// Core leaves these types out of its own counts.
+		$excluded_types = array();
+		if ( is_wp_version_compatible( '6.9' ) ) {
+			$excluded_types[] = 'note';
+		}
+		if ( is_wp_version_compatible( '7.2' ) ) {
+			$excluded_types[] = 'reaction';
+		}
+		$exclude_types = $excluded_types ? "AND comment_type NOT IN ('" . implode( "','", $excluded_types ) . "')" : '';
+
 		// Grab the comments that are associated with supported post types only.
 		// @codingStandardsIgnoreStart -- The get_results function doesn't need a wpdb->prepare here because $in_post_types is sanitized above.
 		$totals = (array) $wpdb->get_results(
@@ -934,6 +946,7 @@ class Disable_Blog_Admin {
 					FROM {$wpdb->posts}
 					WHERE post_type in ('{$in_post_types}')
 					AND post_status = 'publish')
+			{$exclude_types}
 			GROUP BY comment_approved",
 			ARRAY_A
 		);
@@ -1431,6 +1444,19 @@ class Disable_Blog_Admin {
 		}
 
 		return $available_tags;
+	}
+
+	/**
+	 * Turn off random content redirects (WP 7.2) if no post type supports them.
+	 *
+	 * Also removes the "Random base" field from the permalink settings.
+	 *
+	 * @since 0.5.7
+	 * @param bool $enabled Whether random content redirects are enabled.
+	 * @return bool
+	 */
+	public function random_content_redirect( $enabled ) {
+		return $enabled && ! empty( get_post_types( array( 'randomable' => true ) ) );
 	}
 
 	/**

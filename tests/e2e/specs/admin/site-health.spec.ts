@@ -1,0 +1,47 @@
+/**
+ * Core runs this test while it renders the page and has no REST route for it,
+ * so the result is read from the screen.
+ */
+
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+
+import { adminUrl } from '../../config/admin';
+import { STRINGS } from '../../config/strings';
+
+test.describe( 'admin: site health (default state)', () => {
+	test( 'the REST API check passes', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'site-health.php' );
+
+		const restAvailabilitySelector =
+			'button[aria-controls="health-check-accordion-block-rest_availability"]';
+
+		await expect( page.locator( restAvailabilitySelector ) ).toHaveCount( 1, {
+			timeout: 45_000,
+		} );
+
+		await page.getByRole( 'button', { name: 'Passed tests' } ).click();
+
+		await expect(
+			page.locator( '#health-check-issues-good' ).locator( restAvailabilitySelector )
+		).toBeVisible();
+
+		await expect(
+			page.locator( '#health-check-issues-critical' ).locator( restAvailabilitySelector )
+		).toHaveCount( 0 );
+		await expect(
+			page
+				.locator( '#health-check-issues-recommended' )
+				.locator( restAvailabilitySelector )
+		).toHaveCount( 0 );
+	} );
+
+	test( 'Press This is disabled', async ( { request } ) => {
+		const response = await request.get( adminUrl( 'press-this.php' ), { maxRedirects: 0 } );
+
+		// wp_die() sends a 500 unless told otherwise.
+		expect( response.status() ).toBe( 500 );
+
+		const body = await response.text();
+		expect( body ).toContain( STRINGS.press_this_disabled );
+	} );
+} );
