@@ -12,7 +12,7 @@ export function escapeXml( value: string ): string {
 		.replace( />/g, '&gt;' );
 }
 
-export type XmlRpcValue = string | number | { [ member: string ]: string | number };
+export type XmlRpcValue = string | number | XmlRpcValue[] | { [ member: string ]: XmlRpcValue };
 
 function xmlRpcValue( value: XmlRpcValue ): string {
 	if ( 'number' === typeof value ) {
@@ -21,6 +21,10 @@ function xmlRpcValue( value: XmlRpcValue ): string {
 
 	if ( 'string' === typeof value ) {
 		return `<value><string>${ escapeXml( value ) }</string></value>`;
+	}
+
+	if ( Array.isArray( value ) ) {
+		return `<value><array><data>${ value.map( xmlRpcValue ).join( '' ) }</data></array></value>`;
 	}
 
 	const members = Object.entries( value )

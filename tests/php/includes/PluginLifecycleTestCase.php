@@ -311,7 +311,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'check_admin_referer' )->never();
 
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
@@ -335,7 +335,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'nonce-value', $nonce_action )->andReturn( 1 );
 		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( $nonce_action )->andReturn( 1 );
 
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
@@ -352,7 +352,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'nonce-value', 'bulk-plugins' )->andReturn( 1 );
 		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( 'bulk-plugins' )->andReturn( 1 );
 
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
@@ -378,7 +378,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'check_admin_referer' )->never();
 
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );

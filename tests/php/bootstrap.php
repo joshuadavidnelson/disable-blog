@@ -22,6 +22,7 @@ require __DIR__ . '/includes/PluginLifecycleTestCase.php';
 // Loaded once here, because several test files use them.
 require __DIR__ . '/Support/fixtures/class-wp-post-stub.php';
 require __DIR__ . '/Support/fixtures/class-public-query-double.php';
+require __DIR__ . '/Support/fixtures/comment-stubs.php';
 
 require __DIR__ . '/../../includes/functions.php';
 require __DIR__ . '/../../includes/class-disable-blog-loader.php';

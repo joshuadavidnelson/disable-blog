@@ -7,6 +7,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { adminUrl } from '../../config/admin';
 import { STRINGS } from '../../config/strings';
+import { coreVersionAtLeast } from '../../config/wp-cli';
 
 test.describe( 'admin: site health (default state)', () => {
 	test( 'the REST API check passes', async ( { admin, page } ) => {
@@ -33,6 +34,15 @@ test.describe( 'admin: site health (default state)', () => {
 				.locator( '#health-check-issues-recommended' )
 				.locator( restAvailabilitySelector )
 		).toHaveCount( 0 );
+
+		// Core's wording since 6.1.
+		if ( await coreVersionAtLeast( '6.1' ) ) {
+			await page.locator( restAvailabilitySelector ).click();
+
+			await expect(
+				page.locator( '#health-check-accordion-block-rest_availability' )
+			).toContainText( 'For example, the block editor screen relies on the REST API' );
+		}
 	} );
 
 	test( 'Press This is disabled', async ( { request } ) => {

@@ -119,12 +119,17 @@ class DisableBlogTest extends TestCase {
 			array( 'admin_notices', $admin, 'admin_notices', 10, 1 ),
 			array( 'load-press-this.php', $admin, 'disable_press_this', 10, 1 ),
 			array( 'widgets_init', $admin, 'remove_widgets', 10, 1 ),
+			array( 'init', $admin, 'remove_shared_widgets', 25, 1 ),
+			array( 'init', $admin, 'unregister_blocks', 99, 1 ),
+			array( 'enqueue_block_editor_assets', $admin, 'hide_blocks_from_inserter', 10, 1 ),
 			array( 'manage_users_columns', $admin, 'manage_users_columns', 10, 1 ),
 			array( 'customize_controls_print_styles', $admin, 'customizer_styles', 999, 1 ),
 			array( 'customize_controls_enqueue_scripts', $admin, 'customizer_scripts', 999, 1 ),
 			array( 'post_edit_form_tag', $admin, 'update_posts_page_notice', 10, 1 ),
+			array( 'pre_get_comments', $admin, 'separate_comment_query_cache', 10, 1 ),
+			array( 'load-comment.php', $admin, 'hide_post_comment_from_comment_screen', 10, 1 ),
+			array( 'upgrader_process_complete', $admin, 'flush_comment_caches_on_update', 10, 2 ),
 			array( 'comments_open', $admin, 'filter_comment_status', 20, 2 ),
-			array( 'pre_get_comments', $admin, 'comment_filter', 10, 1 ),
 			array( 'template_redirect', $public, 'redirect_public_pages', 10, 1 ),
 			array( 'pre_get_posts', $public, 'modify_query', 9, 1 ),
 			array( 'do_feed', $public, 'disable_feed', 1, 2 ),
@@ -150,8 +155,13 @@ class DisableBlogTest extends TestCase {
 			array( 'available_permalink_structure_tags', $admin, 'available_permalink_structure_tags', 10, 1 ),
 			array( 'wp_enable_random_content_redirect', $admin, 'random_content_redirect', 10, 1 ),
 			array( 'block_type_metadata', $admin, 'filter_block_type_metadata', 10, 1 ),
-			array( 'views_edit-comments', $admin, 'filter_admin_table_comment_count', 20, 1 ),
+			array( 'comments_clauses', $admin, 'filter_comment_clauses', 10, 2 ),
+			array( 'rest_request_before_callbacks', $admin, 'rest_block_post_comment', 10, 3 ),
+			array( 'wp_privacy_personal_data_exporters', $admin, 'include_post_comments_in_privacy_requests', 20, 1 ),
+			array( 'wp_privacy_personal_data_erasers', $admin, 'include_post_comments_in_privacy_requests', 20, 1 ),
 			array( 'wp_count_comments', $admin, 'filter_wp_count_comments', 10, 2 ),
+			array( 'dashboard_recent_posts_query_args', $admin, 'filter_dashboard_activity_query_args', 10, 1 ),
+			array( 'wp_dashboard_on_this_day_query_args', $admin, 'filter_dashboard_activity_query_args', 10, 1 ),
 			array( 'comments_array', $admin, 'filter_existing_comments', 20, 2 ),
 			array( 'request', $public, 'ignore_author_parameter', 10, 1 ),
 			array( 'option_page_on_front', $public, 'ignore_post_as_front_page', 10, 1 ),
@@ -159,6 +169,8 @@ class DisableBlogTest extends TestCase {
 			array( 'feed_links_show_posts_feed', $public, 'feed_links_show_posts_feed', 10, 1 ),
 			array( 'feed_links_show_comments_feed', $public, 'feed_links_show_comments_feed', 10, 1 ),
 			array( 'xmlrpc_methods', $public, 'xmlrpc_methods', 10, 1 ),
+			array( 'xmlrpc_methods', $public, 'wrap_xmlrpc_comment_methods', 11, 1 ),
+			array( 'comment_feed_where', $public, 'filter_comment_feed_where', 10, 2 ),
 			array( 'wp_sitemaps_post_types', $public, 'wp_sitemaps_post_types', 10, 1 ),
 			array( 'wp_sitemaps_taxonomies', $public, 'wp_sitemaps_taxonomies', 10, 1 ),
 			array( 'wp_sitemaps_add_provider', $public, 'wp_author_sitemaps', 100, 2 ),
@@ -166,7 +178,7 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 52, array_merge( $actions, $filters ) );
+		$this->assertCount( 64, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {
@@ -188,15 +200,16 @@ class DisableBlogTest extends TestCase {
 		$actions = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'actions' ) );
 		$filters = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'filters' ) );
 
-		$this->assertCount( 16, $actions );
-		$this->assertCount( 12, $filters );
+		$this->assertCount( 22, $actions );
+		$this->assertCount( 19, $filters );
 
-		foreach ( array( 'comments_open', 'pre_get_comments' ) as $hook ) {
-			$this->assertNotContains( $hook, array_column( $actions, 0 ) );
-		}
-		foreach ( array( 'views_edit-comments', 'wp_count_comments', 'comments_array' ) as $hook ) {
-			$this->assertNotContains( $hook, array_column( $filters, 0 ) );
-		}
+		$this->assertNotContains( 'comments_open', array_column( $actions, 0 ) );
+		$this->assertNotContains( 'comments_array', array_column( $filters, 0 ) );
+
+		// Comments on posts are hidden even when no other post type supports comments.
+		$this->assertContains( 'pre_get_comments', array_column( $actions, 0 ) );
+		$this->assertContains( 'comments_clauses', array_column( $filters, 0 ) );
+		$this->assertContains( 'wp_count_comments', array_column( $filters, 0 ) );
 	}
 
 	public function test_plugin_integrations_disables_comments_filter_when_disable_comments_plugin_active() {
@@ -276,7 +289,7 @@ class DisableBlogTest extends TestCase {
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( false );
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
@@ -310,7 +323,7 @@ class DisableBlogTest extends TestCase {
 
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_previous_version', '0.5.4', false );
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
-		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );

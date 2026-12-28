@@ -7,9 +7,6 @@ require_once __DIR__ . '/Support/fixtures/class-admin-wpdb-double.php';
 
 /**
  * @covers Disable_Blog_Admin::get_comment_counts
- * @covers Disable_Blog_Admin::filter_wp_count_comments
- * @covers Disable_Blog_Admin::filter_admin_table_comment_count
- * @covers Disable_Blog_Admin::comment_filter
  * @covers Disable_Blog_Admin::filter_comment_status
  * @covers Disable_Blog_Admin::filter_existing_comments
  * @covers Disable_Blog_Admin::filter_taxonomy_count
@@ -51,101 +48,26 @@ class AdminCommentsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	private function stub_wpdb_get_results( array $rows, $wp_version = '7.2' ) {
+	private function stub_wpdb_get_results( array $rows ) {
 		global $wpdb;
 		$wpdb = new Disable_Blog_Admin_Wpdb_Double( $rows );
-
-		WP_Mock::userFunction( 'esc_sql' )->andReturnUsing(
-			function ( $value ) {
-				return addslashes( $value );
-			}
-		);
-		WP_Mock::userFunction( 'is_wp_version_compatible' )->andReturnUsing(
-			function ( $required ) use ( $wp_version ) {
-				return version_compare( $wp_version, $required, '>=' );
-			}
-		);
 	}
 
-	public function test_get_comment_counts_returns_zeroed_counts_when_no_post_types_support_comments() {
-		$this->stub_feature_cache_hit( 'comments', false );
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$expected = array(
-			'moderated'           => 0,
-			'approved'            => 0,
-			'awaiting_moderation' => 0,
-			'spam'                => 0,
-			'trash'               => 0,
-			'post-trashed'        => 0,
-			'total_comments'      => 0,
-			'all'                 => 0,
-		);
-		$this->assertSame( $expected, $admin->get_comment_counts() );
-	}
-
-	/**
-	 * The real helper never returns a truthy non-array, but a filter can.
-	 */
-	public function test_get_comment_counts_returns_zeroed_counts_when_supported_post_types_not_an_array() {
-		$this->stub_feature_cache_hit( 'comments', true );
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$expected = array(
-			'moderated'           => 0,
-			'approved'            => 0,
-			'awaiting_moderation' => 0,
-			'spam'                => 0,
-			'trash'               => 0,
-			'post-trashed'        => 0,
-			'total_comments'      => 0,
-			'all'                 => 0,
-		);
-		$this->assertSame( $expected, $admin->get_comment_counts() );
-	}
-
-	public function test_get_comment_counts_queries_published_posts_of_the_escaped_post_types() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page', "bo'ok" ) );
+	public function test_get_comment_counts_leaves_out_comments_on_posts() {
 		$this->stub_wpdb_get_results( array() );
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$admin->get_comment_counts();
-
-		global $wpdb;
-		$query = preg_replace( '/\s+/', ' ', $wpdb->last_query );
-		$this->assertStringContainsString( 'FROM wp_comments WHERE comment_post_ID in ( SELECT ID FROM wp_posts', $query );
-		$this->assertStringContainsString( "post_type in ('page','bo\\'ok')", $query );
-		$this->assertStringContainsString( "AND post_status = 'publish'", $query );
-		$this->assertStringContainsString( 'GROUP BY comment_approved', $query );
-	}
-
-	public function data_excluded_comment_types() {
-		return array(
-			'before notes'     => array( '6.8', '' ),
-			'with notes'       => array( '6.9', "AND comment_type NOT IN ('note') " ),
-			'with reactions'   => array( '7.2', "AND comment_type NOT IN ('note','reaction') " ),
-		);
-	}
-
-	/**
-	 * @dataProvider data_excluded_comment_types
-	 */
-	public function test_get_comment_counts_leaves_out_the_types_core_leaves_out( $wp_version, $expected ) {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
-		$this->stub_wpdb_get_results( array(), $wp_version );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
 		$admin->get_comment_counts();
 
 		global $wpdb;
-		$query = preg_replace( '/\s+/', ' ', $wpdb->last_query );
-		$this->assertStringContainsString( "post_status = 'publish') {$expected}GROUP BY comment_approved", $query );
+		$rule = "wp_comments.comment_post_ID NOT IN ( SELECT ID FROM wp_posts WHERE post_type = 'post' )";
+		$this->assertStringContainsString( "FROM wp_comments WHERE {$rule} GROUP BY comment_approved", preg_replace( '/\s+/', ' ', $wpdb->last_query ) );
+
+		$admin->get_comment_counts( 42 );
+		$this->assertStringContainsString( "WHERE wp_comments.comment_post_ID = 42 AND {$rule} GROUP BY", preg_replace( '/\s+/', ' ', $wpdb->last_query ) );
 	}
 
 	public function test_get_comment_counts_trash_row_only() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -164,7 +86,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_post_trashed_row_only() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -183,7 +104,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_spam_row_only() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -202,7 +122,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_approved_row_only() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -221,7 +140,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_awaiting_moderation_row_only() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -241,7 +159,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_unrecognized_status_row_hits_default_arm() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -267,7 +184,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	public function test_get_comment_counts_aggregates_every_status_across_multiple_rows() {
-		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_wpdb_get_results(
 			array(
 				array(
@@ -310,161 +226,6 @@ class AdminCommentsTest extends TestCase {
 			'all'                 => 13,
 		);
 		$this->assertSame( $expected, $admin->get_comment_counts() );
-	}
-
-	public function test_filter_wp_count_comments_returns_cached_value_when_post_id_zero_and_cache_hit() {
-		$cached = (object) array( 'all' => 5 );
-		WP_Mock::userFunction( 'wp_cache_get' )->once()->with( 'comments-0', 'counts' )->andReturn( $cached );
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		// Nothing else is stubbed, so counting the comments again would fail in strict
-		// mode.
-		$this->assertSame( $cached, $admin->filter_wp_count_comments( new stdClass(), 0 ) );
-	}
-
-	public function test_filter_wp_count_comments_computes_and_caches_on_cache_miss() {
-		WP_Mock::userFunction( 'wp_cache_get' )->once()->with( 'comments-0', 'counts' )->andReturn( false );
-
-		$computed = array(
-			'moderated'           => 0,
-			'approved'            => 2,
-			'awaiting_moderation' => 3,
-			'spam'                => 0,
-			'trash'               => 0,
-			'post-trashed'        => 0,
-			'total_comments'      => 5,
-			'all'                 => 5,
-		);
-
-		$admin = $this->getMockBuilder( Disable_Blog_Admin::class )
-			->setConstructorArgs( array( 'disable-blog', '0.5.6' ) )
-			->onlyMethods( array( 'get_comment_counts' ) )
-			->getMock();
-		$admin->method( 'get_comment_counts' )->willReturn( $computed );
-
-		$expected                          = $computed;
-		$expected['moderated']             = 3;
-		unset( $expected['awaiting_moderation'] );
-
-		WP_Mock::userFunction( 'wp_cache_set' )->once()->with(
-			'comments-0',
-			Mockery::on(
-				function ( $comments ) use ( $expected ) {
-					$this->assertSame( $expected, (array) $comments );
-					return true;
-				}
-			),
-			'counts'
-		);
-
-		$result = $admin->filter_wp_count_comments( new stdClass(), 0 );
-
-		// Callers of wp_count_comments() read properties, so this has to be an object.
-		$this->assertInstanceOf( stdClass::class, $result );
-		$this->assertSame( $expected, (array) $result );
-	}
-
-	public function test_filter_wp_count_comments_returns_comments_unchanged_when_post_id_nonzero() {
-		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$comments = (object) array( 'all' => 9 );
-
-		$this->assertSame( $comments, $admin->filter_wp_count_comments( $comments, 42 ) );
-	}
-
-	public function test_filter_admin_table_comment_count_rewrites_matching_views_on_edit_comments_screen() {
-		global $current_screen;
-		$current_screen     = new stdClass();
-		$current_screen->id = 'edit-comments';
-
-		$admin = $this->getMockBuilder( Disable_Blog_Admin::class )
-			->setConstructorArgs( array( 'disable-blog', '0.5.6' ) )
-			->onlyMethods( array( 'get_comment_counts' ) )
-			->getMock();
-		$admin->method( 'get_comment_counts' )->willReturn(
-			array(
-				'all'   => 3,
-				'trash' => 1,
-			)
-		);
-
-		$views = array(
-			'all'      => 'All <span class="count">(5)</span>',
-			'trash'    => 'Trash <span class="count">(2)</span>',
-			'approved' => 'Approved <span class="count">(4)</span>',
-		);
-
-		$result = $admin->filter_admin_table_comment_count( $views );
-
-		$this->assertSame( 'All <span class="count">(<span class="all-count">3</span>)</span>', $result['all'] );
-		$this->assertSame( 'Trash <span class="count">(<span class="trash-count">1</span>)</span>', $result['trash'] );
-		$this->assertSame( $views['approved'], $result['approved'] );
-	}
-
-	public function test_filter_admin_table_comment_count_leaves_views_unchanged_on_other_screens() {
-		global $current_screen;
-		$current_screen     = new stdClass();
-		$current_screen->id = 'edit-post';
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$views = array( 'all' => 'All <span class="count">(5)</span>' );
-
-		$this->assertSame( $views, $admin->filter_admin_table_comment_count( $views ) );
-	}
-
-	public function test_comment_filter_returns_unchanged_when_pagenow_not_set() {
-		$admin    = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$comments = new stdClass();
-
-		$this->assertSame( $comments, $admin->comment_filter( $comments ) );
-	}
-
-	public function test_comment_filter_sets_post_type_query_var_on_edit_comments_with_supported_types() {
-		global $pagenow;
-		$pagenow = 'edit-comments.php';
-
-		$this->stub_feature_cache_hit( 'comments', array( 'book' ) );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-
-		$admin                = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$comments              = new stdClass();
-		$comments->query_vars  = array();
-
-		$result = $admin->comment_filter( $comments );
-
-		$this->assertSame( array( 'book' ), $result->query_vars['post_type'] );
-	}
-
-	public function test_comment_filter_leaves_comments_unchanged_when_no_supported_post_types() {
-		global $pagenow;
-		$pagenow = 'edit-comments.php';
-
-		$this->stub_feature_cache_hit( 'comments', false );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-
-		$admin                 = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$comments              = new stdClass();
-		$comments->query_vars  = array();
-
-		$result = $admin->comment_filter( $comments );
-
-		$this->assertSame( array(), $result->query_vars );
-	}
-
-	public function test_comment_filter_leaves_comments_unchanged_when_not_on_edit_comments_page() {
-		global $pagenow;
-		$pagenow = 'edit.php';
-
-		$this->stub_feature_cache_hit( 'comments', array( 'book' ) );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-
-		$admin                = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$comments              = new stdClass();
-		$comments->query_vars  = array();
-
-		$result = $admin->comment_filter( $comments );
-
-		$this->assertSame( array(), $result->query_vars );
 	}
 
 	public function test_filter_comment_status_returns_false_for_post_post_type() {

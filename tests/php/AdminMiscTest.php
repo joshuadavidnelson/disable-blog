@@ -15,6 +15,10 @@
  * @covers Disable_Blog_Admin::filter_block_type_metadata
  * @covers Disable_Blog_Admin::site_status_tests
  * @covers Disable_Blog_Admin::get_test_rest_availability
+ * @covers Disable_Blog_Admin::filter_site_health_rest_url
+ * @covers Disable_Blog_Admin::unregister_blocks
+ * @covers Disable_Blog_Admin::hide_blocks_from_inserter
+ * @covers Disable_Blog_Admin::filter_dashboard_activity_query_args
  */
 class AdminMiscTest extends TestCase {
 
@@ -70,7 +74,7 @@ class AdminMiscTest extends TestCase {
 		global $wp_post_types;
 
 		$post_type = new stdClass();
-		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'show_in_abilities', 'randomable' ) as $arg ) {
+		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'embeddable', 'randomable', 'show_in_abilities' ) as $arg ) {
 			$post_type->$arg = true;
 		}
 		$post_type->label = 'Posts';
@@ -80,7 +84,7 @@ class AdminMiscTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->modify_post_type_arguments();
 
-		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'show_in_abilities', 'randomable' ) as $arg ) {
+		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'embeddable', 'randomable', 'show_in_abilities' ) as $arg ) {
 			$this->assertFalse( $post_type->$arg, $arg );
 		}
 		$this->assertTrue( $post_type->exclude_from_search );
@@ -533,124 +537,102 @@ class AdminMiscTest extends TestCase {
 		$this->assertSame( $tests, $admin->site_status_tests( $tests ) );
 	}
 
-	private function stub_get_test_rest_availability_common() {
-		WP_Mock::userFunction( 'wp_unslash' )->with( array() )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_create_nonce' )->once()->with( 'wp_rest' )->andReturn( 'a-nonce' );
-		WP_Mock::onFilter( 'https_local_ssl_verify' )->with( false )->reply( false );
-		WP_Mock::userFunction( 'rest_url' )->once()->with( 'wp/v2/types/page' )->andReturn( 'https://example.test/wp-json/wp/v2/types/page' );
-		WP_Mock::userFunction( 'add_query_arg' )
-			->once()
-			->with( array( 'context' => 'edit' ), 'https://example.test/wp-json/wp/v2/types/page' )
-			->andReturn( 'https://example.test/wp-json/wp/v2/types/page?context=edit' );
+	/**
+	 * Isolated, because a declared class stays for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_test_rest_availability_runs_cores_test_against_the_page_type() {
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+		$filter = array( $admin, 'filter_site_health_rest_url' );
+
+		WP_Mock::expectFilterAdded( 'rest_url', $filter, 10, 2 );
+		WP_Mock::userFunction( 'remove_filter' )->once()->with( 'rest_url', $filter, 10 );
+
+		$site_health = Mockery::mock( 'alias:WP_Site_Health' );
+		$site_health->shouldReceive( 'get_instance' )->once()->andReturnSelf();
+		$site_health->shouldReceive( 'get_test_rest_availability' )->once()->andReturn( array( 'status' => 'good' ) );
+
+		$this->assertSame( array( 'status' => 'good' ), $admin->get_test_rest_availability() );
+		WP_Mock::assertHooksAdded();
 	}
 
-	public function test_get_test_rest_availability_happy_path_when_capabilities_present() {
-		$this->stub_get_test_rest_availability_common();
+	public function test_filter_site_health_rest_url_changes_only_the_post_type_route() {
+		WP_Mock::userFunction( 'rest_url' )->once()->with( 'wp/v2/types/page' )->andReturn( 'https://example.test/page' );
 
-		$response = array( 'body' => '{"capabilities":{"read":true}}' );
-		WP_Mock::userFunction( 'wp_remote_get' )->once()->andReturn( $response );
-		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $response )->andReturn( false );
-		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->once()->with( $response )->andReturn( 200 );
-		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->with( $response )->andReturn( $response['body'] );
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
 
-		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$result = $admin->get_test_rest_availability();
-
-		$this->assertSame( 'good', $result['status'] );
-		$this->assertSame( 'The REST API is available', $result['label'] );
+		$this->assertSame( 'https://example.test/page', $admin->filter_site_health_rest_url( 'https://example.test/post', '/wp/v2/types/post' ) );
+		$this->assertSame( 'https://example.test/other', $admin->filter_site_health_rest_url( 'https://example.test/other', '/wp/v2/types/book' ) );
 	}
 
-	public function test_get_test_rest_availability_wp_error_branch() {
-		$this->stub_get_test_rest_availability_common();
+	/**
+	 * Isolated, because a declared class stays for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_blocks_kept_by_the_filter_stay_registered_and_in_the_inserter() {
+		WP_Mock::onFilter( 'dwpb_unregister_blocks' )->with( true, 'core/latest-posts' )->reply( true );
+		WP_Mock::onFilter( 'dwpb_unregister_blocks' )->with( true, 'core/calendar' )->reply( false );
 
-		$error = Mockery::mock();
-		$error->shouldReceive( 'get_error_message' )->once()->andReturn( 'Connection refused' );
-		$error->shouldReceive( 'get_error_code' )->once()->andReturn( 'http_request_failed' );
-		WP_Mock::userFunction( 'wp_remote_get' )->once()->andReturn( $error );
-		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $error )->andReturn( true );
+		$registry = Mockery::mock( 'alias:WP_Block_Type_Registry' );
+		$registry->shouldReceive( 'get_instance' )->andReturnSelf();
+		$registry->shouldReceive( 'is_registered' )->once()->with( 'core/latest-posts' )->andReturn( true );
+		WP_Mock::userFunction( 'unregister_block_type' )->once()->with( 'core/latest-posts' );
 
-		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$result = $admin->get_test_rest_availability();
-
-		$this->assertSame( 'critical', $result['status'] );
-		$this->assertSame( 'The REST API encountered an error', $result['label'] );
-		$this->assertStringContainsString( 'Connection refused', $result['description'] );
-		$this->assertStringContainsString( 'http_request_failed', $result['description'] );
-	}
-
-	public function test_get_test_rest_availability_non_200_response_branch() {
-		$this->stub_get_test_rest_availability_common();
-
-		$response = array( 'body' => 'Not Found' );
-		WP_Mock::userFunction( 'wp_remote_get' )->once()->andReturn( $response );
-		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $response )->andReturn( false );
-		// Once for the condition, once for the error message.
-		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->twice()->with( $response )->andReturn( 404 );
-		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->with( $response )->andReturn( 'Not Found' );
-		WP_Mock::userFunction( 'esc_html' )->with( 'Not Found' )->andReturn( 'Not Found' );
-
-		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$result = $admin->get_test_rest_availability();
-
-		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertSame( 'The REST API encountered an unexpected result', $result['label'] );
-		$this->assertStringContainsString( '404', $result['description'] );
-	}
-
-	public function test_get_test_rest_availability_200_missing_capabilities_branch() {
-		$this->stub_get_test_rest_availability_common();
-
-		$response = array( 'body' => '{"other":"value"}' );
-		WP_Mock::userFunction( 'wp_remote_get' )->once()->andReturn( $response );
-		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $response )->andReturn( false );
-		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->once()->with( $response )->andReturn( 200 );
-		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->with( $response )->andReturn( $response['body'] );
-
-		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$result = $admin->get_test_rest_availability();
-
-		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertSame( 'The REST API did not behave correctly', $result['label'] );
-		$this->assertStringContainsString( 'context', $result['description'] );
-	}
-
-	public function test_get_test_rest_availability_includes_basic_auth_header_when_present() {
-		// phpcs:disable WordPressVIPMinimum.Variables.ServerVariables.BasicAuthentication -- exercising the exact same $_SERVER keys the method under test reads.
-		$_SERVER['PHP_AUTH_USER'] = 'admin';
-		$_SERVER['PHP_AUTH_PW']   = 'secret';
-		// phpcs:enable WordPressVIPMinimum.Variables.ServerVariables.BasicAuthentication
-
-		WP_Mock::userFunction( 'wp_unslash' )->with( array() )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_unslash' )->with( 'admin' )->andReturn( 'admin' );
-		WP_Mock::userFunction( 'wp_unslash' )->with( 'secret' )->andReturn( 'secret' );
-		WP_Mock::userFunction( 'wp_create_nonce' )->once()->with( 'wp_rest' )->andReturn( 'a-nonce' );
-		WP_Mock::onFilter( 'https_local_ssl_verify' )->with( false )->reply( false );
-		WP_Mock::userFunction( 'rest_url' )->once()->with( 'wp/v2/types/page' )->andReturn( 'https://example.test/wp-json/wp/v2/types/page' );
-		WP_Mock::userFunction( 'add_query_arg' )
-			->once()
-			->with( array( 'context' => 'edit' ), 'https://example.test/wp-json/wp/v2/types/page' )
-			->andReturn( 'https://example.test/wp-json/wp/v2/types/page?context=edit' );
-
-		$response = array( 'body' => '{"capabilities":{"read":true}}' );
-		WP_Mock::userFunction( 'wp_remote_get' )
-			->once()
-			->with(
-				'https://example.test/wp-json/wp/v2/types/page?context=edit',
-				Mockery::on(
-					function ( $args ) {
-						return isset( $args['headers']['Authorization'] )
-							&& 'Basic ' . base64_encode( 'admin:secret' ) === $args['headers']['Authorization'];
-					}
-				)
+		WP_Mock::userFunction( 'wp_json_encode' )->once()->with( array( 'core/latest-posts' ) )->andReturn( '["core/latest-posts"]' );
+		WP_Mock::userFunction( 'wp_register_script' )->once();
+		WP_Mock::userFunction( 'wp_enqueue_script' )->once()->with( 'disable-blog-blocks' );
+		WP_Mock::userFunction( 'wp_add_inline_script' )->once()->with(
+			'disable-blog-blocks',
+			Mockery::on(
+				static function ( $script ) {
+					return false !== strpos( $script, '["core/latest-posts"].indexOf( name )' );
+				}
 			)
-			->andReturn( $response );
-		WP_Mock::userFunction( 'is_wp_error' )->once()->with( $response )->andReturn( false );
-		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->once()->with( $response )->andReturn( 200 );
-		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->with( $response )->andReturn( $response['body'] );
+		);
 
-		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-		$result = $admin->get_test_rest_availability();
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+		$admin->unregister_blocks();
+		$admin->hide_blocks_from_inserter();
+	}
 
-		$this->assertSame( 'good', $result['status'] );
+	/**
+	 * Isolated, because a declared class stays for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_unregister_blocks_skips_a_block_that_is_not_registered() {
+		WP_Mock::onFilter( 'dwpb_unregister_blocks' )->with( true, 'core/latest-posts' )->reply( true );
+		WP_Mock::onFilter( 'dwpb_unregister_blocks' )->with( true, 'core/calendar' )->reply( true );
+
+		$registry = Mockery::mock( 'alias:WP_Block_Type_Registry' );
+		$registry->shouldReceive( 'get_instance' )->andReturnSelf();
+		$registry->shouldReceive( 'is_registered' )->twice()->andReturn( false );
+		WP_Mock::userFunction( 'unregister_block_type' )->never();
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+		$admin->unregister_blocks();
+	}
+
+	public function data_dashboard_activity_queries() {
+		return array(
+			'only posts'      => array( array( 'post_type' => 'post' ), array( 'post_type' => 'post', 'post__in' => array( 0 ) ) ),
+			'no post type'    => array( array(), array( 'post__in' => array( 0 ) ) ),
+			'several types'   => array( array( 'post_type' => array( 'post', 'page' ) ), array( 'post_type' => array( 'page' ) ) ),
+			'not an array'    => array( false, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_dashboard_activity_queries
+	 */
+	public function test_filter_dashboard_activity_query_args_leaves_out_posts( $query_args, $expected ) {
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+
+		$this->assertSame( $expected, $admin->filter_dashboard_activity_query_args( $query_args ) );
 	}
 }

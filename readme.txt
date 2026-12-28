@@ -66,6 +66,14 @@ This section describes how to install the plugin and get it working.
 
 Other post types (like Pages) may have comment support and other great plugins exist that can disable comments, so this feature was not part of the initial development of this plugin. A future release will include options to disable comments, but until then if you would like to disable comments, try the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin.
 
+= Where are the comments on my posts? =
+
+They stay in your database, but they do not appear in comment lists, counts, feeds and WP-CLI while the plugin is active. Comments on pages and other post types are not affected. To show them, add the following to your theme `functions.php` file or a custom plugin file:
+
+`add_filter( 'dwpb_filter_comment_queries', '__return_false' );`
+
+Empty Spam and Empty Trash on the Comments screen delete every spam or trashed comment on the site, including those on posts, which the screen does not list.
+
 = I want to delete my posts and comments. =
 
 Deactivate the plugin, delete your posts (which will delete related comments), and delete any tags or categories you might want to remove as well. Then reactivate the Disable Blog to hide everything again.
@@ -89,7 +97,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 
 = 0.5.7 =
 - Tested up to WordPress 7.2
-- Posts opt out of the `show_in_abilities` and `randomable` post type arguments added in WordPress 7.2.
+- Posts opt out of `embeddable`, `randomable` and `show_in_abilities`.
 - Turn off WordPress 7.2's random content redirects, and remove the "Random base" field from Settings > Permalinks, when no post type supports them.
 - Rebuild the rewrite rules when the plugin is updated, activated, or deactivated.
 - Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
@@ -112,6 +120,12 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
+- Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
+- Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Comments on pages and other post types are not affected. **New filter:** return `false` from `dwpb_filter_comment_queries` to turn this off.
+- Privacy exports and erasures include a person's comments on posts.
+- Posts no longer appear in the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it.
+- The Latest Posts and Calendar blocks, which only list posts, render nothing, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.
+- Keep the Categories and Tag Cloud widgets when a custom post type uses categories or tags, and remove the Recent Comments widget when no other post type supports comments.
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4
@@ -344,7 +358,7 @@ A bunch of stuff:
 == Upgrade Notice ==
 
 = 0.5.7 =
-Tested up to WordPress 7.2. Feeds requested by query string now follow the same feed settings as `/feed/`, and Available Tools now redirects to the dashboard. View the changelog for the other changes.
+Tested up to WordPress 7.2. Comments on posts no longer appear in comment lists, counts and feeds, and the Latest Posts and Calendar blocks render nothing. Query string feeds follow the feed settings, and Available Tools redirects to the dashboard. See the changelog for the filters.
 
 = 0.5.6 =
 Tested up to WordPress 7.1 and PHP 8.5, with the minimum WordPress and PHP versions now declared in the plugin header. No other change to plugin behavior.

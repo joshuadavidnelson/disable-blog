@@ -1,11 +1,11 @@
 /**
  * Each gate is checked with a post type that uses the feature and with one that
  * uses only the other features, so a gate that reads the wrong feature fails
- * too. The widgets are covered by unit tests only, because WordPress registers
- * them on `init` priority 1, before the post type exists.
+ * too.
  */
 
 import type { APIRequestContext, Page } from '@playwright/test';
+import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
@@ -17,6 +17,7 @@ import { ADMIN_USERNAME, ADMIN_PASSWORD, callXmlRpc } from '../../config/xmlrpc'
 
 interface Context {
 	request: APIRequestContext;
+	requestUtils: RequestUtils;
 	page: Page;
 	terms: Record< string, { termId: number; link: string } >;
 }
@@ -55,6 +56,14 @@ const allowsMethod =
 		return true;
 	};
 
+// The widget factory alone would miss widgets a sidebar can still show.
+const offersWidget =
+	( type: string ): Probe =>
+	async ( { requestUtils } ) =>
+		( await requestUtils.rest< { id: string }[] >( { path: '/wp/v2/widget-types' } ) ).some(
+			( { id } ) => id === type
+		);
+
 const taxonomyGates = ( taxonomy: string ): Record< string, Probe > => ( {
 	'the archive': loads( ( { terms } ) => terms[ taxonomy ].link ),
 	'the term list screen': loads( () => editTagsPhp( taxonomy ) ),
@@ -69,6 +78,7 @@ const taxonomyGates = ( taxonomy: string ): Record< string, Probe > => ( {
 const GATES: Record< string, Record< string, Probe > > = {
 	category: {
 		...taxonomyGates( 'category' ),
+		'the widget': offersWidget( 'categories' ),
 		'the REST route': loads( () => '/wp-json/wp/v2/categories' ),
 		'the XML-RPC method': allowsMethod( 'metaWeblog.getCategories' ),
 		'the permalink tag': async ( { page } ) => {
@@ -82,6 +92,7 @@ const GATES: Record< string, Record< string, Probe > > = {
 	},
 	post_tag: {
 		...taxonomyGates( 'post_tag' ),
+		'the widget': offersWidget( 'tag_cloud' ),
 		'the REST route': loads( () => '/wp-json/wp/v2/tags' ),
 		'the XML-RPC method': allowsMethod( 'wp.getTags' ),
 		'the tag base setting': showsRow( 'options-permalink.php', 'tag_base' ),
@@ -124,9 +135,13 @@ for ( const used of [ 'category', 'post_tag', 'comments' ] ) {
 		for ( const [ feature, gates ] of Object.entries( GATES ) ) {
 			const kept = feature === used;
 
-			test( `${ feature } ${ kept ? 'is kept' : 'stays disabled' }`, async ( { page, request } ) => {
+			test( `${ feature } ${ kept ? 'is kept' : 'stays disabled' }`, async ( {
+				page,
+				request,
+				requestUtils,
+			} ) => {
 				for ( const [ name, probe ] of Object.entries( gates ) ) {
-					expect.soft( await probe( { page, request, terms } ), name ).toBe( kept );
+					expect.soft( await probe( { page, request, requestUtils, terms } ), name ).toBe( kept );
 				}
 			} );
 		}

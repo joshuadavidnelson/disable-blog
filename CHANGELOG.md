@@ -3,7 +3,7 @@
 ## 0.5.7
 
 - Tested up to WordPress 7.2
-- Posts opt out of the `show_in_abilities` and `randomable` post type arguments added in WordPress 7.2.
+- Posts opt out of `embeddable`, `randomable` and `show_in_abilities`.
 - Turn off WordPress 7.2's random content redirects, and remove the "Random base" field from Settings > Permalinks, when no post type supports them.
 - Rebuild the rewrite rules when the plugin is updated, activated, or deactivated.
 - Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
@@ -26,6 +26,17 @@
 - Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
+- Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
+- Hide comments on posts, of every comment type and from every user: in comment lists and counts, the comments feed, the REST API, XML-RPC, the admin comment edit and moderation screens, and WP-CLI's `wp comment list`. A request for a single comment on a post gets WordPress's own "Invalid comment ID." error. Comments on every other post type, and comments with no parent post, are returned as WordPress returns them, whether or not the post type supports comments.
+- **New filter:** `dwpb_filter_comment_queries` (default `true`). Return `false` to leave comment queries, counts, the comments feed and single comment requests to WordPress. The plugin also leaves them alone while Disable Comments is active.
+- Privacy exports and erasures include a person's comments on posts. Trashing or deleting a note on a post takes its replies and reactions with it.
+- Empty Spam and Empty Trash on the Comments screen delete every spam or trashed comment on the site, including those on posts, which the screen does not list.
+- **Removed:** `Disable_Blog_Admin::comment_filter()` and its `pre_get_comments` hook. `filter_comment_clauses()` on `comments_clauses` covers every comment query.
+- **Removed:** `Disable_Blog_Admin::filter_admin_table_comment_count()` and its `views_edit-comments` hook. The Comments screen reads its status counts from `wp_count_comments()`.
+- Leave comments on posts out of every comment count: At a Glance, the Activity widget, the Comments screen, the admin bar and menu, and XML-RPC `wp.getCommentCount`, which reports zero for a post. Counts match the comment lists.
+- Keep posts out of the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it: Recently Published, Publishing Soon, and on WordPress 7.2, Published On This Day.
+- Unregister the Latest Posts and Calendar blocks, which list posts by default and have no setting to change it, and remove them from the block inserter. A page that already contains one renders without it. **New filter:** `dwpb_unregister_blocks` (default `true`, passed the block name) keeps a block.
+- Keep the Categories and Tag Cloud widgets when a custom post type uses categories or tags, and remove the Recent Comments widget when no other post type supports comments.
 - Add a browser test that looks for a post in REST routes, pages, feeds, sitemaps, XML-RPC, abilities and comment counts, as a visitor and as an admin.
 - Run PHPCS on `tests/`, and PHPStan on the browser test fixtures.
 

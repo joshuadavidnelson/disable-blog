@@ -94,6 +94,28 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 			->reply( $return_value );
 	}
 
+	/**
+	 * Core's cached comment queries and counts, and WooCommerce's counts.
+	 */
+	protected function expect_comment_caches_flushed() {
+		WP_Mock::userFunction( 'wp_cache_set_comments_last_changed' )->once();
+		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
+
+		foreach ( array( 'approved', 'unapproved', 'spam', 'trash', 'post-trashed' ) as $status ) {
+			WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'wc_count_comments_' . $status, 'wc_comment_counts' );
+		}
+	}
+
+	/**
+	 * Whether the comment rule applies, by way of Disable Comments and the filter.
+	 */
+	protected function stub_comment_rule( $applies = true, $disable_comments_active = false ) {
+		WP_Mock::userFunction( 'is_plugin_active' )
+			->with( 'disable-comments/disable-comments.php' )
+			->andReturn( $disable_comments_active );
+		WP_Mock::onFilter( 'dwpb_filter_comment_queries' )->with( true )->reply( $applies );
+	}
+
 	protected function with_functions( $instance, $functions ) {
 		$class    = $instance instanceof Disable_Blog_Admin ? Disable_Blog_Admin::class : Disable_Blog_Public::class;
 		$property = $this->accessible( new ReflectionProperty( $class, 'functions' ) );

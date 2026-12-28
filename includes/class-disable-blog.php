@@ -72,8 +72,8 @@ class Disable_Blog {
 
 		do_action( 'dwpb_init' );
 
-		$this->upgrade_check();
 		$this->load_dependencies();
+		$this->upgrade_check();
 		$this->set_locale();
 		$this->plugin_integrations();
 		$this->define_admin_hooks();
@@ -108,8 +108,9 @@ class Disable_Blog {
 			// WordPress rebuilds its rewrite rules when this option is missing.
 			delete_option( 'rewrite_rules' );
 
-			// Cached comment counts may predate the current counting rules.
-			wp_cache_delete( 'comments-0', 'counts' );
+			// Comment queries and counts cached by an earlier version can include comments
+			// the rule hides.
+			dwpb_flush_comment_caches();
 
 			// Save current version.
 			update_option( 'dwpb_version', DWPB_VERSION, false );
@@ -242,8 +243,14 @@ class Disable_Blog {
 		// Remove Post Related Widgets.
 		$this->loader->add_action( 'widgets_init', $plugin_admin, 'remove_widgets' );
 
+		// Priority 25, after custom post types are registered.
+		$this->loader->add_action( 'init', $plugin_admin, 'remove_shared_widgets', 25 );
+
 		// Filter removal of widgets for some checks.
 		$this->loader->add_filter( 'dwpb_unregister_widgets', $plugin_admin, 'filter_widget_removal', 10, 2 );
+
+		$this->loader->add_action( 'init', $plugin_admin, 'unregister_blocks', 99 );
+		$this->loader->add_action( 'enqueue_block_editor_assets', $plugin_admin, 'hide_blocks_from_inserter' );
 
 		// Custom Post State for the Blog Page redirect.
 		$this->loader->add_filter( 'display_post_states', $plugin_admin, 'page_post_states', 10, 2 );
@@ -277,20 +284,27 @@ class Disable_Blog {
 		// Remove the "post" post type from the query block in the metadata settings.
 		$this->loader->add_filter( 'block_type_metadata', $plugin_admin, 'filter_block_type_metadata', 10, 1 );
 
+		$this->loader->add_filter( 'comments_clauses', $plugin_admin, 'filter_comment_clauses', 10, 2 );
+		$this->loader->add_filter( 'rest_request_before_callbacks', $plugin_admin, 'rest_block_post_comment', 10, 3 );
+		$this->loader->add_action( 'pre_get_comments', $plugin_admin, 'separate_comment_query_cache', 10, 1 );
+		$this->loader->add_action( 'load-comment.php', $plugin_admin, 'hide_post_comment_from_comment_screen' );
+
+		// Privacy exports and erasures include comments on posts.
+		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', $plugin_admin, 'include_post_comments_in_privacy_requests', 20, 1 );
+		$this->loader->add_filter( 'wp_privacy_personal_data_erasers', $plugin_admin, 'include_post_comments_in_privacy_requests', 20, 1 );
+
+		$this->loader->add_filter( 'wp_count_comments', $plugin_admin, 'filter_wp_count_comments', 10, 2 );
+
+		$this->loader->add_action( 'upgrader_process_complete', $plugin_admin, 'flush_comment_caches_on_update', 10, 2 );
+
+		$this->loader->add_filter( 'dashboard_recent_posts_query_args', $plugin_admin, 'filter_dashboard_activity_query_args', 10, 1 );
+		$this->loader->add_filter( 'wp_dashboard_on_this_day_query_args', $plugin_admin, 'filter_dashboard_activity_query_args', 10, 1 );
+
 		// Only run comment related functions if comments are supported.
 		if ( dwpb_post_types_with_feature( 'comments' ) ) {
 
-			// Filter comment counts in admin table.
-			$this->loader->add_filter( 'views_edit-comments', $plugin_admin, 'filter_admin_table_comment_count', 20, 1 );
-
 			// Filter post open status for comments.
 			$this->loader->add_action( 'comments_open', $plugin_admin, 'filter_comment_status', 20, 2 );
-
-			// Filter wp_count_comments, which addresses comments in admin bar.
-			$this->loader->add_filter( 'wp_count_comments', $plugin_admin, 'filter_wp_count_comments', 10, 2 );
-
-			// Filter Comments off Admin Page.
-			$this->loader->add_action( 'pre_get_comments', $plugin_admin, 'comment_filter', 10, 1 );
 
 			// Clear comments from 'post' post type.
 			$this->loader->add_filter( 'comments_array', $plugin_admin, 'filter_existing_comments', 20, 2 );
@@ -341,6 +355,9 @@ class Disable_Blog {
 
 		// Disable XML-RPC methods related to posts and built-in taxonomies.
 		$this->loader->add_filter( 'xmlrpc_methods', $plugin_public, 'xmlrpc_methods', 10, 1 );
+		$this->loader->add_filter( 'xmlrpc_methods', $plugin_public, 'wrap_xmlrpc_comment_methods', 11, 1 );
+
+		$this->loader->add_filter( 'comment_feed_where', $plugin_public, 'filter_comment_feed_where', 10, 2 );
 
 		// Remove posts from xml sitemaps.
 		$this->loader->add_filter( 'wp_sitemaps_post_types', $plugin_public, 'wp_sitemaps_post_types', 10, 1 );
@@ -374,6 +391,9 @@ class Disable_Blog {
 			// the assumption being that the Disable Comments plugin is handling it.
 			add_filter( 'dwpb_post_types_supporting_comments', '__return_false' );
 		}
+
+		$this->loader->add_action( 'activated_plugin', $plugin_integrations, 'flush_comment_caches_on_toggle', 10, 1 );
+		$this->loader->add_action( 'deactivated_plugin', $plugin_integrations, 'flush_comment_caches_on_toggle', 10, 1 );
 
 		// WooCommerce.
 		if ( $plugin_integrations->is_woocommerce_active() && dwpb_post_types_with_feature( 'comments' ) ) {

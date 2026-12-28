@@ -317,12 +317,13 @@ test.describe( 'compat: post leak crawl', () => {
 			}
 		}
 
-		// A page can't show up here, because the probes search for the post's marker.
-		// This shows that the routes work.
+		// The plugin unregisters both blocks, so a page can't show up here. An answer
+		// for an unknown block shows that the route works.
 		for ( const block of [ 'core/latest-posts', 'core/calendar' ] ) {
 			const response = await adminFetch( requestUtils, `/wp-json/wp/v2/block-renderer/${ block }?context=edit` );
 
-			expect( response.status(), block ).toBe( 200 );
+			expect( response.status(), block ).toBe( 404 );
+			expect( ( ( await response.json() ) as { code?: string } ).code, block ).toBe( 'block_invalid' );
 		}
 	} );
 
