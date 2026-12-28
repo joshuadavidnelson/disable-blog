@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
+import { PLUGIN } from './plugin.ts';
 import { DISTIGNORE, plugin, readme, Repository, type Changes } from './release-check-fixture.ts';
 import { releaseCheck } from './release-check.ts';
 
@@ -50,7 +51,7 @@ describe( 'releaseCheck', () => {
 
 	it( 'passes a full version bump, comparing the parts as numbers', () => {
 		const result = intoStable( {
-			'disable-blog.php': plugin( '0.5.10' ),
+			[ PLUGIN ]: plugin( '0.5.10' ),
 			'readme.txt': readme( '0.5.10' ),
 			'includes/functions.php': 'changed',
 		} );
@@ -59,10 +60,10 @@ describe( 'releaseCheck', () => {
 	} );
 
 	for ( const [ name, changes ] of Object.entries< Changes >( {
-		'only the header': { 'disable-blog.php': plugin( '0.5.7', '0.5.6' ) },
-		'only the constant': { 'disable-blog.php': plugin( '0.5.6', '0.5.7' ) },
+		'only the header': { [ PLUGIN ]: plugin( '0.5.7', '0.5.6' ) },
+		'only the constant': { [ PLUGIN ]: plugin( '0.5.6', '0.5.7' ) },
 		'only the stable tag': { 'readme.txt': readme( '0.5.7' ) },
-		'everything, to a lower version': { 'disable-blog.php': plugin( '0.5.5' ), 'readme.txt': readme( '0.5.5' ) },
+		'everything, to a lower version': { [ PLUGIN ]: plugin( '0.5.5' ), 'readme.txt': readme( '0.5.5' ) },
 	} ) ) {
 		it( `fails when the version changes in ${ name }`, () => {
 			const result = intoStable( changes );
@@ -73,7 +74,7 @@ describe( 'releaseCheck', () => {
 
 	for ( const version of [ '0.5.7.', '0.5.7-beta1', '7' ] ) {
 		it( `fails on ${ version }, and shows it as written`, () => {
-			const result = intoStable( { 'disable-blog.php': plugin( version ), 'readme.txt': readme( version ) } );
+			const result = intoStable( { [ PLUGIN ]: plugin( version ), 'readme.txt': readme( version ) } );
 			assert.equal( result.title, 'Version bump is incomplete' );
 			assert.equal( result.body.split( `: \`${ version }\`` ).length, 4 );
 		} );
@@ -88,7 +89,7 @@ describe( 'releaseCheck', () => {
 		assert.match( intoStable( { 'readme.txt': 'No tag' } ).body, /Stable tag in readme\.txt: `missing`/ );
 	} );
 
-	for ( const file of [ '.distignore', 'disable-blog.php', 'readme.txt' ] ) {
+	for ( const file of [ '.distignore', PLUGIN, 'readme.txt' ] ) {
 		it( `fails with a readable result when ${ file } is deleted`, () => {
 			for ( const result of [ intoStable( { [ file ]: null } ), intoRelease( { [ file ]: null } ) ] ) {
 				assert.equal( result.pass, false );

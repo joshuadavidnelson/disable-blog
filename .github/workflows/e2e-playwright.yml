@@ -1,35 +1,25 @@
 name: "E2E Tests"
 
 on:
-  # On every pull request, because no other check shows that wp-env still starts.
-  pull_request: null
-  workflow_dispatch: null
+  workflow_call:
+    inputs:
+      targets:
+        description: "WordPress and PHP versions to test, as a JSON list."
+        type: "string"
+        required: true
 
 permissions:
   contents: "read"
-
-concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: true
 
 jobs:
   playwright:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
     runs-on: "ubuntu-latest"
     timeout-minutes: 60
-    # A failure in unreleased WordPress shouldn't block a pull request.
-    continue-on-error: ${{ matrix.wp == 'master' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - wp: "latest"
-          php: "8.4"
-        # The oldest supported versions.
-        - wp: "5.9"
-          php: "7.4"
-        - wp: "master"
-          php: "8.4"
+        include: "${{ fromJSON(inputs.targets) }}"
 
     env:
       # Read by wp-env.

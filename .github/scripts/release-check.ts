@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { PLUGIN, README, readVersions } from './plugin.ts';
+
 export interface Result {
 	pass: boolean;
 	title: string;
@@ -18,11 +20,9 @@ export interface Result {
 type Files = Map<string, string>;
 type Git = ( ...args: string[] ) => string;
 
-// What deploy-readme.yml sends to WordPress.org on every push to stable.
-const README = 'readme.txt';
+// Sent to WordPress.org by deploy-readme.yml, along with the readme.
 const ASSETS = '.wordpress-org/';
 
-const PLUGIN = 'disable-blog.php';
 const DISTIGNORE = '.distignore';
 
 const gitIn = ( cwd: string ): Git => ( ...args ) =>
@@ -36,7 +36,7 @@ function listFiles( git: Git, commit: string ): Files {
 		const [ , mode, hash, file ] = entry.match( /^(\d+) \w+ (\w+)\t(.+)$/s ) || [];
 
 		// The deploy action's rsync skips symlinks and submodules.
-		if ( file && mode.startsWith( '100' ) ) {
+		if ( file && hash && mode?.startsWith( '100' ) ) {
 			files.set( file, hash );
 		}
 	}
@@ -85,19 +85,6 @@ function listChanges( before: Files, after: Files ): string[] {
 	return [ ...new Set( [ ...before.keys(), ...after.keys() ] ) ]
 		.filter( ( file ) => before.get( file ) !== after.get( file ) )
 		.sort();
-}
-
-/** Returns the values as written, so they may not be valid versions. */
-function readVersions( git: Git, commit: string, files: Files ): Record<string, string> {
-	const plugin = read( git, commit, files, PLUGIN );
-	const readme = read( git, commit, files, README );
-	const find = ( text: string, pattern: RegExp ) => ( text.match( pattern ) || [] )[ 1 ] || 'missing';
-
-	return {
-		'Version in disable-blog.php': find( plugin, /^ \* Version:[ \t]*(.*?)[ \t]*$/m ),
-		'DWPB_VERSION in disable-blog.php': find( plugin, /'DWPB_VERSION',\s*'([^'\n]*)'/ ),
-		'Stable tag in readme.txt': find( readme, /^Stable tag:[ \t]*(.*?)[ \t]*$/m ),
-	};
 }
 
 function isNewer( version: string, than: string ): boolean {
@@ -163,12 +150,14 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 		);
 	}
 
-	const before = readVersions( git, base, filesBefore );
-	const after = readVersions( git, merge, filesAfter );
-	const places = Object.keys( after );
-	const oldVersion = before[ places[ 0 ] ];
-	const newVersion = after[ places[ 0 ] ];
-	const matching = places.every( ( place ) => after[ place ] === newVersion );
+	const versionsIn = ( commit: string, files: Files ) =>
+		readVersions( read( git, commit, files, PLUGIN ), read( git, commit, files, README ) );
+	const before = versionsIn( base, filesBefore );
+	const after = versionsIn( merge, filesAfter );
+	const places = Object.entries( after );
+	const [ oldVersion = '' ] = Object.values( before );
+	const [ newVersion = '' ] = Object.values( after );
+	const matching = places.every( ( [ , version ] ) => version === newVersion );
 	const valid = /^\d+(\.\d+)+$/.test( newVersion );
 
 	if ( matching && valid && isNewer( newVersion, oldVersion ) ) {
@@ -179,12 +168,12 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 		);
 	}
 
-	if ( places.some( ( place ) => after[ place ] !== before[ place ] ) ) {
+	if ( places.some( ( [ place, version ] ) => version !== before[ place ] ) ) {
 		return result(
 			false,
 			'Version bump is incomplete',
 			`All three version numbers need to match, contain only numbers separated by dots, and be higher than ${ oldVersion }:`,
-			places.map( ( place ) => `- ${ place }: ${ formatCode( after[ place ] ) }` ).join( '\n' )
+			places.map( ( [ place, version ] ) => `- ${ place }: ${ formatCode( version ) }` ).join( '\n' )
 		);
 	}
 

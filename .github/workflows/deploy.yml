@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const { verifyRelease } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/verify-release.ts`);
-            const problems = await verifyRelease(github, context, 'disable-blog.php', ['Integrate', 'Plugin Check']);
+            const problems = await verifyRelease(github, context);
             if (problems.length) {
               core.setFailed(problems.join('\n'));
             }
