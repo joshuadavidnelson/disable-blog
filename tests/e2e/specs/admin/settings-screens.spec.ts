@@ -158,7 +158,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect( authorButton ).toBeVisible();
 	} );
 
-	test( 'the permalinks screen JS hides the category/tag base rows and collapses "Optional"', async ( {
+	test( 'the permalinks screen JS hides the category/tag base rows, and "Optional" when nothing else is in it', async ( {
 		admin,
 		page,
 	} ) => {
@@ -184,8 +184,11 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 		await expect( optionalHeading ).toHaveCount( 1 );
 		await expect( optionalDescription ).toHaveCount( 1 );
-		await expect( optionalHeading ).toBeHidden();
-		await expect( optionalDescription ).toBeHidden();
+
+		// WordPress 7.2 adds a "Random base" row, and the section stays for it.
+		const hasOtherRows = ( await page.locator( '#wp_random_base' ).count() ) > 0;
+		await expect( optionalHeading ).toBeVisible( { visible: hasOtherRows } );
+		await expect( optionalDescription ).toBeVisible( { visible: hasOtherRows } );
 
 		await expect( page.getByRole( 'heading', { name: 'Permalink Settings' } ) ).toBeVisible();
 	} );

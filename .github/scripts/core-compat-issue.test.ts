@@ -9,12 +9,15 @@ import {
 	bodyHead,
 	buildIssueBody,
 	fetchTrunkVersion,
-	fileIssue,
 	findIssue,
 	issueTitle,
+	lastMarker,
 	normalizeVersion,
 	parseVersionPhp,
+	reportMarker,
+	runResult,
 	targetVersion,
+	updateIssue,
 	versionFromWp,
 } from './core-compat-issue.ts';
 import type { Deps, RunInfo, RunOptions } from './core-compat-issue.ts';
@@ -82,6 +85,7 @@ test( 'issueTitle', () => {
 const info: RunInfo = {
 	envOutcome: 'success',
 	snapshot: 'failure',
+	snapshotRequired: true,
 	suite: 'success',
 	debuglog: 'success',
 	fullVersion: '',
@@ -95,6 +99,34 @@ test( 'bodyHead lists the outcomes, version and run', () => {
 		'Environment: success. Snapshot check: failure. Browser suite: success. PHP fatals: success.\n\nWordPress: master\n\nRun: https://github.com/o/r/actions/runs/1\n\n'
 	);
 	assert.match( bodyHead( { ...info, fullVersion: '7.1' } ), /\nWordPress: 7\.1\n/ );
+	assert.match( bodyHead( { ...info, snapshotRequired: false } ), /Snapshot check: failure \(for information\)\./ );
+} );
+
+test( 'runResult counts the snapshot only where it is required', () => {
+	const passing: RunInfo = { ...info, snapshot: 'success' };
+	assert.equal( runResult( passing ), 'passed' );
+	assert.equal( runResult( { ...passing, snapshot: 'failure' } ), 'failed' );
+	assert.equal( runResult( { ...passing, snapshot: 'failure', snapshotRequired: false } ), 'passed' );
+	for ( const check of [ 'envOutcome', 'suite', 'debuglog' ] as const ) {
+		assert.equal( runResult( { ...passing, snapshotRequired: false, [ check ]: 'failure' } ), 'failed', check );
+		assert.equal( runResult( { ...passing, [ check ]: 'cancelled' } ), null, check );
+	}
+	assert.equal( runResult( { ...passing, envOutcome: 'failure', snapshot: 'skipped', suite: 'skipped', debuglog: 'skipped' } ), 'failed' );
+} );
+
+test( 'reportMarker changes with the report, not with the run or nightly build', () => {
+	const nightly = ( build: number, runUrl: string ): string =>
+		reportMarker( { ...info, fullVersion: `7.3-alpha-${ build }`, runUrl }, `WordPress 7.3-alpha-${ build } against 7.2\n- added: a` );
+	assert.equal( nightly( 61234, 'run/1' ), nightly( 61300, 'run/2' ) );
+	assert.notEqual( reportMarker( info, 'a' ), reportMarker( info, 'b' ) );
+	assert.notEqual( reportMarker( info, 'a' ), reportMarker( { ...info, suite: 'failure' }, 'a' ) );
+} );
+
+test( 'lastMarker reads the newest comment, then the issue body', () => {
+	const [ a, b ] = [ reportMarker( info, 'a' ), reportMarker( info, 'b' ) ];
+	assert.equal( lastMarker( JSON.stringify( { body: a, comments: [ { body: b }, { body: 'thanks' } ] } ) ), b );
+	assert.equal( lastMarker( JSON.stringify( { body: `${ a }\ntext`, comments: [] } ) ), a );
+	assert.equal( lastMarker( JSON.stringify( { body: 'no marker' } ) ), null );
 } );
 
 test( 'buildIssueBody appends the report with one trailing newline', () => {
@@ -155,7 +187,7 @@ interface Call {
 	options: RunOptions;
 }
 
-function issueDeps( env: NodeJS.ProcessEnv, issues: unknown[], options: { report?: string | null; labelFails?: boolean } = {} ) {
+function issueDeps( env: NodeJS.ProcessEnv, issues: unknown[], options: { report?: string | null; labelFails?: boolean; view?: unknown } = {} ) {
 	const calls: Call[] = [];
 	const logs: string[] = [];
 	const { fetch: fetchStub, calls: fetches } = textFetch( 200, VERSION_PHP );
@@ -172,6 +204,9 @@ function issueDeps( env: NodeJS.ProcessEnv, issues: unknown[], options: { report
 			if ( args[ 0 ] === 'issue' && args[ 1 ] === 'list' ) {
 				return JSON.stringify( issues );
 			}
+			if ( args[ 0 ] === 'issue' && args[ 1 ] === 'view' ) {
+				return JSON.stringify( options.view ?? { body: '', comments: [] } );
+			}
 			return 'https://github.com/o/r/issues/9\n';
 		},
 	};
@@ -181,48 +216,49 @@ function issueDeps( env: NodeJS.ProcessEnv, issues: unknown[], options: { report
 const baseEnv = {
 	ENV_OUTCOME: 'success',
 	SNAPSHOT: 'failure',
+	SNAPSHOT_REQUIRED: 'true',
 	SUITE: 'success',
 	DEBUGLOG: 'success',
 	RUN_URL: 'https://github.com/o/r/actions/runs/1',
 };
 
-test( 'fileIssue creates an issue when none is open', async () => {
+test( 'updateIssue creates an issue when none is open', async () => {
 	const { deps, calls, logs, fetches } = issueDeps(
 		{ ...baseEnv, FULL_VERSION: '7.3-alpha-61234', MATRIX_WP: 'master' },
 		[ { number: 2, title: 'Core compat: WordPress 7.2' } ],
 		{ report: '# Diff\n', labelFails: true }
 	);
-	await fileIssue( deps );
+	await updateIssue( deps );
 	assert.deepEqual( fetches, [] );
-	assert.deepEqual( calls.map( ( c ) => c.args.slice( 0, 2 ) ), [ [ 'label', 'create' ], [ 'issue', 'list' ], [ 'issue', 'create' ] ] );
-	assert.equal( calls[ 0 ].options.quiet, true );
-	assert.deepEqual( calls[ 1 ].args, [ 'issue', 'list', '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title' ] );
+	assert.deepEqual( calls.map( ( c ) => c.args.slice( 0, 2 ) ), [ [ 'issue', 'list' ], [ 'label', 'create' ], [ 'issue', 'create' ] ] );
+	assert.equal( calls[ 1 ].options.quiet, true );
+	assert.deepEqual( calls[ 0 ].args, [ 'issue', 'list', '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title' ] );
 	assert.deepEqual( calls[ 2 ].args, [ 'issue', 'create', '--title', 'Core compat: WordPress 7.3-alpha', '--label', LABEL, '--body-file', '-' ] );
 	assert.equal(
-		calls[ 2 ].options.input,
+		( calls[ 2 ].options.input ?? '' ).replace( /^<!-- core-compat-report: [0-9a-f]{64} -->\n/, '' ),
 		'Environment: success. Snapshot check: failure. Browser suite: success. PHP fatals: success.\n\nWordPress: 7.3-alpha-61234\n\nRun: https://github.com/o/r/actions/runs/1\n\n# Diff\n'
 	);
 	assert.deepEqual( logs, [ 'https://github.com/o/r/issues/9\n' ] );
 } );
 
-test( 'fileIssue comments on the open issue with the same title', async () => {
+test( 'updateIssue comments on the open issue with the same title', async () => {
 	const { deps, calls } = issueDeps(
 		{ ...baseEnv, FULL_VERSION: '', MATRIX_WP: 'https://wordpress.org/wordpress-7.2-RC2.zip' },
 		[ { number: 4, title: 'Core compat: WordPress 7.2-RC2' } ]
 	);
-	await fileIssue( deps );
+	await updateIssue( deps );
 	assert.deepEqual( calls[ 2 ].args, [ 'issue', 'comment', '4', '--body-file', '-' ] );
 	assert.match( calls[ 2 ].options.input ?? '', /\nWordPress: https:\/\/wordpress\.org\/wordpress-7\.2-RC2\.zip\n\nRun: [^\n]+\n\n$/ );
 } );
 
-test( 'fileIssue reads trunk for master when the environment failed', async () => {
+test( 'updateIssue reads trunk for master when the environment failed', async () => {
 	const { deps, calls, fetches } = issueDeps( { ...baseEnv, FULL_VERSION: '', MATRIX_WP: 'master' }, [] );
-	await fileIssue( deps );
+	await updateIssue( deps );
 	assert.deepEqual( fetches, [ TRUNK_VERSION_URL ] );
 	assert.equal( calls[ 2 ].args[ 3 ], 'Core compat: WordPress 7.3-alpha' );
 } );
 
-test( 'fileIssue fails when gh cannot list issues', async () => {
+test( 'updateIssue fails when gh cannot list issues', async () => {
 	const { deps } = issueDeps( { ...baseEnv, FULL_VERSION: '7.1', MATRIX_WP: 'latest' }, [] );
 	const run = deps.run;
 	deps.run = ( command, args, options ) => {
@@ -231,5 +267,42 @@ test( 'fileIssue fails when gh cannot list issues', async () => {
 		}
 		return run( command, args, options );
 	};
-	await assert.rejects( fileIssue( deps ), /HTTP 401/ );
+	await assert.rejects( updateIssue( deps ), /HTTP 401/ );
+} );
+
+test( 'updateIssue comments only when the report changed', async () => {
+	const env = { ...baseEnv, FULL_VERSION: '7.3-alpha-61300', MATRIX_WP: 'master', RUN_URL: 'https://github.com/o/r/actions/runs/2' };
+	const issues = [ { number: 4, title: 'Core compat: WordPress 7.3-alpha' } ];
+	const previous = reportMarker(
+		{ ...info, fullVersion: '7.3-alpha-61234' },
+		'WordPress 7.3-alpha-61234\n'
+	);
+
+	const same = issueDeps( env, issues, { report: 'WordPress 7.3-alpha-61300\n', view: { body: 'old', comments: [ { body: previous } ] } } );
+	await updateIssue( same.deps );
+	assert.deepEqual( same.calls.map( ( c ) => c.args[ 1 ] ), [ 'list', 'view' ] );
+	assert.deepEqual( same.calls[ 1 ].args, [ 'issue', 'view', '4', '--json', 'body,comments' ] );
+
+	const changed = issueDeps( env, issues, { report: 'WordPress 7.3-alpha-61300\n- added: b\n', view: { body: previous, comments: [] } } );
+	await updateIssue( changed.deps );
+	assert.deepEqual( changed.calls.map( ( c ) => c.args[ 1 ] ), [ 'list', 'view', 'comment' ] );
+} );
+
+test( 'updateIssue closes the open issue when the run passes', async () => {
+	const env = { ...baseEnv, SNAPSHOT: 'success', FULL_VERSION: '7.3-alpha-61300', MATRIX_WP: 'master' };
+	const open = issueDeps( env, [ { number: 4, title: 'Core compat: WordPress 7.3-alpha' } ] );
+	await updateIssue( open.deps );
+	assert.deepEqual( open.calls.map( ( c ) => c.args ).slice( 1 ), [
+		[ 'issue', 'close', '4', '--comment', 'The checks pass again: https://github.com/o/r/actions/runs/1' ],
+	] );
+
+	const none = issueDeps( env, [ { number: 2, title: 'Core compat: WordPress 7.2' } ] );
+	await updateIssue( none.deps );
+	assert.deepEqual( none.calls.map( ( c ) => c.args[ 1 ] ), [ 'list' ] );
+} );
+
+test( 'updateIssue does nothing for a cancelled run', async () => {
+	const { deps, calls } = issueDeps( { ...baseEnv, SNAPSHOT: 'success', SUITE: 'cancelled', FULL_VERSION: '7.2' }, [] );
+	await updateIssue( deps );
+	assert.deepEqual( calls, [] );
 } );
