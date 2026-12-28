@@ -42,10 +42,18 @@ const showsRow =
 
 const allowsMethod =
 	( method: string ): Probe =>
-	async ( { request } ) =>
-		! ( await callXmlRpc( request, method, [ 0, ADMIN_USERNAME, ADMIN_PASSWORD ] ) ).includes(
-			'-32601'
-		);
+	async ( { request } ) => {
+		const body = await callXmlRpc( request, method, [ 0, ADMIN_USERNAME, ADMIN_PASSWORD ] );
+
+		if ( body.includes( '-32601' ) ) {
+			return false;
+		}
+
+		// Any other fault, such as a failed login, says nothing about the method.
+		expect( body, method ).toContain( '<methodResponse>' );
+		expect( body, method ).not.toContain( 'faultCode' );
+		return true;
+	};
 
 const taxonomyGates = ( taxonomy: string ): Record< string, Probe > => ( {
 	'the archive': loads( ( { terms } ) => terms[ taxonomy ].link ),
