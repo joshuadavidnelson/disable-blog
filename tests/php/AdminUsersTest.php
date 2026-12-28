@@ -4,6 +4,8 @@
  */
 
 /**
+ * The `dpwb_` prefix of the column filters is spelled as in the plugin.
+ *
  * @covers Disable_Blog_Admin::manage_users_columns
  * @covers Disable_Blog_Admin::manage_users_custom_column
  * @covers Disable_Blog_Admin::user_column_post_types
@@ -31,8 +33,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	private function invoke_user_column_post_types( Disable_Blog_Admin $admin ) {
-		$reflection = new ReflectionMethod( $admin, 'user_column_post_types' );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( new ReflectionMethod( $admin, 'user_column_post_types' ) );
 
 		return $reflection->invoke( $admin );
 	}

@@ -28,35 +28,30 @@ class DisableBlogTest extends TestCase {
 	}
 
 	private function set_property( $object, $name, $value ) {
-		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$property->setAccessible( true );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog::class, $name ) );
 		$property->setValue( $object, $value );
 	}
 
 	private function get_property( $object, $name ) {
-		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$property->setAccessible( true );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog::class, $name ) );
 
 		return $property->getValue( $object );
 	}
 
 	private function invoke_private( $object, $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( $object, $method );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( new ReflectionMethod( $object, $method ) );
 
 		return $reflection->invokeArgs( $object, $args );
 	}
 
 	private function invoke_private_static( $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( Disable_Blog::class, $method );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( new ReflectionMethod( Disable_Blog::class, $method ) );
 
 		return $reflection->invokeArgs( null, $args );
 	}
 
 	private function get_loader_hooks( Disable_Blog_Loader $loader, $name ) {
-		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
-		$property->setAccessible( true );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog_Loader::class, $name ) );
 
 		return $property->getValue( $loader );
 	}

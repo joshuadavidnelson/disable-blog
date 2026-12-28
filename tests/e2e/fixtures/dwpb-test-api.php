@@ -122,8 +122,12 @@ function dwpb_test_api_reset_content() {
 
 	$deleted_posts = 0;
 	// Not 'any', which would delete the block theme's templates and styles.
-	$content_types = array_values(
-		array_diff( get_post_types( array( 'public' => true ), 'names' ), array( 'page', 'attachment' ) )
+	// 'post' is named because the plugin makes it non-public.
+	$content_types = array_unique(
+		array_merge(
+			array( 'post' ),
+			array_diff( get_post_types( array( 'public' => true ), 'names' ), array( 'page', 'attachment' ) )
+		)
 	);
 	$post_ids      = get_posts(
 		array(

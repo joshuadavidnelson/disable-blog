@@ -127,6 +127,38 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
+	public function data_screens_without_a_redirect() {
+		return array(
+			'term.php'  => array( 'term.php', array( 'taxonomy' => 'post_tag' ) ),
+			'tools.php' => array( 'tools.php', array() ),
+		);
+	}
+
+	/**
+	 * Both slugs are in the list of screens, but no method has the name the loop
+	 * derives from them, so these screens never redirect in 0.5.6.
+	 *
+	 * @dataProvider data_screens_without_a_redirect
+	 */
+	public function test_redirect_admin_pages_never_redirects_the_term_and_tools_screens( $screen, array $get ) {
+		global $pagenow;
+		$pagenow = $screen;
+		$_GET    = $get;
+
+		$this->stub_dashboard_guards_pass( 'https://example.test/wp-admin/index.php' );
+		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( 'post_tag', false );
+		WP_Mock::onFilter( 'dwpb_admin_redirect_url' )->with( false )->reply( false );
+
+		$functions = new Disable_Blog_Admin_Functions_Double();
+		$admin     = $this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions );
+
+		$admin->redirect_admin_pages();
+
+		$this->assertSame( array(), $functions->redirect_calls );
+	}
+
 	/**
 	 * With every slug matching, redirect_admin_post() returns false and
 	 * redirect_admin_edit() a url. That url reaching redirect() shows that the loop

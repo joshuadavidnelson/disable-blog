@@ -10,7 +10,6 @@ import { expectRedirect, expectStatus } from '../../config/redirects';
 test.describe( 'admin: redirects (default state)', () => {
 	let editPageTarget: string;
 	let postNewPageTarget: string;
-	let dashboardTarget: string;
 	let adminHome: string;
 	let seededPage: SeededPost;
 	let seededPost: SeededPost;
@@ -22,7 +21,6 @@ test.describe( 'admin: redirects (default state)', () => {
 
 		editPageTarget = `${ config.homeUrl }${ editPhp( 'page' ) }`;
 		postNewPageTarget = `${ config.homeUrl }${ postNewPhp( 'page' ) }`;
-		dashboardTarget = `${ config.homeUrl }${ adminUrl( 'index.php' ) }`;
 		adminHome = `${ config.homeUrl }${ adminUrl( '' ) }`;
 
 		seededPage = await content.seedPage( requestUtils, {
@@ -88,27 +86,6 @@ test.describe( 'admin: redirects (default state)', () => {
 	} ) => {
 		await expectStatus( request, adminUrl( 'edit-comments.php' ), 200 );
 		await expectStatus( request, adminUrl( 'options-discussion.php' ), 200 );
-	} );
-
-	test( 'a third-party tools.php subpage is not redirected by the plugin', async ( {
-		request,
-	} ) => {
-		// WordPress itself sends a 302 for an unknown tools page, so a status check
-		// alone isn't enough.
-		const response = await request.get(
-			adminUrl( 'tools.php?page=some-plugin-page' ),
-			{ maxRedirects: 0 }
-		);
-		const status = response.status();
-		const location = response.headers()[ 'location' ] ?? null;
-		const isPluginDashboardRedirect = 301 === status && location === dashboardTarget;
-
-		expect(
-			isPluginDashboardRedirect,
-			'Expected tools.php?page=some-plugin-page NOT to be redirected by the ' +
-				`plugin to the dashboard, but got status ${ status } with ` +
-				`Location: ${ location ?? '(none)' }`
-		).toBe( false );
 	} );
 
 	test( 'editing a page is not redirected', async ( {

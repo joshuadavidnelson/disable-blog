@@ -41,24 +41,18 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * All six conditions are evaluated on every request, whichever one matches, so
-	 * each needs a stub.
+	 * The plugin evaluates every condition before it acts on a match, so each
+	 * needs a stub. is_singular() is only called when there is a global post.
 	 */
 	private function stub_redirect_conditions( array $overrides = array() ) {
 		$c = array_merge(
 			array(
-				'is_singular_post'        => false,
-				'is_tag'                  => false,
-				'is_category'             => false,
-				'is_feed'                 => false,
-				'queried_object'          => null,
-				'query_var_tag'           => '',
-				'query_var_tag_id'        => '',
-				'query_var_category_name' => '',
-				'query_var_cat'           => '',
-				'is_home'                 => false,
-				'is_date'                 => false,
-				'is_author'               => false,
+				'is_singular_post' => false,
+				'is_tag'           => false,
+				'is_category'      => false,
+				'is_home'          => false,
+				'is_date'          => false,
+				'is_author'        => false,
 			),
 			$overrides
 		);
@@ -66,12 +60,6 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_singular' )->with( 'post' )->andReturn( $c['is_singular_post'] );
 		WP_Mock::userFunction( 'is_tag' )->andReturn( $c['is_tag'] );
 		WP_Mock::userFunction( 'is_category' )->andReturn( $c['is_category'] );
-		WP_Mock::userFunction( 'is_feed' )->andReturn( $c['is_feed'] );
-		WP_Mock::userFunction( 'get_queried_object' )->andReturn( $c['queried_object'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag' )->andReturn( $c['query_var_tag'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag_id' )->andReturn( $c['query_var_tag_id'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->andReturn( $c['query_var_category_name'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'cat' )->andReturn( $c['query_var_cat'] );
 		WP_Mock::userFunction( 'is_home' )->andReturn( $c['is_home'] );
 		WP_Mock::userFunction( 'is_date' )->andReturn( $c['is_date'] );
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );

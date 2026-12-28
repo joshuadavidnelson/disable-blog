@@ -37,8 +37,7 @@ class DisableBlogFunctionsTest extends TestCase {
 	}
 
 	private function invoke_private( Disable_Blog_Functions $functions, $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( $functions, $method );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( new ReflectionMethod( $functions, $method ) );
 
 		return $reflection->invokeArgs( $functions, $args );
 	}

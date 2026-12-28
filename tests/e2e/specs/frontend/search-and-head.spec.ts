@@ -1,5 +1,5 @@
 /**
- * WordPress before 6.2 sends the X-Pingback header in a way the plugin can't
+ * WordPress before 6.1 sends the X-Pingback header in a way the plugin can't
  * remove.
  */
 
@@ -82,7 +82,7 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 	} );
 
 	test( 'the X-Pingback header is absent', async ( { request } ) => {
-		test.skip( ! ( await coreVersionAtLeast( '6.2' ) ), 'Core sends it directly before 6.2.' );
+		test.skip( ! ( await coreVersionAtLeast( '6.1' ) ), 'Core sends it directly before 6.1.' );
 
 		const response = await request.get( seededPage.permalink );
 

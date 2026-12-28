@@ -46,26 +46,22 @@ abstract class PluginLifecycleTestCase extends TestCase {
 	private function reset_target_static_state() {
 		$class = new ReflectionClass( $this->target_class() );
 
-		$request_property = $class->getProperty( 'request' );
-		$request_property->setAccessible( true );
+		$request_property = $this->accessible( $class->getProperty( 'request' ) );
 		$request_property->setValue( null, array() );
 
-		$plugin_property = $class->getProperty( 'plugin' );
-		$plugin_property->setAccessible( true );
+		$plugin_property = $this->accessible( $class->getProperty( 'plugin' ) );
 		$plugin_property->setValue( null, 'disable-blog' );
 	}
 
 	private function set_target_static_request( array $value ) {
 		$class    = new ReflectionClass( $this->target_class() );
-		$property = $class->getProperty( 'request' );
-		$property->setAccessible( true );
+		$property = $this->accessible( $class->getProperty( 'request' ) );
 		$property->setValue( null, $value );
 	}
 
 	private function invoke_private_static( $method, array $args = array() ) {
 		$class      = new ReflectionClass( $this->target_class() );
-		$reflection = $class->getMethod( $method );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( $class->getMethod( $method ) );
 
 		return $reflection->invokeArgs( null, $args );
 	}
