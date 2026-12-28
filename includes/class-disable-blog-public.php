@@ -89,7 +89,7 @@ class Disable_Blog_Public {
 		global $post;
 		$public_redirects = array(
 			'post'             => ( $post instanceof WP_Post && is_singular( 'post' ) ),
-			'post_tag_archive' => ( $this->is_tag_archive_request() && ! dwpb_post_types_with_tax( 'post_tag' ) ),
+			'post_tag_archive' => ( is_tag() && ! is_search() && ! dwpb_post_types_with_tax( 'post_tag' ) ),
 			'category_archive' => ( $this->is_category_archive_request() && ! dwpb_post_types_with_tax( 'category' ) ),
 			'blog_page'        => is_home(),
 			'date_archive'     => is_date(),
@@ -152,46 +152,24 @@ class Disable_Blog_Public {
 	/**
 	 * Determine if the current request is a category archive.
 	 *
-	 * When only posts use categories, the taxonomy has no query var, so
-	 * is_category() is false on a category URL. The raw query vars count only
-	 * without a queried object, because any other page can have `?cat=` in its
-	 * address too. Feeds are left to disable_feed(), which has its own redirect
-	 * filter.
+	 * When only posts use categories, the taxonomy has no query var, so WordPress
+	 * treats a category's address as the posts page and is_category() is false.
 	 *
 	 * @since 0.5.7
 	 * @return bool
 	 */
 	private function is_category_archive_request() {
+
+		if ( is_search() ) {
+			return false;
+		}
+
 		if ( is_category() ) {
 			return true;
 		}
 
-		if ( is_feed() ) {
-			return false;
-		}
-
-		return ! get_queried_object() && ( '' !== get_query_var( 'category_name' ) || '' !== get_query_var( 'cat' ) );
-	}
-
-	/**
-	 * Determine if the current request is a post_tag archive.
-	 *
-	 * WordPress recognizes tags without the taxonomy's query var, so is_tag()
-	 * usually suffices. The raw query vars are for a `tag_id` that is_tag() may miss.
-	 *
-	 * @since 0.5.7
-	 * @return bool
-	 */
-	private function is_tag_archive_request() {
-		if ( is_tag() ) {
-			return true;
-		}
-
-		if ( is_feed() ) {
-			return false;
-		}
-
-		return ! get_queried_object() && ( '' !== get_query_var( 'tag' ) || '' !== get_query_var( 'tag_id' ) );
+		// The page set as the posts page has a queried object.
+		return is_home() && ! get_queried_object() && ! empty( get_query_var( 'category_name' ) );
 	}
 
 	/**
@@ -360,40 +338,44 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * Determine if the current request is for a feed of posts, not one of a single
-	 * page or another post type.
-	 *
-	 * Reads the raw request, because WordPress puts a static front page into $post
-	 * even when the request is for a feed.
+	 * Determine if the current request is for a feed that holds only posts.
 	 *
 	 * @since 0.5.7
-	 * @global WP $wp The WordPress environment instance for the current request.
-	 * @return bool True if this is a 'post' feed for the site's main/archive feed.
+	 * @uses dwpb_post_types_with_tax()
+	 * @global WP_Query $wp_query The main query.
+	 * @return bool
 	 */
 	private function is_post_feed_request() {
 
-		global $wp;
+		global $wp_query;
 
-		if ( empty( $wp->query_vars ) || ! is_array( $wp->query_vars ) ) {
+		// Searches leave out posts, see Disable_Blog_Admin::modify_post_type_arguments().
+		if ( ! $wp_query instanceof WP_Query || $wp_query->is_404() || $wp_query->is_search() ) {
 			return false;
 		}
 
-		$singular_query_vars = array( 'p', 'name', 'pagename', 'page_id', 'attachment', 'attachment_id' );
+		if ( $wp_query->is_singular() ) {
+			return $wp_query->post instanceof WP_Post && 'post' === $wp_query->post->post_type;
+		}
 
-		foreach ( $singular_query_vars as $var ) {
-			if ( ! empty( $wp->query_vars[ $var ] ) ) {
-				return false;
+		// Set by the request, by modify_query() or by other code.
+		$post_types = array_filter( (array) $wp_query->get( 'post_type' ) );
+
+		if ( ! empty( $post_types ) ) {
+			return array( 'post' ) === array_values( array_unique( $post_types ) );
+		}
+
+		// Without a post type, WordPress queries every post type that uses a custom
+		// taxonomy, and only posts for anything else.
+		if ( $wp_query->is_tax() ) {
+			foreach ( array_keys( $wp_query->tax_query->queried_terms ) as $taxonomy ) {
+				if ( dwpb_post_types_with_tax( $taxonomy ) ) {
+					return false;
+				}
 			}
 		}
 
-		// WordPress defaults to posts.
-		$queried_post_type = isset( $wp->query_vars['post_type'] ) ? $wp->query_vars['post_type'] : '';
-
-		if ( empty( $queried_post_type ) ) {
-			return true;
-		}
-
-		return is_array( $queried_post_type ) ? in_array( 'post', $queried_post_type, true ) : 'post' === $queried_post_type;
+		return true;
 	}
 
 	/**
@@ -571,7 +553,7 @@ class Disable_Blog_Public {
 	/**
 	 * Remove the X-Pingback header where it bypasses filter_wp_headers().
 	 *
-	 * WordPress before 6.2 sends it with header() in `WP::handle_404()`, so this
+	 * WordPress before 6.1 sends it with header() in `WP::handle_404()`, so this
 	 * runs on 'wp', which fires after that.
 	 *
 	 * @since 0.5.7
@@ -675,9 +657,9 @@ class Disable_Blog_Public {
 	}
 
 	/**
-	 * Send a 404 for the sitemap of a provider this plugin has removed.
+	 * Send a 404 for the user sitemaps when this plugin has removed them.
 	 *
-	 * Before 7.1.1, WordPress shows a normal page there instead.
+	 * WordPress does this itself from 7.1.1.
 	 *
 	 * @since 0.5.7
 	 * @return void
@@ -686,16 +668,16 @@ class Disable_Blog_Public {
 
 		$sitemap = get_query_var( 'sitemap', '' );
 
-		// 'index' is the list of sitemaps, not a provider.
-		if ( empty( $sitemap ) || 'index' === $sitemap ) {
+		// Any other name can belong to another plugin.
+		if ( 'users' !== $sitemap ) {
 			return;
 		}
 
 		/**
-		 * Filter whether the sitemap of a removed provider returns a 404.
+		 * Filter whether removed user sitemaps return a 404.
 		 *
 		 * @since 0.5.7
-		 * @param bool $bool True to 404 removed sitemap providers, defaults to true.
+		 * @param bool $bool True to return a 404, defaults to true.
 		 */
 		if ( ! apply_filters( 'dwpb_disable_removed_sitemaps', true ) ) {
 			return;
@@ -712,7 +694,7 @@ class Disable_Blog_Public {
 
 		$providers = $server->registry->get_providers();
 
-		// WordPress handles the providers that are still registered.
+		// WordPress handles the sitemap if it is still registered.
 		if ( isset( $providers[ $sitemap ] ) ) {
 			return;
 		}
