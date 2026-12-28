@@ -71,6 +71,61 @@ describe( 'releaseCheck', () => {
 		} );
 	}
 
+	for ( const version of [ '0.5.7.', '0.5.7-beta1', '7' ] ) {
+		it( `fails on ${ version }, and shows it as written`, () => {
+			const result = intoStable( { 'disable-blog.php': plugin( version ), 'readme.txt': readme( version ) } );
+			assert.equal( result.title, 'Version bump is incomplete' );
+			assert.equal( result.body.split( `: \`${ version }\`` ).length, 4 );
+		} );
+	}
+
+	it( 'keeps version values from breaking out of the code formatting', () => {
+		const result = intoStable( { 'readme.txt': readme( '1`@someone' ) } );
+		assert.match( result.body, /Stable tag in readme\.txt: `1\?@someone`$/ );
+	} );
+
+	it( 'reports a version that is not there as missing', () => {
+		assert.match( intoStable( { 'readme.txt': 'No tag' } ).body, /Stable tag in readme\.txt: `missing`/ );
+	} );
+
+	for ( const file of [ '.distignore', 'disable-blog.php', 'readme.txt' ] ) {
+		it( `fails with a readable result when ${ file } is deleted`, () => {
+			for ( const result of [ intoStable( { [ file ]: null } ), intoRelease( { [ file ]: null } ) ] ) {
+				assert.equal( result.pass, false );
+				assert.equal( result.title, 'Required files are missing' );
+				assert.ok( result.body.endsWith( `\n\n- \`${ file }\`` ) );
+			}
+		} );
+
+		it( `gives a result when ${ file } is added back`, () => {
+			const other = new Repository();
+			try {
+				const contents = other.git( 'show', `stable:${ file }` );
+				other.commit( { [ file ]: null } );
+				const { merge } = other.pullRequest( { [ file ]: contents } );
+				assert.ok( releaseCheck( merge, 'stable', true, other.dir ).title );
+			} finally {
+				other.remove();
+			}
+		} );
+	}
+
+	for ( const [ name, entry ] of Object.entries( {
+		'a symlink': ( blob: string ) => `120000 blob ${ blob }\tlink`,
+		'a submodule': () => `160000 commit ${ 'a'.repeat( 40 ) }\tmodule`,
+	} ) ) {
+		it( `ignores ${ name }, which the deploy skips`, () => {
+			const merge = repo.pullRequestWithEntry( entry( repo.git( 'rev-parse', 'stable:readme.txt' ) ) );
+			assert.equal( releaseCheck( merge, 'stable', true, repo.dir ).title, 'No release needed' );
+		} );
+	}
+
+	it( 'stops on a path outside the repository', () => {
+		const parent = repo.makeTree( `100644 blob ${ repo.git( 'rev-parse', 'stable:readme.txt' ) }\toutside.php\n` );
+		const merge = repo.pullRequestWithEntry( `040000 tree ${ parent }\t..` );
+		assert.throws( () => releaseCheck( merge, 'stable', true, repo.dir ), /Unexpected path in the repository: \.\.\/outside\.php/ );
+	} );
+
 	it( 'passes a change to only the WordPress.org readme or images', () => {
 		const result = intoStable( { 'readme.txt': readme( '0.5.6', 'New FAQ' ), '.wordpress-org/icon.svg': 'new' } );
 		assert.equal( result.pass, true );

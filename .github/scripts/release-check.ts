@@ -22,6 +22,9 @@ type Git = ( ...args: string[] ) => string;
 const README = 'readme.txt';
 const ASSETS = '.wordpress-org/';
 
+const PLUGIN = 'disable-blog.php';
+const DISTIGNORE = '.distignore';
+
 const gitIn = ( cwd: string ): Git => ( ...args ) =>
 	execFileSync( 'git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } );
 
@@ -41,6 +44,10 @@ function listFiles( git: Git, commit: string ): Files {
 	return files;
 }
 
+function read( git: Git, commit: string, files: Files, file: string ): string {
+	return files.has( file ) ? git( 'show', `${ commit }:${ file }` ) : '';
+}
+
 /**
  * Uses rsync with .distignore, as the deploy action does, so the patterns mean
  * the same thing here.
@@ -53,7 +60,7 @@ function listShipped( git: Git, commit: string, files: Files ): Files {
 
 	try {
 		fs.mkdirSync( source );
-		fs.writeFileSync( distignore, git( 'show', `${ commit }:.distignore` ) );
+		fs.writeFileSync( distignore, read( git, commit, files, DISTIGNORE ) );
 
 		for ( const file of files.keys() ) {
 			const target = path.join( source, file );
@@ -80,15 +87,16 @@ function listChanges( before: Files, after: Files ): string[] {
 		.sort();
 }
 
-function readVersions( git: Git, commit: string ): Record<string, string> {
-	const plugin = git( 'show', `${ commit }:disable-blog.php` );
-	const readme = git( 'show', `${ commit }:${ README }` );
+/** Returns the values as written, so they may not be valid versions. */
+function readVersions( git: Git, commit: string, files: Files ): Record<string, string> {
+	const plugin = read( git, commit, files, PLUGIN );
+	const readme = read( git, commit, files, README );
 	const find = ( text: string, pattern: RegExp ) => ( text.match( pattern ) || [] )[ 1 ] || 'missing';
 
 	return {
-		'Version in disable-blog.php': find( plugin, /^ \* Version:\s*([\d.]+)\s*$/m ),
-		'DWPB_VERSION in disable-blog.php': find( plugin, /'DWPB_VERSION',\s*'([\d.]+)'/ ),
-		'Stable tag in readme.txt': find( readme, /^Stable tag:\s*([\d.]+)\s*$/m ),
+		'Version in disable-blog.php': find( plugin, /^ \* Version:[ \t]*(.*?)[ \t]*$/m ),
+		'DWPB_VERSION in disable-blog.php': find( plugin, /'DWPB_VERSION',\s*'([^'\n]*)'/ ),
+		'Stable tag in readme.txt': find( readme, /^Stable tag:[ \t]*(.*?)[ \t]*$/m ),
 	};
 }
 
@@ -106,11 +114,15 @@ function isNewer( version: string, than: string ): boolean {
 }
 
 /**
- * File names come from the pull request, so anything that could break out of
- * the code formatting is replaced.
+ * File names and versions come from the pull request, so anything that could
+ * break out of the code formatting is replaced.
  */
+function formatCode( text: string ): string {
+	return `\`${ text.replace( /[`\p{C}]/gu, '?' ) }\``;
+}
+
 function formatFiles( files: string[] ): string {
-	const shown = files.slice( 0, 20 ).map( ( file ) => `- \`${ file.replace( /[`\p{C}]/gu, '?' ) }\`` );
+	const shown = files.slice( 0, 20 ).map( ( file ) => `- ${ formatCode( file ) }` );
 
 	if ( files.length > shown.length ) {
 		shown.push( `- and ${ files.length - shown.length } more` );
@@ -125,12 +137,18 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 	const base = `${ merge }^1`;
 	const filesBefore = listFiles( git, base );
 	const filesAfter = listFiles( git, merge );
+	const result = ( pass: boolean, title: string, ...body: string[] ): Result => ( { pass, title, body: body.join( '\n\n' ) } );
+	const missing = [ DISTIGNORE, PLUGIN, README ].filter( ( file ) => ! filesAfter.has( file ) );
+
+	if ( missing.length ) {
+		return result( false, 'Required files are missing', 'A release needs these files:', formatFiles( missing ) );
+	}
+
 	const shipped = listChanges( listShipped( git, base, filesBefore ), listShipped( git, merge, filesAfter ) );
 	const code = shipped.filter( ( file ) => file !== README );
 	const synced = listChanges( filesBefore, filesAfter ).filter(
 		( file ) => file === README || file.startsWith( ASSETS )
 	);
-	const result = ( pass: boolean, title: string, ...body: string[] ): Result => ( { pass, title, body: body.join( '\n\n' ) } );
 
 	if ( ! code.length && ! synced.length ) {
 		return result( true, 'No release needed', 'Nothing in this pull request goes to WordPress.org.' );
@@ -145,14 +163,15 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 		);
 	}
 
-	const before = readVersions( git, base );
-	const after = readVersions( git, merge );
+	const before = readVersions( git, base, filesBefore );
+	const after = readVersions( git, merge, filesAfter );
 	const places = Object.keys( after );
 	const oldVersion = before[ places[ 0 ] ];
 	const newVersion = after[ places[ 0 ] ];
 	const matching = places.every( ( place ) => after[ place ] === newVersion );
+	const valid = /^\d+(\.\d+)+$/.test( newVersion );
 
-	if ( matching && isNewer( newVersion, oldVersion ) ) {
+	if ( matching && valid && isNewer( newVersion, oldVersion ) ) {
 		return result(
 			true,
 			`Release ${ newVersion }`,
@@ -164,8 +183,8 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 		return result(
 			false,
 			'Version bump is incomplete',
-			`All three version numbers need to match and be higher than ${ oldVersion }:`,
-			places.map( ( place ) => `- ${ place }: ${ after[ place ] }` ).join( '\n' )
+			`All three version numbers need to match, contain only numbers separated by dots, and be higher than ${ oldVersion }:`,
+			places.map( ( place ) => `- ${ place }: ${ formatCode( after[ place ] ) }` ).join( '\n' )
 		);
 	}
 

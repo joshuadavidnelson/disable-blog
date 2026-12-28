@@ -65,6 +65,18 @@ export class Repository {
 		return { head, merge: this.git( 'rev-parse', 'HEAD' ) };
 	}
 
+	/** Adds a raw tree entry, for modes and names that `git add` can't create. */
+	pullRequestWithEntry( entry: string ): string {
+		const tree = this.makeTree( `${ this.git( 'ls-tree', 'stable' ) }\n${ entry }\n` );
+		const head = this.git( 'commit-tree', tree, '-p', 'stable', '-m', 'Test' );
+
+		return this.git( 'commit-tree', tree, '-p', 'stable', '-p', head, '-m', 'Merge' );
+	}
+
+	makeTree( entries: string ): string {
+		return execFileSync( 'git', [ 'mktree' ], { cwd: this.dir, input: entries, encoding: 'utf8' } ).trim();
+	}
+
 	remove(): void {
 		fs.rmSync( this.dir, { recursive: true, force: true } );
 	}

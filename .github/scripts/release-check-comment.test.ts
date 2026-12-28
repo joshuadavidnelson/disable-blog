@@ -11,36 +11,38 @@ describe( 'updateComments', () => {
 	let head: string;
 	let comments: { id: number; body: string; user: { login: string } }[];
 	let writes: string[];
-	let listed: any;
+	let pulls: { number: number; state: string; head: { sha: string }; base: { ref: string } }[];
+	let broken: number | undefined;
 
 	beforeEach( () => {
 		repo = new Repository();
 		comments = [];
 		writes = [];
+		broken = undefined;
 
 		const pull = repo.pullRequest( { 'includes/functions.php': 'changed' } );
 		head = pull.head;
 		repo.git( 'update-ref', 'refs/pull/7/merge', pull.merge );
+		pulls = [ open( 7 ), open( 8, 'another' ) ];
 		repo.git( 'remote', 'add', 'origin', repo.dir );
 	} );
 	afterEach( () => repo.remove() );
+
+	const open = ( number: number, sha = head, ref = 'stable' ) => ( { number, state: 'open', head: { sha }, base: { ref } } );
 
 	const run = ( sha = head ) => {
 		const github: GitHub = {
 			paginate: ( method, params ) => method( params ),
 			rest: {
 				pulls: {
-					list: async ( params: any ) => {
-						listed = params;
-						return [
-							{ number: 7, head: { sha }, base: { ref: 'stable' } },
-							{ number: 8, head: { sha: 'another' }, base: { ref: 'stable' } },
-						];
-					},
+					list: async ( { state }: any ) => pulls.filter( ( pull ) => state === 'all' || pull.state === state ),
 				},
 				issues: {
 					listComments: async () => comments,
 					createComment: async ( { issue_number, body }: any ) => {
+						if ( issue_number === broken ) {
+							throw new Error( 'Not available' );
+						}
 						writes.push( `create on ${ issue_number }` );
 						comments.push( { id: 100, body, user: { login: BOT } } );
 					},
@@ -55,17 +57,16 @@ describe( 'updateComments', () => {
 			repo: { owner: 'owner', repo: 'disable-blog' },
 			payload: {
 				repository: { default_branch: 'stable' },
-				workflow_run: { head_sha: sha, head_branch: 'change', head_repository: { owner: { login: 'contributor' } } },
+				workflow_run: { head_sha: sha, head_branch: 'change', head_repository: null },
 			},
 		};
 
 		return updateComments( github, context, repo.dir );
 	};
 
-	it( 'comments once on the matching pull request, also from a fork', async () => {
+	it( 'comments once on the matching pull request, also when its fork is deleted', async () => {
 		await run();
 		await run();
-		assert.equal( listed.head, 'contributor:change' );
 		assert.deepEqual( writes, [ 'create on 7' ] );
 		assert.ok( comments[ 0 ].body.startsWith( `${ MARKER }\n### ❌ Needs a release` ) );
 	} );
@@ -83,7 +84,34 @@ describe( 'updateComments', () => {
 	} );
 
 	it( "stays quiet when GitHub's merge commit is for other code", async () => {
+		pulls = [ open( 7, 'b'.repeat( 40 ) ) ];
 		await run( 'b'.repeat( 40 ) );
 		assert.deepEqual( writes, [] );
+	} );
+
+	it( 'skips a closed pull request with the same commit', async () => {
+		pulls = [ { ...open( 7 ), state: 'closed' } ];
+		await run();
+		assert.deepEqual( writes, [] );
+	} );
+
+	it( "doesn't ask for a version bump when the base isn't stable", async () => {
+		pulls = [ open( 7, head, 'release/0.5.7' ) ];
+		await run();
+		assert.ok( comments[ 0 ].body.startsWith( `${ MARKER }\n### ✅ Ships with a later release` ) );
+	} );
+
+	it( 'skips a pull request without a merge commit, and updates the others', async () => {
+		pulls = [ open( 8 ), open( 7 ) ];
+		await run();
+		assert.deepEqual( writes, [ 'create on 7' ] );
+	} );
+
+	it( 'updates the others before failing on an unexpected error', async () => {
+		broken = 8;
+		repo.git( 'update-ref', 'refs/pull/8/merge', 'refs/pull/7/merge' );
+		pulls = [ open( 8 ), open( 7 ) ];
+		await assert.rejects( run(), { message: "Couldn't update the comment on #8." } );
+		assert.deepEqual( writes, [ 'create on 7' ] );
 	} );
 } );

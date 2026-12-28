@@ -44,19 +44,23 @@ export async function updateComments( github: GitHub, context: Context, cwd = pr
 	const { pulls, issues } = github.rest;
 	const git = ( ...args: string[] ) => execFileSync( 'git', args, { cwd, encoding: 'utf8' } ).trim();
 
-	// The event doesn't name the pull request when it comes from a fork.
-	const open: Pull[] = await github.paginate( pulls.list, {
-		...context.repo,
-		state: 'open',
-		head: `${ run.head_repository.owner.login }:${ run.head_branch }`,
-	} );
+	const failed: string[] = [];
 
-	for ( const { number, base } of open.filter( ( { head } ) => head.sha === run.head_sha ) ) {
+	// The event doesn't name the pull request when it comes from a fork, and has
+	// no head repository when the fork is deleted, so match on the commit.
+	const open: Pull[] = await github.paginate( pulls.list, { ...context.repo, state: 'open' } );
+
+	const update = async ( { number, base }: Pull ) => {
+		if ( ! git( 'ls-remote', 'origin', `refs/pull/${ number }/merge` ) ) {
+			console.log( `#${ number } has no merge commit, usually because of conflicts.` );
+			return;
+		}
+
 		git( 'fetch', '--quiet', '--depth=2', 'origin', `+refs/pull/${ number }/merge:refs/release-check` );
 
 		if ( git( 'rev-parse', 'refs/release-check^2' ) !== run.head_sha ) {
 			console.log( `#${ number } has changed since this run, or has conflicts.` );
-			continue;
+			return;
 		}
 
 		const { pass, title, body } = releaseCheck( 'refs/release-check', base.ref, base.ref === repository.default_branch, cwd );
@@ -72,5 +76,18 @@ export async function updateComments( github: GitHub, context: Context, cwd = pr
 		} else if ( existing.body !== text ) {
 			await issues.updateComment( { ...context.repo, comment_id: existing.id, body: text } );
 		}
+	};
+
+	for ( const pull of open.filter( ( { head } ) => head.sha === run.head_sha ) ) {
+		try {
+			await update( pull );
+		} catch ( error ) {
+			console.error( `#${ pull.number }:`, error );
+			failed.push( `#${ pull.number }` );
+		}
+	}
+
+	if ( failed.length ) {
+		throw new Error( `Couldn't update the comment on ${ failed.join( ', ' ) }.` );
 	}
 }
