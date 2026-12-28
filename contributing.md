@@ -19,3 +19,21 @@ Thank you for considering contributing to the on-going development of this plugi
 - **Support** - We welcome solutions and constructive responses to [support forum](https://wordpress.org/support/plugin/disable-blog/) posts.
 
 However you choose to contribute, we ask that you follow the [Code of Conduct](code-of-conduct.md) and conduct yourself in a compassionate, professional manner. Thank you again for your contributions!
+
+## Branches
+
+Start branches from `develop` and open pull requests against `develop`. Only small, development-only changes go straight to `stable`.
+
+## Post leak crawl
+
+`tests/e2e/specs/compat/post-leak.spec.ts` probes REST routes, front-end URLs, XML-RPC methods, abilities and comment totals as a logged-out visitor and as an admin, and fails when a response contains a post. It runs with the rest of the browser suite (`npm run test:e2e`).
+
+Some responses are expected to include posts, such as the admin comment list. These are listed in `tests/compat/leak-allowlist.json`. To add an entry, fix the plugin first if the leak is a bug, then add an object with these fields:
+
+- `surface`: `rest`, `front`, `xmlrpc`, `ability` or `count`.
+- `actor`: `anon` or `admin`.
+- `urlPattern`: text the hit's URL contains (for counts and XML-RPC, the key or method name).
+- `reason`: why the leak is accepted. Every entry needs one, so a later reader can tell whether it still holds.
+- `minWp` (optional): the lowest WordPress version the entry applies to, such as `"7.2"`. Below it the entry is ignored and never reported as unused.
+
+An entry that matches no hit fails the run, so remove entries when the leak goes away.

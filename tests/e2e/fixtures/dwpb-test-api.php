@@ -323,6 +323,9 @@ function dwpb_test_api_create_post( WP_REST_Request $request ) {
 	);
 }
 
+/**
+ * WordPress's REST API refuses comment types other than `comment`.
+ */
 function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 
 	$post_id = (int) $request->get_param( 'post_id' );
@@ -341,7 +344,8 @@ function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 			'comment_author'       => (string) $request->get_param( 'author_name' ),
 			'comment_author_email' => (string) $request->get_param( 'author_email' ),
 			'comment_approved'     => $approved ? 1 : 0,
-			'comment_type'         => 'comment',
+			'comment_type'         => $request->get_param( 'type' ) ? sanitize_key( $request->get_param( 'type' ) ) : 'comment',
+			'comment_parent'       => (int) $request->get_param( 'parent' ),
 		)
 	);
 

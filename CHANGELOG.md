@@ -26,6 +26,8 @@
 - Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
+- Add a browser test that looks for a post in REST routes, pages, feeds, sitemaps, XML-RPC, abilities and comment counts, as a visitor and as an admin.
+- Run PHPCS on `tests/`, and PHPStan on the browser test fixtures.
 
 ## 0.5.6
 

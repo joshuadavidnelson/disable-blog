@@ -228,6 +228,8 @@ export interface SeedCommentArgs {
 	approved?: boolean;
 	authorName?: string;
 	authorEmail?: string;
+	type?: string;
+	parent?: number;
 }
 
 export async function seedComment(
@@ -243,6 +245,8 @@ export async function seedComment(
 			approved: args.approved,
 			author_name: args.authorName,
 			author_email: args.authorEmail,
+			type: args.type,
+			parent: args.parent,
 		},
 	} );
 }
