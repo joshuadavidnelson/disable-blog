@@ -116,7 +116,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Comments on pages and other post types are not affected. **New filter:** return `false` from `dwpb_filter_comment_queries` to turn this off.
 - Privacy exports and erasures include a person's comments on posts.
 - Posts no longer appear in the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it.
-- The Latest Posts and Calendar blocks render nothing when posts are the only post type they can show, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.
+- The Latest Posts and Calendar blocks, which only list posts, render nothing, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4
@@ -349,7 +349,7 @@ A bunch of stuff:
 == Upgrade Notice ==
 
 = 0.5.7 =
-Comments on posts no longer appear in comment lists, counts and feeds, and the Latest Posts and Calendar blocks render nothing when only posts could fill them. Query string feeds follow the feed settings, and Available Tools redirects to the dashboard. See the changelog for the filters.
+Comments on posts no longer appear in comment lists, counts and feeds, and the Latest Posts and Calendar blocks render nothing. Query string feeds follow the feed settings, and Available Tools redirects to the dashboard. See the changelog for the filters.
 
 = 0.5.6 =
 Tested up to WordPress 7.1 and PHP 8.5, with the minimum WordPress and PHP versions now declared in the plugin header. No other change to plugin behavior.
