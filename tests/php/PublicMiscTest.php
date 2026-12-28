@@ -468,10 +468,32 @@ class PublicMiscTest extends TestCase {
 	}
 
 	/**
+	 * Another plugin can use a name that isn't registered.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_disable_removed_sitemaps_leaves_other_sitemaps_alone() {
+		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
+
+		function wp_sitemaps_get_server() {
+			return new WP_Sitemaps( new WP_Sitemaps_Registry( array( 'posts' => new stdClass() ) ) );
+		}
+
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'news' );
+		WP_Mock::onFilter( 'dwpb_disable_removed_sitemaps' )->with( true )->reply( true );
+		$this->assert_no_404_side_effects();
+
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+
+		$this->assertNull( $public->disable_removed_sitemaps() );
+	}
+
+	/**
 	 * The function doesn't exist in this suite.
 	 */
 	public function test_disable_removed_sitemaps_returns_early_when_wp_sitemaps_get_server_undefined() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'posts' );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
 		WP_Mock::onFilter( 'dwpb_disable_removed_sitemaps' )->with( true )->reply( true );
 		$this->assert_no_404_side_effects();
 

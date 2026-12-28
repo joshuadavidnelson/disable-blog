@@ -851,6 +851,20 @@ class AdminRedirectsTest extends TestCase {
 		$this->assertFalse( $admin->redirect_admin_term() );
 	}
 
+	/**
+	 * @testWith ["redirect_admin_term"]
+	 *           ["redirect_admin_edit_tags"]
+	 */
+	public function test_redirect_admin_term_screens_false_for_a_taxonomy_other_than_category_and_post_tag( $method ) {
+		$_GET['taxonomy'] = 'link_category';
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( 'link_category', false );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+
+		$this->assertFalse( $admin->$method() );
+	}
+
 	public function test_redirect_admin_term_false_when_taxonomy_not_set() {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
