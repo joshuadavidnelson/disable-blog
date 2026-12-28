@@ -45,8 +45,18 @@ test.describe( 'filters: comments unsupported (dwpb_post_types_supporting_commen
 		const { homeUrl } = await siteConfig( requestUtils );
 
 		for ( const screen of [ 'edit-comments.php', 'options-discussion.php' ] ) {
-			await expectRedirect( request, adminUrl( screen ), homeUrl + adminUrl( '' ), 301 );
+			await expectRedirect( request, adminUrl( screen ), homeUrl + adminUrl( 'index.php' ), 301 );
 		}
+	} );
+
+	test( 'the plugin script runs on the dashboard without errors', async ( { admin, page } ) => {
+		const errors: string[] = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+
+		await admin.visitAdminPage( 'index.php' );
+
+		expect( await page.evaluate( () => 'dwpb' in globalThis ) ).toBe( true );
+		expect( errors ).toEqual( [] );
 	} );
 
 	test( 'the admin-bar comments bubble is removed', async ( { admin, page } ) => {

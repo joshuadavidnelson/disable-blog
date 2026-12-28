@@ -133,6 +133,8 @@ class DisableBlogTest extends TestCase {
 			array( 'do_feed_rss2', $public, 'disable_feed', 1, 2 ),
 			array( 'do_feed_atom', $public, 'disable_feed', 1, 2 ),
 			array( 'wp_loaded', $public, 'header_feeds', 1, 1 ),
+			array( 'wp', $public, 'remove_pingback_header_fallback', 10, 1 ),
+			array( 'template_redirect', $public, 'disable_removed_sitemaps', 9, 1 ),
 		);
 
 		$expected_filters = array(
@@ -164,7 +166,7 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 50, array_merge( $actions, $filters ) );
+		$this->assertCount( 52, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {

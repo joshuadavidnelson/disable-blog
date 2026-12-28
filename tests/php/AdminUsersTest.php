@@ -4,8 +4,6 @@
  */
 
 /**
- * The `dpwb_` prefix of the column filters is spelled as in the plugin.
- *
  * @covers Disable_Blog_Admin::manage_users_columns
  * @covers Disable_Blog_Admin::manage_users_custom_column
  * @covers Disable_Blog_Admin::user_column_post_types
@@ -38,13 +36,26 @@ class AdminUsersTest extends TestCase {
 		return $reflection->invoke( $admin );
 	}
 
+	/**
+	 * @param string $name       The part of the name after the prefix.
+	 * @param bool   $reply      The reply of the current name.
+	 * @param bool   $deprecated The reply of the 'dpwb_' name, the same by default.
+	 */
+	private function stub_renamed_filter( $name, $reply, $deprecated = null ) {
+		WP_Mock::onFilter( "dwpb_{$name}" )->with( true )->reply( $reply );
+		WP_Mock::userFunction( 'apply_filters_deprecated' )
+			->once()
+			->with( "dpwb_{$name}", array( $reply ), '0.5.7', "dwpb_{$name}" )
+			->andReturn( $deprecated ?? $reply );
+	}
+
 	private function stub_default_user_column_post_types() {
 		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array() );
 		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )->with( array( 'page' ) )->reply( array( 'page' ) );
 	}
 
 	public function test_manage_users_columns_removes_posts_column_and_adds_page_column_by_default() {
-		WP_Mock::onFilter( 'dpwb_disable_user_post_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -53,7 +64,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		WP_Mock::onFilter( 'dpwb_create_user_page_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		$page_type          = new stdClass();
 		$page_type->labels  = new stdClass();
@@ -73,7 +84,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_filters_can_keep_posts_column_and_skip_page_column() {
-		WP_Mock::onFilter( 'dpwb_disable_user_post_column' )->with( true )->reply( false );
+		$this->stub_renamed_filter( 'disable_user_post_column', false );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -82,7 +93,25 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		WP_Mock::onFilter( 'dpwb_create_user_page_column' )->with( true )->reply( false );
+		$this->stub_renamed_filter( 'create_user_page_column', false );
+
+		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$result = $admin->manage_users_columns( array( 'posts' => 'Posts' ) );
+
+		$this->assertSame( array( 'posts' => 'Posts' ), $result );
+	}
+
+	public function test_manage_users_columns_deprecated_filters_can_keep_posts_column_and_skip_page_column() {
+		$this->stub_renamed_filter( 'disable_user_post_column', true, false );
+
+		global $current_screen;
+		$current_screen     = new stdClass();
+		$current_screen->id = 'users';
+		WP_Mock::userFunction( 'get_current_screen' )->once()->andReturn( $current_screen );
+
+		$this->stub_default_user_column_post_types();
+
+		$this->stub_renamed_filter( 'create_user_page_column', true, false );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array( 'posts' => 'Posts' ) );
@@ -91,7 +120,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_skips_column_on_site_users_network_screen() {
-		WP_Mock::onFilter( 'dpwb_disable_user_post_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -100,7 +129,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		WP_Mock::onFilter( 'dpwb_create_user_page_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array() );
@@ -109,7 +138,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_skips_column_when_post_type_labels_missing() {
-		WP_Mock::onFilter( 'dpwb_disable_user_post_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -118,7 +147,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		WP_Mock::onFilter( 'dpwb_create_user_page_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		WP_Mock::userFunction( 'get_post_type_object' )->once()->with( 'page' )->andReturn( new stdClass() );
 
@@ -129,7 +158,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_adds_columns_for_additional_author_archive_post_types() {
-		WP_Mock::onFilter( 'dpwb_disable_user_post_column' )->with( true )->reply( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -142,7 +171,7 @@ class AdminUsersTest extends TestCase {
 			->reply( array( 'page', 'book' ) );
 
 		foreach ( array( 'page', 'book' ) as $post_type ) {
-			WP_Mock::onFilter( "dpwb_create_user_{$post_type}_column" )->with( true )->reply( true );
+			$this->stub_renamed_filter( "create_user_{$post_type}_column", true );
 
 			$type_obj                 = new stdClass();
 			$type_obj->labels         = new stdClass();

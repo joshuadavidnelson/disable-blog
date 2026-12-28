@@ -12,8 +12,7 @@ import {
 	expectXmlRpcFault,
 } from '../../config/xmlrpc';
 
-// The `system.*` methods are missing because IXR_Server adds them back, and
-// `wp.deleteCategory` because the plugin misspells it, so both stay callable.
+// The `system.*` methods stay callable, because IXR_Server adds them itself.
 const REMOVED_METHODS = [
 	'wp.getUsersBlogs',
 	'wp.newPost',
@@ -39,6 +38,7 @@ const REMOVED_METHODS = [
 	'demo.sayHello',
 	'demo.addTwoNumbers',
 	'wp.newCategory',
+	'wp.deleteCategory',
 	'mt.getCategoryList',
 	'wp.suggestCategories',
 	'mt.getPostCategories',

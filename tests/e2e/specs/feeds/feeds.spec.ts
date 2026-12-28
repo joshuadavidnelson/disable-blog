@@ -1,10 +1,10 @@
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { siteConfig, uniqueTitle } from '../../config/seed';
+import { siteConfig, uniqueTitle, resetContent } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { expectRedirect } from '../../config/redirects';
+import { expectRedirect, expectStatus } from '../../config/redirects';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
 
 test.describe( 'feeds: default state', () => {
@@ -72,6 +72,22 @@ test.describe( 'feeds: default state', () => {
 		}
 	} );
 
+	test( 'query-string feed URLs redirect to the home URL', async ( { request } ) => {
+		for ( const format of [ 'feed', 'rdf', 'rss2', 'atom' ] ) {
+			await expectRedirect( request, `/?feed=${ format }`, homeUrl );
+		}
+	} );
+
+	test( 'a search feed still renders its results', async ( { request } ) => {
+		const response = await expectStatus(
+			request,
+			`/?s=${ encodeURIComponent( seededPage.title ) }&feed=rss2`,
+			200
+		);
+
+		expect( await response.text() ).toContain( seededPage.permalink );
+	} );
+
 	test( 'the site comments feed still renders', async ( { request } ) => {
 		// The feed stays because pages support comments.
 		const response = await request.get( '/comments/feed/', { maxRedirects: 0 } );
@@ -112,7 +128,7 @@ test.describe( 'feeds: default state', () => {
 	} );
 } );
 
-test.describe( "feeds: disable_feed()'s sweep also catches tag archive feeds", () => {
+test.describe( "feeds: disable_feed() without page redirects", () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	let homeUrl: string;
@@ -155,4 +171,29 @@ test.describe( "feeds: disable_feed()'s sweep also catches tag archive feeds", (
 
 		await expectRedirect( request, `${ tagTerm.link }feed/`, homeUrl );
 	} );
+
+	test( "a post's own content feed redirects", async ( { request, requestUtils } ) => {
+		await setFilterOverrides( requestUtils, {
+			dwpb_redirect_front_end: false,
+		} );
+
+		// Without this parameter WordPress serves the post's comment feed, which stays.
+		await expectRedirect(
+			request,
+			`${ seededPost.permalink }feed/?withoutcomments=1`,
+			homeUrl
+		);
+	} );
+} );
+
+test( 'feeds: the main feed redirects on a site without posts', async ( {
+	request,
+	requestUtils,
+} ) => {
+	const { homeUrl } = await siteConfig( requestUtils );
+
+	// Every spec seeds its own content, so none misses any.
+	await resetContent( requestUtils );
+
+	await expectRedirect( request, '/feed/', homeUrl );
 } );

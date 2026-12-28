@@ -159,19 +159,7 @@ class AdminHooksTest extends TestCase {
 		$admin->remove_menu_pages();
 	}
 
-	/**
-	 * WordPress no longer registers these two itself, so on a current version there
-	 * is nothing else to remove.
-	 */
-	private function stub_retired_dashboard_widgets() {
-		WP_Mock::onFilter( 'dwpb_disable_dashboard_recent_drafts' )->with( true )->reply( true );
-		WP_Mock::onFilter( 'dwpb_disable_dashboard_incoming_links' )->with( true )->reply( true );
-		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_recent_drafts', 'dashboard', 'side' );
-		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_incoming_links', 'dashboard', 'normal' );
-	}
-
 	public function test_remove_dashboard_widgets_removes_every_widget_by_default() {
-		$this->stub_retired_dashboard_widgets();
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( true );
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( true );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_quick_press', 'dashboard', 'side' );
@@ -182,7 +170,6 @@ class AdminHooksTest extends TestCase {
 	}
 
 	public function test_remove_dashboard_widgets_keeps_quick_press_when_its_filter_returns_false() {
-		$this->stub_retired_dashboard_widgets();
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( false );
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( true );
 		WP_Mock::userFunction( 'remove_meta_box' )->never()->with( 'dashboard_quick_press', 'dashboard', 'side' );
@@ -193,7 +180,6 @@ class AdminHooksTest extends TestCase {
 	}
 
 	public function test_remove_dashboard_widgets_keeps_activity_when_its_filter_returns_false() {
-		$this->stub_retired_dashboard_widgets();
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( true );
 		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( false );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_quick_press', 'dashboard', 'side' );

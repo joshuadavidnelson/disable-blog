@@ -7,11 +7,13 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { PLUGIN_SLUG } from '../../config/roles';
-import { wpCli, wpCliOk } from '../../config/wp-cli';
+import { expectCliSuccess, wpCli, wpCliOk } from '../../config/wp-cli';
 
 const PROBE_SLUG = 'dwpb-uninstall-probe';
 
 const PROBE_FILE = `${ PROBE_SLUG }/disable-blog.php`;
+
+const CLI_UNINSTALL_SUCCESS = 'Success: Uninstalled 1 of 1 plugins.';
 
 type VersionOptions = {
 	dwpb_version: string | null;
@@ -116,6 +118,7 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 
 	test.afterAll( async () => {
 		await wpCli( [ 'eval', REMOVE_PROBE_PHP ] );
+		await wpCli( [ 'plugin', 'activate', PLUGIN_SLUG ] );
 
 		for ( const [ option, value ] of Object.entries( originalOptions ) ) {
 			if ( null === value ) {
@@ -156,5 +159,40 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 		expect( await wpCliOk( [ 'eval', PROBE_STATE_PHP ] ) ).toBe( 'absent' );
 
 		await expectVersionOptionsDeleted( 'the admin delete flow' );
+	} );
+
+	test( 'wp plugin uninstall deletes the version options', async () => {
+		await installProbe();
+		await seedVersionOptions();
+
+		const result = await wpCli( [ 'plugin', 'uninstall', PROBE_SLUG, '--skip-delete' ] );
+
+		expectCliSuccess( result, `wp plugin uninstall ${ PROBE_SLUG }` );
+		expect( result.stdout ).toContain( CLI_UNINSTALL_SUCCESS );
+
+		await expectVersionOptionsDeleted( `wp plugin uninstall ${ PROBE_SLUG }` );
+	} );
+
+	test( 'wp plugin uninstall deletes the version options for the plugin itself', async () => {
+		await seedVersionOptions();
+
+		// The files are the working tree, so they must stay.
+		const result = await wpCli( [
+			'plugin',
+			'uninstall',
+			PLUGIN_SLUG,
+			'--deactivate',
+			'--skip-delete',
+		] );
+
+		expectCliSuccess( result, `wp plugin uninstall ${ PLUGIN_SLUG }` );
+		expect( result.stdout ).toContain( CLI_UNINSTALL_SUCCESS );
+
+		await expectVersionOptionsDeleted( `wp plugin uninstall ${ PLUGIN_SLUG }` );
+
+		expectCliSuccess(
+			await wpCli( [ 'plugin', 'activate', PLUGIN_SLUG ] ),
+			`wp plugin activate ${ PLUGIN_SLUG }`
+		);
 	} );
 } );

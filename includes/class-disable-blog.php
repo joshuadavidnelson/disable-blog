@@ -332,6 +332,9 @@ class Disable_Blog {
 		// Remove the X-Pingback HTTP header.
 		$this->loader->add_filter( 'wp_headers', $plugin_public, 'filter_wp_headers', 10, 1 );
 
+		// Before WordPress 6.1 the header is sent after 'wp_headers' has run.
+		$this->loader->add_action( 'wp', $plugin_public, 'remove_pingback_header_fallback' );
+
 		// Hide Feed links.
 		$this->loader->add_filter( 'feed_links_show_posts_feed', $plugin_public, 'feed_links_show_posts_feed', 10, 1 );
 		$this->loader->add_filter( 'feed_links_show_comments_feed', $plugin_public, 'feed_links_show_comments_feed', 10, 1 );
@@ -347,6 +350,10 @@ class Disable_Blog {
 
 		// Conditionally remove author sitemaps, if author archives are not being supported.
 		$this->loader->add_filter( 'wp_sitemaps_add_provider', $plugin_public, 'wp_author_sitemaps', 100, 2 );
+
+		// Priority 9, before WordPress renders sitemaps and redirect_public_pages()
+		// runs, both at 10.
+		$this->loader->add_action( 'template_redirect', $plugin_public, 'disable_removed_sitemaps', 9 );
 	}
 
 	/**

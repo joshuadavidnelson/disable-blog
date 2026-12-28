@@ -67,6 +67,16 @@ test.describe( 'sitemap: default state', () => {
 		await expectStatus( request, '/wp-sitemap-taxonomies-post_tag-1.xml', 404 );
 	} );
 
+	test( 'a removed users sitemap sub-file 404s', async ( { request } ) => {
+		await expectStatus( request, '/wp-sitemap-users-1.xml', 404 );
+	} );
+
+	test( "another plugin's sitemap is left alone", async ( { request } ) => {
+		const response = await expectStatus( request, '/wp-sitemap-dwpb-1.xml', 200 );
+
+		expect( await response.text() ).toContain( '<urlset>' );
+	} );
+
 	test( 'control: the still-supported pages sitemap sub-file still renders', async ( {
 		request,
 	} ) => {

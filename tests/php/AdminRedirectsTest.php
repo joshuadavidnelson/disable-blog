@@ -12,6 +12,8 @@ require_once __DIR__ . '/Support/fixtures/class-admin-functions-double.php';
  * @covers Disable_Blog_Admin::redirect_admin_edit
  * @covers Disable_Blog_Admin::redirect_admin_post_new
  * @covers Disable_Blog_Admin::redirect_admin_edit_tags
+ * @covers Disable_Blog_Admin::redirect_admin_term
+ * @covers Disable_Blog_Admin::redirect_admin_tools
  * @covers Disable_Blog_Admin::redirect_admin_edit_comments
  * @covers Disable_Blog_Admin::redirect_admin_options_discussion
  * @covers Disable_Blog_Admin::redirect_admin_options_writing
@@ -117,38 +119,6 @@ class AdminRedirectsTest extends TestCase {
 		$dashboard_url = 'https://example.test/wp-admin/index.php';
 		$this->stub_dashboard_guards_pass( $dashboard_url );
 		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		WP_Mock::onFilter( 'dwpb_admin_redirect_url' )->with( false )->reply( false );
-
-		$functions = new Disable_Blog_Admin_Functions_Double();
-		$admin     = $this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions );
-
-		$admin->redirect_admin_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
-	}
-
-	public function data_screens_without_a_redirect() {
-		return array(
-			'term.php'  => array( 'term.php', array( 'taxonomy' => 'post_tag' ) ),
-			'tools.php' => array( 'tools.php', array() ),
-		);
-	}
-
-	/**
-	 * Both slugs are in the list of screens, but no method has the name the loop
-	 * derives from them, so these screens never redirect in 0.5.6.
-	 *
-	 * @dataProvider data_screens_without_a_redirect
-	 */
-	public function test_redirect_admin_pages_never_redirects_the_term_and_tools_screens( $screen, array $get ) {
-		global $pagenow;
-		$pagenow = $screen;
-		$_GET    = $get;
-
-		$this->stub_dashboard_guards_pass( 'https://example.test/wp-admin/index.php' );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
 		WP_Mock::onFilter( 'dwpb_admin_redirect_url' )->with( false )->reply( false );
 
 		$functions = new Disable_Blog_Admin_Functions_Double();
@@ -276,43 +246,77 @@ class AdminRedirectsTest extends TestCase {
 		}
 	}
 
-	public function data_screens_redirected_without_a_url() {
+	public function data_screens_redirected_to_the_dashboard() {
 		return array(
 			'post.php'               => array( 'post', array( 'post' => 5 ) ),
 			'edit-tags.php'          => array( 'edit-tags', array( 'taxonomy' => 'post_tag' ) ),
+			'term.php'               => array( 'term', array( 'taxonomy' => 'post_tag' ) ),
 			'edit-comments.php'      => array( 'edit-comments', array() ),
 			'options-discussion.php' => array( 'options-discussion', array() ),
 		);
 	}
 
 	/**
-	 * esc_url_raw( true ) turns the method's `true` into 'http://1', so that is
-	 * what the filters and redirect() receive. wp_safe_redirect() rejects it and
-	 * falls back to wp-admin.
-	 *
-	 * @dataProvider data_screens_redirected_without_a_url
+	 * @dataProvider data_screens_redirected_to_the_dashboard
 	 */
-	public function test_redirect_admin_pages_redirects_screens_whose_method_returns_true( $slug, array $get ) {
+	public function test_redirect_admin_pages_redirects_to_the_dashboard( $slug, array $get ) {
 		global $pagenow;
 		$pagenow = $slug . '.php';
 		$_GET    = $get;
 
-		$this->stub_dashboard_guards_pass( 'https://example.test/wp-admin/index.php' );
+		$dashboard_url = 'https://example.test/wp-admin/index.php';
+		$this->stub_dashboard_guards_pass( $dashboard_url );
 		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
 		WP_Mock::userFunction( 'get_post_type' )->with( 5 )->andReturn( 'post' );
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', false );
 		$this->stub_feature_cache_hit( 'comments', false );
-		WP_Mock::userFunction( 'esc_url_raw' )->with( true )->andReturn( 'http://1' );
-		WP_Mock::onFilter( 'dwpb_redirect_admin_' . str_replace( '-', '_', $slug ) )->with( 'http://1' )->reply( 'http://1' );
-		$this->stub_final_filters_passthrough( 'http://1' );
+		WP_Mock::onFilter( 'dwpb_redirect_admin_' . str_replace( '-', '_', $slug ) )->with( $dashboard_url )->reply( $dashboard_url );
+		$this->stub_final_filters_passthrough( $dashboard_url );
 
 		$functions = new Disable_Blog_Admin_Functions_Double();
 		$admin     = $this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions );
 
 		$admin->redirect_admin_pages();
 
-		$this->assertSame( array( 'http://1' ), $functions->redirect_calls );
+		$this->assertSame( array( $dashboard_url ), $functions->redirect_calls );
+	}
+
+	public function data_tools_filters() {
+		$dashboard = 'https://example.test/wp-admin/index.php';
+		$custom    = 'https://example.test/wp-admin/custom/';
+
+		return array(
+			'no filter'       => array( $dashboard, $dashboard ),
+			'filter'          => array( $custom, $custom ),
+			'deprecated name' => array( $dashboard, $custom ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_tools_filters
+	 *
+	 * @param string $reply    The reply of 'dwpb_redirect_admin_tools'.
+	 * @param string $expected The reply of the deprecated name, which runs last.
+	 */
+	public function test_redirect_admin_pages_redirects_the_tools_screen( $reply, $expected ) {
+		global $pagenow;
+		$pagenow       = 'tools.php';
+		$dashboard_url = 'https://example.test/wp-admin/index.php';
+
+		$this->stub_dashboard_guards_pass( $dashboard_url );
+		WP_Mock::userFunction( 'is_admin' )->andReturn( true );
+		WP_Mock::onFilter( 'dwpb_redirect_admin_tools' )->with( $dashboard_url )->reply( $reply );
+		WP_Mock::userFunction( 'apply_filters_deprecated' )
+			->once()
+			->with( 'dwpb_redirect_admin_options_tools', array( $reply ), '0.5.7', 'dwpb_redirect_admin_tools' )
+			->andReturn( $expected );
+		$this->stub_final_filters_passthrough( $expected );
+
+		$functions = new Disable_Blog_Admin_Functions_Double();
+		$this->with_functions( new Disable_Blog_Admin( 'disable-blog', '0.5.6' ), $functions )->redirect_admin_pages();
+
+		$this->assertSame( array( $expected ), $functions->redirect_calls );
 	}
 
 	public function data_is_admin_page() {
@@ -351,7 +355,14 @@ class AdminRedirectsTest extends TestCase {
 			'new page'                   => array( 'redirect_admin_post_new', array( 'post_type' => 'page' ), false ),
 			'taxonomy only posts use'    => array( 'redirect_admin_edit_tags', array( 'taxonomy' => 'post_tag' ), true ),
 			'taxonomy another type uses' => array( 'redirect_admin_edit_tags', array( 'taxonomy' => 'category' ), false ),
+			'another taxonomy'           => array( 'redirect_admin_edit_tags', array( 'taxonomy' => 'link_category' ), false ),
 			'no taxonomy'                => array( 'redirect_admin_edit_tags', array(), false ),
+			'term only posts use'        => array( 'redirect_admin_term', array( 'taxonomy' => 'post_tag' ), true ),
+			'term another type uses'     => array( 'redirect_admin_term', array( 'taxonomy' => 'category' ), false ),
+			'term of another taxonomy'   => array( 'redirect_admin_term', array( 'taxonomy' => 'link_category' ), false ),
+			'term without a taxonomy'    => array( 'redirect_admin_term', array(), false ),
+			'tools'                      => array( 'redirect_admin_tools', array(), true ),
+			'a plugin page under tools'  => array( 'redirect_admin_tools', array( 'page' => 'some-plugin' ), false ),
 		);
 	}
 
@@ -365,6 +376,7 @@ class AdminRedirectsTest extends TestCase {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', false );
 		$this->stub_post_types_with_tax_result( 'category', array( 'book' ) );
+		$this->stub_post_types_with_tax_result( 'link_category', false );
 		if ( is_string( $expected ) ) {
 			WP_Mock::userFunction( 'admin_url' )->once()->with( $expected )->andReturn( 'https://example.test/wp-admin/' . $expected );
 			$expected = 'https://example.test/wp-admin/' . $expected;

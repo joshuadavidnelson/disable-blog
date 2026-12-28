@@ -7,6 +7,7 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
  * @covers Disable_Blog_Public::disable_feed
+ * @covers Disable_Blog_Public::is_post_feed_request
  * @covers Disable_Blog_Public::feed_links_show_posts_feed
  * @covers Disable_Blog_Public::feed_links_show_comments_feed
  * @covers Disable_Blog_Public::header_feeds
@@ -18,19 +19,75 @@ class PublicFeedsTest extends TestCase {
 	 */
 	private $original_post;
 
+	/**
+	 * @var mixed
+	 */
+	private $original_wp_query;
+
 	protected function set_up() {
 		parent::set_up();
 
-		global $post;
-		$this->original_post = $post ?? null;
-		$post                = null;
+		global $post, $wp_query;
+		$this->original_post     = $post ?? null;
+		$this->original_wp_query = $wp_query ?? null;
+		$post                    = null;
+		$wp_query                = null;
 	}
 
 	protected function tear_down() {
-		global $post;
-		$post = $this->original_post;
+		global $post, $wp_query;
+		$post     = $this->original_post;
+		$wp_query = $this->original_wp_query;
 
 		parent::tear_down();
+	}
+
+	private function invoke_is_post_feed_request( Disable_Blog_Public $public ) {
+		$reflection = $this->accessible( new ReflectionMethod( $public, 'is_post_feed_request' ) );
+
+		return $reflection->invoke( $public );
+	}
+
+	/**
+	 * A mock, because the class can't be declared for the whole suite: the term
+	 * count tests replace WP_Query. Without arguments this is the main feed.
+	 *
+	 * @param array $query The conditions that are true and the query's values.
+	 */
+	private function set_main_query( array $query = array() ) {
+		global $wp_query;
+
+		$query = array_merge(
+			array(
+				'is_404'      => false,
+				'is_search'   => false,
+				'is_singular' => false,
+				'is_tax'      => false,
+				'post_type'   => '',
+				'post'        => null,
+				'taxonomies'  => array(),
+			),
+			$query
+		);
+
+		/**
+		 * @var WP_Tax_Query&Mockery\MockInterface $tax_query
+		 */
+		$tax_query                = Mockery::mock( 'WP_Tax_Query' );
+		$tax_query->queried_terms = array_fill_keys( $query['taxonomies'], array() );
+
+		/**
+		 * @var WP_Query&Mockery\MockInterface $main_query
+		 */
+		$main_query            = Mockery::mock( 'WP_Query' );
+		$main_query->post      = $query['post'];
+		$main_query->tax_query = $tax_query;
+		foreach ( array( 'is_404', 'is_search', 'is_singular', 'is_tax' ) as $condition ) {
+			$main_query->shouldReceive( $condition )->andReturn( $query[ $condition ] );
+		}
+		$main_query->shouldReceive( 'get' )->with( 'post_type' )->andReturn( $query['post_type'] );
+
+		$wp_query = $main_query;
 	}
 
 	private function stub_post_types_with_feature_result( $feature, $return_value ) {
@@ -89,10 +146,8 @@ class PublicFeedsTest extends TestCase {
 		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	public function test_disable_feed_does_nothing_when_global_post_is_not_a_post() {
-		global $post;
-		$post            = new WP_Post();
-		$post->post_type = 'page';
+	public function test_disable_feed_does_nothing_when_not_a_post_feed_request() {
+		$this->set_main_query( array( 'post_type' => 'page' ) );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
@@ -104,13 +159,11 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_redirects_to_home_url_by_default() {
-		global $post;
-		$post            = new WP_Post();
-		$post->post_type = 'post';
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', $post, false )->reply( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, $post, false )->reply( false );
+		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
+		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, null, false )->reply( false );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
@@ -124,15 +177,13 @@ class PublicFeedsTest extends TestCase {
 	public function test_disable_feed_dwpb_redirect_feeds_filter_overrides_url() {
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
-		global $post;
-		$post            = new WP_Post();
-		$post->post_type = 'post';
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )
-			->with( 'https://example.test/', $post, true )
+			->with( 'https://example.test/', null, true )
 			->reply( 'https://example.test/custom-feed-redirect/' );
-		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, $post, true )->reply( false );
+		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, null, true )->reply( false );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
@@ -144,13 +195,11 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_dwpb_feed_message_true_reaches_wp_die_with_default_message() {
-		global $post;
-		$post            = new WP_Post();
-		$post->post_type = 'post';
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', $post, false )->reply( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, $post, false )->reply( true );
+		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
+		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, null, false )->reply( true );
 		WP_Mock::userFunction( 'esc_url_raw' )->with( 'https://example.test/' )->andReturn( 'https://example.test/' );
 
 		$expected_message = 'No feed available, please visit our homepage:: <a href="https://example.test/">https://example.test/</a>';
@@ -173,13 +222,11 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_dwpb_feed_die_message_filter_overrides_message() {
-		global $post;
-		$post            = new WP_Post();
-		$post->post_type = 'post';
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', $post, false )->reply( 'https://example.test/' );
-		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, $post, false )->reply( true );
+		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
+		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, null, false )->reply( true );
 		WP_Mock::userFunction( 'esc_url_raw' )->with( 'https://example.test/' )->andReturn( 'https://example.test/' );
 
 		$default_message  = 'No feed available, please visit our homepage:: <a href="https://example.test/">https://example.test/</a>';
@@ -200,6 +247,91 @@ class PublicFeedsTest extends TestCase {
 		$this->expectExceptionMessage( $expected_message );
 
 		$public->disable_feed( false );
+	}
+
+	public function test_is_post_feed_request_false_without_a_main_query() {
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+
+		$this->assertFalse( $this->invoke_is_post_feed_request( $public ) );
+	}
+
+	public function data_post_feed_requests() {
+		return array(
+			'main feed'                   => array( true, array() ),
+			'not found'                   => array( false, array( 'is_404' => true ) ),
+			'search'                      => array( false, array( 'is_search' => true ) ),
+			'single post'                 => array(
+				true,
+				array(
+					'is_singular' => true,
+					'post'        => new WP_Post(),
+				),
+			),
+			'page'                        => array(
+				false,
+				array(
+					'is_singular' => true,
+					'post'        => new WP_Post( array( 'post_type' => 'page' ) ),
+				),
+			),
+			'singular without a post'     => array( false, array( 'is_singular' => true ) ),
+			'post type'                   => array( true, array( 'post_type' => 'post' ) ),
+			'post type in an array'       => array( true, array( 'post_type' => array( 'post' ) ) ),
+			'repeated post type'          => array( true, array( 'post_type' => array( 'post', 'post' ) ) ),
+			'empty post type'             => array( true, array( 'post_type' => array( '' ) ) ),
+			'another post type'           => array( false, array( 'post_type' => 'book' ) ),
+			'posts and another type'      => array( false, array( 'post_type' => array( 'post', 'book' ) ) ),
+			'other post types'            => array( false, array( 'post_type' => array( 'page', 'book' ) ) ),
+			'value loosely equal to post' => array( false, array( 'post_type' => array( true ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_post_feed_requests
+	 */
+	public function test_is_post_feed_request( $expected, array $query ) {
+		$this->set_main_query( $query );
+
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+
+		$this->assertSame( $expected, $this->invoke_is_post_feed_request( $public ) );
+	}
+
+	public function data_custom_taxonomy_feed_requests() {
+		return array(
+			'used only by posts'         => array( true, array( 'topic' => false ) ),
+			'used by another post type'  => array( false, array( 'genre' => array( 'book' ) ) ),
+			'one of two used by another' => array(
+				false,
+				array(
+					'topic' => false,
+					'genre' => array( 'book' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_custom_taxonomy_feed_requests
+	 *
+	 * @param bool  $expected
+	 * @param array $taxonomies The post types other than 'post', by taxonomy.
+	 */
+	public function test_is_post_feed_request_for_a_custom_taxonomy( $expected, array $taxonomies ) {
+		$this->set_main_query(
+			array(
+				'is_tax'     => true,
+				'taxonomies' => array_keys( $taxonomies ),
+			)
+		);
+		$this->stub_tax_lookup_plumbing();
+		foreach ( $taxonomies as $taxonomy => $post_types ) {
+			$this->stub_post_types_with_tax_result( $taxonomy, $post_types );
+		}
+
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+
+		$this->assertSame( $expected, $this->invoke_is_post_feed_request( $public ) );
 	}
 
 	public function test_feed_links_show_posts_feed_always_returns_false() {

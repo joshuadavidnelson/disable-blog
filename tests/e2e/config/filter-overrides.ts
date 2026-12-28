@@ -25,8 +25,8 @@ export type FilterOverrideValue =
 	| AppendFilterOverride;
 
 /**
- * The fixture skips any hook without a `dwpb_` or `dpwb_` prefix. The plugin
- * really does use both spellings.
+ * The fixture skips any hook without a `dwpb_` or `dpwb_` prefix. The second
+ * is the spelling of two deprecated names.
  */
 export type FilterOverrides = Record< string, FilterOverrideValue >;
 

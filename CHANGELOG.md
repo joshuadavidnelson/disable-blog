@@ -12,6 +12,20 @@
 - Fix the homepage returning a 404 when it is set to a post, or to a page that does not exist. The plugin treats it as no homepage and asks for a page. Posts are visible on the homepage until a page is chosen, as on any site without a static homepage.
 - The `author` query parameter is ignored when author archives are disabled.
 - Fix custom post types missing from the list of post types that support comments, which hid their comments from the Comments screen. The list is also no longer kept in persistent object caches.
+- Feeds requested by query string (`/?feed=rss2`) now follow the same feed settings as `/feed/`.
+- Removed user sitemaps return a 404. **New filter:** `dwpb_disable_removed_sitemaps` (default `true`) toggles this.
+- Available Tools (`tools.php`) now redirects to the dashboard, and so do the edit screens of single categories and tags (`term.php`) when only posts use them.
+- The edit screens of other taxonomies, such as link categories, are not redirected.
+- **Filter renamed:** the redirect url for Available Tools is now filtered via `dwpb_redirect_admin_tools`. The old name, `dwpb_redirect_admin_options_tools`, still works but is deprecated.
+- Fix the `dwpb_redirect_admin_*` filters receiving `"http://1"` instead of the dashboard url on screens whose check returns `true`.
+- Add `wp.deleteCategory` to the disabled XML-RPC methods.
+- Remove `system.listMethods`, `system.multicall` and `system.getCapabilities` from the disabled XML-RPC methods, because WordPress always adds them back. No behavior change.
+- Redirects are now skipped only when the full current url, including its query string, matches the target. A trailing slash makes no difference.
+- Search results filtered by category or tag are not redirected.
+- The `X-Pingback` header is now also removed on WordPress before 6.1.
+- Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
+- Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
+- Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
 
 ## 0.5.6
 

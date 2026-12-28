@@ -12,6 +12,7 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
  * @covers Disable_Blog_Public::wp_sitemaps_post_types
  * @covers Disable_Blog_Public::wp_sitemaps_taxonomies
  * @covers Disable_Blog_Public::wp_author_sitemaps
+ * @covers Disable_Blog_Public::disable_removed_sitemaps
  */
 class PublicMiscTest extends TestCase {
 
@@ -44,9 +45,6 @@ class PublicMiscTest extends TestCase {
 			'mt.publishPost',
 			'pingback.ping',
 			'pingback.extensions.getPingbacks',
-			'system.multicall',
-			'system.listMethods',
-			'system.getCapabilities',
 			'demo.sayHello',
 			'demo.addTwoNumbers',
 		);
@@ -55,8 +53,7 @@ class PublicMiscTest extends TestCase {
 	private function category_xmlrpc_methods() {
 		return array(
 			'wp.newCategory',
-			// Spelled as in the plugin.
-			'wp.deleteeCategory',
+			'wp.deleteCategory',
 			'mt.getCategoryList',
 			'wp.suggestCategories',
 			'mt.getPostCategories',
@@ -351,5 +348,49 @@ class PublicMiscTest extends TestCase {
 		$provider = new stdClass();
 
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'users' ) );
+	}
+
+	public function data_user_sitemap_requests() {
+		return array(
+			'removed users sitemap'    => array( 'users', array( 'posts' ), true, true ),
+			'registered users sitemap' => array( 'users', array( 'posts', 'users' ), true, false ),
+			'another plugin\'s sitemap' => array( 'news', array( 'posts' ), true, false ),
+			'sitemap index'            => array( 'index', array( 'posts' ), true, false ),
+			'no sitemap'               => array( '', array( 'posts' ), true, false ),
+			'filter returns false'     => array( 'users', array( 'posts' ), false, false ),
+			'no sitemaps server'       => array( 'users', null, true, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_user_sitemap_requests
+	 *
+	 * @param string     $sitemap   The requested sitemap.
+	 * @param array|null $providers The names of the registered sitemaps.
+	 * @param bool       $filter    The reply of 'dwpb_disable_removed_sitemaps'.
+	 * @param bool       $not_found Whether the request gets a 404.
+	 */
+	public function test_disable_removed_sitemaps( $sitemap, $providers, $filter, $not_found ) {
+		$server = null;
+		if ( null !== $providers ) {
+			$server           = Mockery::mock( 'WP_Sitemaps' );
+			$server->registry = Mockery::mock( 'WP_Sitemaps_Registry' );
+			$server->registry->shouldReceive( 'get_providers' )->andReturn( array_fill_keys( $providers, new stdClass() ) );
+		}
+		WP_Mock::userFunction( 'wp_sitemaps_get_server' )->andReturn( $server );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( $sitemap );
+		WP_Mock::onFilter( 'dwpb_disable_removed_sitemaps' )->with( true )->reply( $filter );
+
+		global $wp_query;
+		$original_wp_query = $wp_query ?? null;
+		$wp_query          = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
+		$times             = $not_found ? 1 : 0;
+		$wp_query->shouldReceive( 'set_404' )->times( $times );
+		WP_Mock::userFunction( 'status_header' )->times( $times )->with( 404 );
+		WP_Mock::userFunction( 'nocache_headers' )->times( $times );
+
+		( new Disable_Blog_Public( 'disable-blog', '0.5.6' ) )->disable_removed_sitemaps();
+
+		$wp_query = $original_wp_query;
 	}
 }

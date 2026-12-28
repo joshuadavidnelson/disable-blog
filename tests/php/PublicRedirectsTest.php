@@ -7,6 +7,7 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
  * @covers Disable_Blog_Public::redirect_public_pages
+ * @covers Disable_Blog_Public::is_category_archive_request
  * @covers Disable_Blog_Public::ignore_author_parameter
  * @covers Disable_Blog_Public::ignore_post_as_front_page
  * @covers Disable_Blog_Public::modify_query
@@ -52,6 +53,9 @@ class PublicRedirectsTest extends TestCase {
 				'is_singular_post' => false,
 				'is_tag'           => false,
 				'is_category'      => false,
+				'is_search'        => false,
+				'queried_object'   => null,
+				'category_name'    => '',
 				'is_home'          => false,
 				'is_date'          => false,
 				'is_author'        => false,
@@ -62,6 +66,9 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_singular' )->with( 'post' )->andReturn( $c['is_singular_post'] );
 		WP_Mock::userFunction( 'is_tag' )->andReturn( $c['is_tag'] );
 		WP_Mock::userFunction( 'is_category' )->andReturn( $c['is_category'] );
+		WP_Mock::userFunction( 'is_search' )->andReturn( $c['is_search'] );
+		WP_Mock::userFunction( 'get_queried_object' )->andReturn( $c['queried_object'] );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->andReturn( $c['category_name'] );
 		WP_Mock::userFunction( 'is_home' )->andReturn( $c['is_home'] );
 		WP_Mock::userFunction( 'is_date' )->andReturn( $c['is_date'] );
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );
@@ -140,6 +147,64 @@ class PublicRedirectsTest extends TestCase {
 
 			$this->assertSame( array( $url ), $this->redirected_to( 'is_author' === $condition ) );
 		}
+	}
+
+	/**
+	 * When only posts use categories, a category's address is also the posts page.
+	 */
+	public function data_category_requests() {
+		return array(
+			'category name on the posts page'   => array(
+				array(
+					'is_home'       => true,
+					'category_name' => 'news',
+				),
+				'https://example.test/category/',
+			),
+			'the posts page itself'             => array( array( 'is_home' => true ), 'https://example.test/blog/' ),
+			'category name on a page for posts' => array(
+				array(
+					'is_home'        => true,
+					'category_name'  => 'news',
+					'queried_object' => new stdClass(),
+				),
+				'https://example.test/blog/',
+			),
+			'category name anywhere else'       => array( array( 'category_name' => 'news' ), null ),
+			'search in a category'              => array(
+				array(
+					'is_category' => true,
+					'is_search'   => true,
+				),
+				null,
+			),
+			'search in a tag'                   => array(
+				array(
+					'is_tag'    => true,
+					'is_search' => true,
+				),
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_category_requests
+	 */
+	public function test_redirect_public_pages_tells_term_archives_from_other_pages( array $conditions, $expected ) {
+		$this->stub_guards_pass();
+		$this->stub_redirect_conditions( $conditions );
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( 'category', false );
+		$this->stub_post_types_with_tax_result( 'post_tag', false );
+		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/category/' );
+		WP_Mock::onFilter( 'dwpb_redirect_post_tag_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/tag/' );
+		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog/' );
+		foreach ( array( 'category', 'tag', 'blog' ) as $page ) {
+			$this->stub_front_end_redirect_passthrough( "https://example.test/{$page}/" );
+		}
+
+		$this->assertSame( $expected ? array( $expected ) : array(), $this->redirected_to() );
 	}
 
 	public function data_pages_left_alone() {

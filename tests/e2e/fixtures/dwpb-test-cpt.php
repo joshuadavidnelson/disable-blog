@@ -69,5 +69,7 @@ function dwpb_test_cpt_register_post_type() {
 			'rewrite'      => array( 'slug' => 'news' ),
 		)
 	);
+
+	register_taxonomy( 'news_topic', 'news', array( 'public' => true ) );
 }
 add_action( 'init', 'dwpb_test_cpt_register_post_type', 10 );

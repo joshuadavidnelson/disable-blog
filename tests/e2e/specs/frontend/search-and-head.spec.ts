@@ -1,14 +1,8 @@
-/**
- * WordPress before 6.1 sends the X-Pingback header in a way the plugin can't
- * remove.
- */
-
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { coreVersionAtLeast } from '../../config/wp-cli';
 import { ADMIN_BAR_NEW_CONTENT, ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
 
 test.describe( 'frontend: search results and wp_head output (default state)', () => {
@@ -82,8 +76,6 @@ test.describe( 'frontend: search results and wp_head output (default state)', ()
 	} );
 
 	test( 'the X-Pingback header is absent', async ( { request } ) => {
-		test.skip( ! ( await coreVersionAtLeast( '6.1' ) ), 'Core sends it directly before 6.1.' );
-
 		const response = await request.get( seededPage.permalink );
 
 		expect( response.status() ).toBe( 200 );

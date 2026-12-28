@@ -99,4 +99,14 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 
 		await expectRedirect( request, seededPost.permalink, landingUrl );
 	} );
+
+	test( 'a redirect to the current URL is skipped', async ( { request, requestUtils } ) => {
+		for ( const target of [ seededPost.permalink, seededPost.permalink.replace( /\/$/, '' ) ] ) {
+			await setFilterOverrides( requestUtils, {
+				dwpb_front_end_redirect_url: target,
+			} );
+
+			await expectStatus( request, seededPost.permalink, 200 );
+		}
+	} );
 } );

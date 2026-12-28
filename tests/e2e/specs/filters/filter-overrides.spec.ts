@@ -95,3 +95,43 @@ test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_post_t
 		await expectRedirect( request, `/blog/?tag=${ tagSlug }`, frontPageUrl );
 	} );
 } );
+
+test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_category_archive)', () => {
+	test.use( { storageState: { cookies: [], origins: [] } } );
+
+	let frontPageUrl: string;
+	let overrideUrl: string;
+	let category: { termId: number; slug: string };
+
+	const content = createContentTracker();
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		const config = await siteConfig( requestUtils );
+		frontPageUrl = config.frontPageUrl;
+		overrideUrl = `${ config.homeUrl }${ OVERRIDE_PATH }category/`;
+
+		category = await content.seedTerm( requestUtils, {
+			taxonomy: 'category',
+			name: uniqueTitle( 'filter override category archive term' ),
+		} );
+
+		await setFilterOverrides( requestUtils, {
+			dwpb_redirect_category_archive: overrideUrl,
+		} );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		await resetFilterOverrides( requestUtils );
+		await content.cleanup( requestUtils );
+	} );
+
+	test( 'a category archive redirects to the overridden URL', async ( { request } ) => {
+		await expectRedirect( request, `/category/${ category.slug }/`, overrideUrl );
+	} );
+
+	test( 'the blog page still redirects to the default front page when the request carries an incidental category query var', async ( {
+		request,
+	} ) => {
+		await expectRedirect( request, `/blog/?cat=${ category.termId }`, frontPageUrl );
+	} );
+} );

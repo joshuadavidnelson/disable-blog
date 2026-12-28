@@ -169,6 +169,21 @@ test.describe( 'frontend: redirects (default state)', () => {
 		await expectStatus( request, unknownPath, 404 );
 	} );
 
+	test( 'category and tag query vars do not redirect a search or a 404', async ( {
+		request,
+	} ) => {
+		for ( const query of [
+			'cat=0',
+			'cat=1',
+			'category_name=uncategorized',
+			'tag_id=0',
+			`tag=${ tagSlug }`,
+		] ) {
+			await expectStatus( request, `/?s=x&${ query }`, 200 );
+			await expectStatus( request, `/dwpb-test-no-such-page/?${ query }`, 404 );
+		}
+	} );
+
 	test( 'the query string is dropped on redirect', async ( { request } ) => {
 		await expectRedirect(
 			request,

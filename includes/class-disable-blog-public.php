@@ -100,8 +100,8 @@ class Disable_Blog_Public {
 		global $post;
 		$public_redirects = array(
 			'post'             => ( $post instanceof WP_Post && is_singular( 'post' ) ),
-			'post_tag_archive' => ( is_tag() && ! dwpb_post_types_with_tax( 'post_tag' ) ),
-			'category_archive' => ( is_category() && ! dwpb_post_types_with_tax( 'category' ) ),
+			'post_tag_archive' => ( is_tag() && ! is_search() && ! dwpb_post_types_with_tax( 'post_tag' ) ),
+			'category_archive' => ( $this->is_category_archive_request() && ! dwpb_post_types_with_tax( 'category' ) ),
 			'blog_page'        => is_home(),
 			'date_archive'     => is_date(),
 			'author_archive'   => ( ( is_author() || $is_plain_author ) && true === $this->functions->disable_author_archives() ),
@@ -158,6 +158,29 @@ class Disable_Blog_Public {
 
 			$this->functions->redirect( $redirect_url );
 		}
+	}
+
+	/**
+	 * Determine if the current request is a category archive.
+	 *
+	 * When only posts use categories, the taxonomy has no query var, so WordPress
+	 * treats a category's address as the posts page and is_category() is false.
+	 *
+	 * @since 0.5.7
+	 * @return bool
+	 */
+	private function is_category_archive_request() {
+
+		if ( is_search() ) {
+			return false;
+		}
+
+		if ( is_category() ) {
+			return true;
+		}
+
+		// The page set as the posts page has a queried object.
+		return is_home() && ! get_queried_object() && ! empty( get_query_var( 'category_name' ) );
 	}
 
 	/**
@@ -307,7 +330,7 @@ class Disable_Blog_Public {
 		global $post;
 
 		// Check that we're disabling feeds and everything is good to go.
-		if ( $this->functions->disable_feeds( $post, $is_comment_feed ) && isset( $post->post_type ) && 'post' === $post->post_type ) {
+		if ( $this->functions->disable_feeds( $post, $is_comment_feed ) && $this->is_post_feed_request() ) {
 
 			/**
 			 * Filter the feed redirect url.
@@ -363,6 +386,47 @@ class Disable_Blog_Public {
 
 			}
 		}
+	}
+
+	/**
+	 * Determine if the current request is for a feed that holds only posts.
+	 *
+	 * @since 0.5.7
+	 * @uses dwpb_post_types_with_tax()
+	 * @global WP_Query $wp_query The main query.
+	 * @return bool
+	 */
+	private function is_post_feed_request() {
+
+		global $wp_query;
+
+		// Searches leave out posts, see Disable_Blog_Admin::modify_post_type_arguments().
+		if ( ! $wp_query instanceof WP_Query || $wp_query->is_404() || $wp_query->is_search() ) {
+			return false;
+		}
+
+		if ( $wp_query->is_singular() ) {
+			return $wp_query->post instanceof WP_Post && 'post' === $wp_query->post->post_type;
+		}
+
+		// Set by the request, by modify_query() or by other code.
+		$post_types = array_filter( (array) $wp_query->get( 'post_type' ) );
+
+		if ( ! empty( $post_types ) ) {
+			return array( 'post' ) === array_values( array_unique( $post_types ) );
+		}
+
+		// Without a post type, WordPress queries every post type that uses a custom
+		// taxonomy, and only posts for anything else.
+		if ( $wp_query->is_tax() ) {
+			foreach ( array_keys( $wp_query->tax_query->queried_terms ) as $taxonomy ) {
+				if ( dwpb_post_types_with_tax( $taxonomy ) ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -450,7 +514,8 @@ class Disable_Blog_Public {
 	 */
 	private function get_disabled_xmlrpc_methods() {
 
-		// The methods to remove.
+		// 'system.*' methods can't be removed here, because IXR_Server adds them back
+		// after this filter runs.
 		$methods_to_remove = array(
 			'wp.getUsersBlogs',
 			'wp.newPost',
@@ -473,9 +538,6 @@ class Disable_Blog_Public {
 			'mt.publishPost',
 			'pingback.ping',
 			'pingback.extensions.getPingbacks',
-			'system.multicall',
-			'system.listMethods',
-			'system.getCapabilities',
 			'demo.sayHello',
 			'demo.addTwoNumbers',
 		);
@@ -485,7 +547,7 @@ class Disable_Blog_Public {
 		if ( ! dwpb_post_types_with_tax( 'category' ) ) {
 			$taxonomy_methods = array(
 				'wp.newCategory',
-				'wp.deleteeCategory',
+				'wp.deleteCategory',
 				'mt.getCategoryList',
 				'wp.suggestCategories',
 				'mt.getPostCategories',
@@ -502,7 +564,9 @@ class Disable_Blog_Public {
 		/**
 		 * Filter the methods being disabled by the plugin.
 		 *
-		 * Return false to disable this functionality entirely and keep all methods in place.
+		 * Return false to disable this functionality entirely and keep all methods in
+		 * place. WordPress 7.1 removes `pingback.ping` itself outside production,
+		 * whatever this filter returns.
 		 *
 		 * @since 0.5.0
 		 * @param array $methods_to_remove an array of all the XMLRPC methods to disable.
@@ -535,6 +599,33 @@ class Disable_Blog_Public {
 		}
 
 		return $headers;
+	}
+
+	/**
+	 * Remove the X-Pingback header where it bypasses filter_wp_headers().
+	 *
+	 * WordPress before 6.1 sends it with header() in `WP::handle_404()`, so this
+	 * runs on 'wp', which fires after that.
+	 *
+	 * @since 0.5.7
+	 * @see Disable_Blog_Public::filter_wp_headers()
+	 * @return void
+	 */
+	public function remove_pingback_header_fallback() {
+
+		/**
+		 * This filter is documented in filter_wp_headers().
+		 *
+		 * @since 0.4.0
+		 * @param bool $bool True to disable the header, false to keep it.
+		 */
+		if ( ! apply_filters( 'dwpb_remove_pingback_header', true ) ) {
+			return;
+		}
+
+		if ( ! headers_sent() ) {
+			header_remove( 'X-Pingback' );
+		}
 	}
 
 	/**
@@ -614,5 +705,54 @@ class Disable_Blog_Public {
 		}
 
 		return $provider;
+	}
+
+	/**
+	 * Send a 404 for the user sitemaps when this plugin has removed them.
+	 *
+	 * WordPress does this itself from 7.1.1.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	public function disable_removed_sitemaps() {
+
+		$sitemap = get_query_var( 'sitemap', '' );
+
+		// Any other name can belong to another plugin.
+		if ( 'users' !== $sitemap ) {
+			return;
+		}
+
+		/**
+		 * Filter whether removed user sitemaps return a 404.
+		 *
+		 * @since 0.5.7
+		 * @param bool $bool True to return a 404, defaults to true.
+		 */
+		if ( ! apply_filters( 'dwpb_disable_removed_sitemaps', true ) ) {
+			return;
+		}
+
+		if ( ! function_exists( 'wp_sitemaps_get_server' ) ) {
+			return;
+		}
+
+		$server = wp_sitemaps_get_server();
+		if ( ! $server instanceof WP_Sitemaps || ! $server->registry instanceof WP_Sitemaps_Registry ) {
+			return;
+		}
+
+		$providers = $server->registry->get_providers();
+
+		// WordPress handles the sitemap if it is still registered.
+		if ( isset( $providers[ $sitemap ] ) ) {
+			return;
+		}
+
+		global $wp_query;
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
 	}
 }
