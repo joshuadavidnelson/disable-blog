@@ -175,7 +175,7 @@ export function releaseCheck( merge: string, baseBranch: string, baseIsRelease: 
 		return result(
 			true,
 			`Release ${ newVersion }`,
-			`This bumps the version from ${ oldVersion } to ${ newVersion }. After merging, push the \`${ newVersion }\` tag to send it to WordPress.org.`
+			`This bumps the version from ${ oldVersion } to ${ newVersion }. After merging, wait for CI to pass on stable, then push the \`${ newVersion }\` tag to send it to WordPress.org.`
 		);
 	}
 
