@@ -349,23 +349,27 @@ class Disable_Blog_Admin {
 	/**
 	 * The admin redirect arguments checked to redirect the term.php screen.
 	 *
+	 * Other taxonomies stay editable.
+	 *
 	 * @since 0.5.0
 	 * @return bool|string
 	 */
 	public function redirect_admin_term() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with taxonomy names and passed to the dwpb_taxonomy_support filter.
+		return ( isset( $_GET['taxonomy'] ) && in_array( $_GET['taxonomy'], array( 'category', 'post_tag' ), true ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and only category and post_tag are used.
 	}
 
 	/**
 	 * The admin redirect arguments checked to redirect the edit-tags.php screen.
+	 *
+	 * The same checks are performed by the term check, so this is a wrapper function.
 	 *
 	 * @since 0.5.0
 	 * @return bool|string
 	 */
 	public function redirect_admin_edit_tags() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with taxonomy names and passed to the dwpb_taxonomy_support filter.
+		return $this->redirect_admin_term();
 	}
 
 	/**

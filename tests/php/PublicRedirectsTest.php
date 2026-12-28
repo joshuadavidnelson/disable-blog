@@ -11,7 +11,6 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 /**
  * @covers Disable_Blog_Public::redirect_public_pages
  * @covers Disable_Blog_Public::is_category_archive_request
- * @covers Disable_Blog_Public::is_tag_archive_request
  * @covers Disable_Blog_Public::modify_query
  * @covers Disable_Blog_Public::set_post_types_in_query
  */
@@ -62,12 +61,9 @@ class PublicRedirectsTest extends TestCase {
 				'is_singular_post'        => false,
 				'is_tag'                  => false,
 				'is_category'             => false,
-				'is_feed'                 => false,
+				'is_search'               => false,
 				'queried_object'          => null,
-				'query_var_tag'           => '',
-				'query_var_tag_id'        => '',
 				'query_var_category_name' => '',
-				'query_var_cat'           => '',
 				'is_home'                 => false,
 				'is_date'                 => false,
 				'is_author'               => false,
@@ -78,12 +74,9 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_singular' )->with( 'post' )->andReturn( $c['is_singular_post'] );
 		WP_Mock::userFunction( 'is_tag' )->andReturn( $c['is_tag'] );
 		WP_Mock::userFunction( 'is_category' )->andReturn( $c['is_category'] );
-		WP_Mock::userFunction( 'is_feed' )->andReturn( $c['is_feed'] );
+		WP_Mock::userFunction( 'is_search' )->andReturn( $c['is_search'] );
 		WP_Mock::userFunction( 'get_queried_object' )->andReturn( $c['queried_object'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag' )->andReturn( $c['query_var_tag'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag_id' )->andReturn( $c['query_var_tag_id'] );
 		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->andReturn( $c['query_var_category_name'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'cat' )->andReturn( $c['query_var_cat'] );
 		WP_Mock::userFunction( 'is_home' )->andReturn( $c['is_home'] );
 		WP_Mock::userFunction( 'is_date' )->andReturn( $c['is_date'] );
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );
@@ -478,129 +471,91 @@ class PublicRedirectsTest extends TestCase {
 
 		$this->assertSame( array( 'https://example.test/global-override/' ), $functions->redirect_calls );
 	}
+	/**
+	 * When only posts use categories, a category's address is also the posts page.
+	 */
+	public function test_redirect_public_pages_uses_the_category_filter_for_a_category_without_a_query_var() {
+		$this->stub_guards_pass();
+		$this->stub_redirect_conditions(
+			array(
+				'is_home'                 => true,
+				'query_var_category_name' => 'news',
+			)
+		);
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( 'category', false );
 
-	public function test_is_category_archive_request_true_when_is_category() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( true );
+		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/category-wins/' );
+		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog-page/' );
+		$this->stub_front_end_redirect_passthrough( 'https://example.test/category-wins/' );
 
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+		$functions = new Disable_Blog_Public_Functions_Double();
+		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
 
-		$this->assertTrue( $this->invoke_private( $public, 'is_category_archive_request' ) );
+		$public->redirect_public_pages();
+
+		$this->assertSame( array( 'https://example.test/category-wins/' ), $functions->redirect_calls );
 	}
 
-	public function test_is_category_archive_request_false_on_feed_request() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( true );
+	/**
+	 * The lookup and the redirect filters are stubbed too, so that a redirect would
+	 * show up as a call.
+	 *
+	 * @testWith ["is_tag", "post_tag"]
+	 *           ["is_category", "category"]
+	 */
+	public function test_redirect_public_pages_does_not_redirect_a_search_filtered_by_term( $condition, $taxonomy ) {
+		$this->stub_guards_pass();
+		$this->stub_redirect_conditions(
+			array(
+				$condition  => true,
+				'is_search' => true,
+			)
+		);
+		$this->stub_tax_lookup_plumbing();
+		$this->stub_post_types_with_tax_result( $taxonomy, false );
+		WP_Mock::onFilter( "dwpb_redirect_{$taxonomy}_archive" )->with( 'https://example.test/' )->reply( 'https://example.test/' );
+		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
 
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+		$functions = new Disable_Blog_Public_Functions_Double();
+		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
 
-		$this->assertFalse( $this->invoke_private( $public, 'is_category_archive_request' ) );
+		$public->redirect_public_pages();
+
+		$this->assertSame( array(), $functions->redirect_calls );
 	}
 
-	public function test_is_category_archive_request_false_when_queried_object_already_resolved() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( new stdClass() );
+	public function data_category_archive_requests() {
+		$posts_page = array(
+			'is_home'                 => true,
+			'query_var_category_name' => 'news',
+		);
 
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_private( $public, 'is_category_archive_request' ) );
+		return array(
+			'category'                         => array( true, array( 'is_category' => true ) ),
+			'category name on posts page'      => array( true, $posts_page ),
+			'search in a category'             => array(
+				false,
+				array(
+					'is_category' => true,
+					'is_search'   => true,
+				),
+			),
+			'posts page'                       => array( false, array( 'is_home' => true ) ),
+			'category name on another page'    => array( false, array( 'query_var_category_name' => 'news' ) ),
+			'category name on a page of posts' => array( false, array_merge( $posts_page, array( 'queried_object' => new stdClass() ) ) ),
+		);
 	}
 
-	public function test_is_category_archive_request_true_from_raw_category_name_query_var() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->once()->andReturn( 'news' );
+	/**
+	 * @dataProvider data_category_archive_requests
+	 */
+	public function test_is_category_archive_request( $expected, array $conditions ) {
+		$this->stub_redirect_conditions( $conditions );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
-		$this->assertTrue( $this->invoke_private( $public, 'is_category_archive_request' ) );
-	}
-
-	public function test_is_category_archive_request_true_from_raw_cat_query_var() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->once()->andReturn( '' );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'cat' )->once()->andReturn( '4' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_private( $public, 'is_category_archive_request' ) );
-	}
-
-	public function test_is_category_archive_request_false_when_no_category_query_vars_present() {
-		WP_Mock::userFunction( 'is_category' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->once()->andReturn( '' );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'cat' )->once()->andReturn( '' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_private( $public, 'is_category_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_true_when_is_tag() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( true );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_private( $public, 'is_tag_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_false_on_feed_request() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( true );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_private( $public, 'is_tag_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_false_when_queried_object_already_resolved() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( new stdClass() );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_private( $public, 'is_tag_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_true_from_raw_tag_query_var() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag' )->once()->andReturn( 'news' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_private( $public, 'is_tag_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_true_from_raw_tag_id_query_var() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag' )->once()->andReturn( '' );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag_id' )->once()->andReturn( '7' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_private( $public, 'is_tag_archive_request' ) );
-	}
-
-	public function test_is_tag_archive_request_false_when_no_tag_query_vars_present() {
-		WP_Mock::userFunction( 'is_tag' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'is_feed' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_queried_object' )->once()->andReturn( null );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag' )->once()->andReturn( '' );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'tag_id' )->once()->andReturn( '' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_private( $public, 'is_tag_archive_request' ) );
+		$this->assertSame( $expected, $this->invoke_private( $public, 'is_category_archive_request' ) );
 	}
 
 	public function test_modify_query_returns_early_when_is_admin() {

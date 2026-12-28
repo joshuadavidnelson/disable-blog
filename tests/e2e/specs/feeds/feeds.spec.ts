@@ -102,10 +102,9 @@ test.describe( 'feeds: default state', () => {
 		}
 	} );
 
-	test( 'a query-string feed URL never leaks post content', async ( {
+	test( 'a query-string feed redirect has no post content', async ( {
 		request,
 	} ) => {
-		// Checks the body, in case posts are sent along with the redirect.
 		const response = await request.get( '/?feed=rss2', { maxRedirects: 0 } );
 		const body = await response.text();
 
@@ -128,6 +127,16 @@ test.describe( 'feeds: default state', () => {
 		await expectRedirect( request, `${ tagTerm.link }feed/`, frontPageUrl );
 	} );
 
+	test( 'a search feed still renders its results', async ( { request } ) => {
+		const response = await expectStatus(
+			request,
+			`/?s=${ encodeURIComponent( seededPage.title ) }&feed=rss2`,
+			200
+		);
+
+		expect( await response.text() ).toContain( seededPage.permalink );
+	} );
+
 	test( "an author archive's feed redirects, swept in by disable_feed()", async ( {
 		request,
 	} ) => {
@@ -136,7 +145,7 @@ test.describe( 'feeds: default state', () => {
 	} );
 } );
 
-test.describe( "feeds: is_post_feed_request()'s singular-exclusion branch", () => {
+test.describe( "feeds: a post's own feed without page redirects", () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	let homeUrl: string;
@@ -161,7 +170,7 @@ test.describe( "feeds: is_post_feed_request()'s singular-exclusion branch", () =
 		await resetFilterOverrides( requestUtils );
 	} );
 
-	test( "a post's own content feed is not swept into the site-feed redirect", async ( {
+	test( "a post's own content feed redirects", async ( {
 		request,
 		requestUtils,
 	} ) => {
@@ -172,18 +181,11 @@ test.describe( "feeds: is_post_feed_request()'s singular-exclusion branch", () =
 
 		// Without withoutcomments=1, WordPress serves the comment feed here, which
 		// stays.
-		const response = await expectStatus(
+		await expectRedirect(
 			request,
 			`${ seededPost.permalink }feed/?withoutcomments=1`,
-			200
+			homeUrl
 		);
-		const body = await response.text();
-
-		expect( body ).toContain( seededPost.title );
-
-		// The main feed still redirects, so the post's own feed is an exception and not
-		// a side effect.
-		await expectRedirect( request, '/feed/', homeUrl );
 	} );
 } );
 

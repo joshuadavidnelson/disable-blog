@@ -25,21 +25,22 @@ class PublicFeedsTest extends TestCase {
 	/**
 	 * @var mixed
 	 */
-	private $original_wp;
+	private $original_wp_query;
 
 	protected function set_up() {
 		parent::set_up();
 
-		global $post, $wp;
-		$this->original_post = $post ?? null;
-		$this->original_wp   = $wp ?? null;
-		$post                = null;
+		global $post, $wp_query;
+		$this->original_post     = $post ?? null;
+		$this->original_wp_query = $wp_query ?? null;
+		$post                    = null;
+		$wp_query                = null;
 	}
 
 	protected function tear_down() {
-		global $post, $wp;
-		$post = $this->original_post;
-		$wp   = $this->original_wp;
+		global $post, $wp_query;
+		$post     = $this->original_post;
+		$wp_query = $this->original_wp_query;
 
 		parent::tear_down();
 	}
@@ -49,6 +50,48 @@ class PublicFeedsTest extends TestCase {
 		$this->make_accessible( $reflection );
 
 		return $reflection->invoke( $public );
+	}
+
+	/**
+	 * A mock, because the class can't be declared for the whole suite: the term
+	 * count tests replace WP_Query. Without arguments this is the main feed.
+	 *
+	 * @param array $query The conditions that are true and the query's values.
+	 */
+	private function set_main_query( array $query = array() ) {
+		global $wp_query;
+
+		$query = array_merge(
+			array(
+				'is_404'      => false,
+				'is_search'   => false,
+				'is_singular' => false,
+				'is_tax'      => false,
+				'post_type'   => '',
+				'post'        => null,
+				'taxonomies'  => array(),
+			),
+			$query
+		);
+
+		/**
+		 * @var WP_Tax_Query&Mockery\MockInterface $tax_query
+		 */
+		$tax_query                = Mockery::mock( 'WP_Tax_Query' );
+		$tax_query->queried_terms = array_fill_keys( $query['taxonomies'], array() );
+
+		/**
+		 * @var WP_Query&Mockery\MockInterface $main_query
+		 */
+		$main_query            = Mockery::mock( 'WP_Query' );
+		$main_query->post      = $query['post'];
+		$main_query->tax_query = $tax_query;
+		foreach ( array( 'is_404', 'is_search', 'is_singular', 'is_tax' ) as $condition ) {
+			$main_query->shouldReceive( $condition )->andReturn( $query[ $condition ] );
+		}
+		$main_query->shouldReceive( 'get' )->with( 'post_type' )->andReturn( $query['post_type'] );
+
+		$wp_query = $main_query;
 	}
 
 	private function stub_post_types_with_feature_result( $feature, $return_value ) {
@@ -103,8 +146,12 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_does_nothing_when_not_a_post_feed_request() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'p' => 5 ) );
+		$this->set_main_query(
+			array(
+				'is_singular' => true,
+				'post'        => new WP_Post( array( 'post_type' => 'page' ) ),
+			)
+		);
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
@@ -116,9 +163,7 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_redirects_to_home_url_by_default() {
-		global $wp;
-		// Without a post type, a feed counts as the post feed.
-		$wp = (object) array( 'query_vars' => array( 'feed' => 'feed' ) );
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
@@ -136,9 +181,9 @@ class PublicFeedsTest extends TestCase {
 	public function test_disable_feed_dwpb_redirect_feeds_filter_overrides_url() {
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
-		global $post, $wp;
+		global $post;
 		$post = new WP_Post();
-		$wp   = (object) array( 'query_vars' => array( 'feed' => 'feed' ) );
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )
@@ -156,8 +201,7 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_dwpb_feed_message_true_reaches_wp_die_with_default_message() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'feed' => 'feed' ) );
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
@@ -184,8 +228,7 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_dwpb_feed_die_message_filter_overrides_message() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'feed' => 'feed' ) );
+		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )->with( 'https://example.test/', null, false )->reply( 'https://example.test/' );
@@ -211,82 +254,89 @@ class PublicFeedsTest extends TestCase {
 
 		$public->disable_feed( false );
 	}
-
-	public function test_is_post_feed_request_false_when_query_vars_empty() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array() );
-
+	public function test_is_post_feed_request_false_without_a_main_query() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
 		$this->assertFalse( $this->invoke_is_post_feed_request( $public ) );
 	}
 
-	public function test_is_post_feed_request_false_when_query_vars_not_an_array() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => 'not-an-array' );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_is_post_feed_request( $public ) );
+	public function data_post_feed_requests() {
+		return array(
+			'main feed'                   => array( true, array() ),
+			'not found'                   => array( false, array( 'is_404' => true ) ),
+			'search'                      => array( false, array( 'is_search' => true ) ),
+			'single post'                 => array(
+				true,
+				array(
+					'is_singular' => true,
+					'post'        => new WP_Post(),
+				),
+			),
+			'page'                        => array(
+				false,
+				array(
+					'is_singular' => true,
+					'post'        => new WP_Post( array( 'post_type' => 'page' ) ),
+				),
+			),
+			'singular without a post'     => array( false, array( 'is_singular' => true ) ),
+			'post type'                   => array( true, array( 'post_type' => 'post' ) ),
+			'post type in an array'       => array( true, array( 'post_type' => array( 'post' ) ) ),
+			'repeated post type'          => array( true, array( 'post_type' => array( 'post', 'post' ) ) ),
+			'empty post type'             => array( true, array( 'post_type' => array( '' ) ) ),
+			'another post type'           => array( false, array( 'post_type' => 'book' ) ),
+			'posts and another type'      => array( false, array( 'post_type' => array( 'post', 'book' ) ) ),
+			'other post types'            => array( false, array( 'post_type' => array( 'page', 'book' ) ) ),
+			'value loosely equal to post' => array( false, array( 'post_type' => array( true ) ) ),
+		);
 	}
 
-	public function test_is_post_feed_request_false_when_any_singular_query_var_present() {
+	/**
+	 * @dataProvider data_post_feed_requests
+	 */
+	public function test_is_post_feed_request( $expected, array $query ) {
+		$this->set_main_query( $query );
+
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
-		global $wp;
-		foreach ( array( 'p', 'name', 'pagename', 'page_id', 'attachment', 'attachment_id' ) as $var ) {
-			$wp = (object) array( 'query_vars' => array( $var => 'some-value' ) );
+		$this->assertSame( $expected, $this->invoke_is_post_feed_request( $public ) );
+	}
 
-			$this->assertFalse(
-				$this->invoke_is_post_feed_request( $public ),
-				"Expected false when the '{$var}' query var is present."
-			);
+	public function data_custom_taxonomy_feed_requests() {
+		return array(
+			'used only by posts'         => array( true, array( 'topic' => false ) ),
+			'used by another post type'  => array( false, array( 'genre' => array( 'book' ) ) ),
+			'one of two used by another' => array(
+				false,
+				array(
+					'topic' => false,
+					'genre' => array( 'book' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_custom_taxonomy_feed_requests
+	 *
+	 * @param bool  $expected
+	 * @param array $taxonomies The post types other than 'post', by taxonomy.
+	 */
+	public function test_is_post_feed_request_for_a_custom_taxonomy( $expected, array $taxonomies ) {
+		$this->set_main_query(
+			array(
+				'is_tax'     => true,
+				'taxonomies' => array_keys( $taxonomies ),
+			)
+		);
+		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
+		foreach ( $taxonomies as $taxonomy => $post_types ) {
+			WP_Mock::onFilter( 'dwpb_taxonomy_support' )->with( null, $taxonomy, array(), array(), 'names' )->reply( $post_types );
 		}
-	}
-
-	public function test_is_post_feed_request_true_when_post_type_query_var_absent() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'paged' => 2 ) );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
-		$this->assertTrue( $this->invoke_is_post_feed_request( $public ) );
-	}
-
-	public function test_is_post_feed_request_true_when_post_type_array_contains_post() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'post_type' => array( 'post', 'page' ) ) );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_is_post_feed_request( $public ) );
-	}
-
-	public function test_is_post_feed_request_false_when_post_type_array_does_not_contain_post() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'post_type' => array( 'page', 'book' ) ) );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_is_post_feed_request( $public ) );
-	}
-
-	public function test_is_post_feed_request_true_when_post_type_string_is_post() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'post_type' => 'post' ) );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertTrue( $this->invoke_is_post_feed_request( $public ) );
-	}
-
-	public function test_is_post_feed_request_false_when_post_type_string_is_not_post() {
-		global $wp;
-		$wp = (object) array( 'query_vars' => array( 'post_type' => 'page' ) );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertFalse( $this->invoke_is_post_feed_request( $public ) );
+		$this->assertSame( $expected, $this->invoke_is_post_feed_request( $public ) );
 	}
 
 	public function test_feed_links_show_posts_feed_always_returns_false() {
