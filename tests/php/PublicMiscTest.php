@@ -16,8 +16,7 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 class PublicMiscTest extends TestCase {
 
 	private function invoke_get_disabled_xmlrpc_methods( Disable_Blog_Public $public ) {
-		$reflection = new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' );
-		$reflection->setAccessible( true );
+		$reflection = $this->accessible( new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' ) );
 
 		return $reflection->invoke( $public );
 	}
@@ -56,6 +55,7 @@ class PublicMiscTest extends TestCase {
 	private function category_xmlrpc_methods() {
 		return array(
 			'wp.newCategory',
+			// Spelled as in the plugin.
 			'wp.deleteeCategory',
 			'mt.getCategoryList',
 			'wp.suggestCategories',

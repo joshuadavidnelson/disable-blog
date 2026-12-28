@@ -52,10 +52,13 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_returns_early_for_comment_feed_when_other_post_types_support_comments() {
+		global $post;
+		$post = new WP_Post();
 		$this->stub_post_types_with_feature_result( 'comments', array( 'book' ) );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
+		$functions                       = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_feeds_return = true;
+		$public                          = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( true );
 
@@ -73,6 +76,8 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_does_nothing_when_functions_disable_feeds_returns_false() {
+		global $post;
+		$post = new WP_Post();
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
