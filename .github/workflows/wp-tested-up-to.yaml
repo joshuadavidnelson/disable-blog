@@ -1,0 +1,71 @@
+name: "WordPress Tested Up To"
+
+on:
+  schedule:
+    # 06:00 UTC. Scheduled runs only start from the default branch.
+    - cron: "0 6 * * *"
+  workflow_dispatch: null
+
+permissions:
+  contents: "write"
+  pull-requests: "write"
+
+concurrency:
+  group: "${{ github.workflow }}"
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: "Bump tested up to version"
+    runs-on: "ubuntu-latest"
+    steps:
+    - name: "Checkout repository"
+      uses: "actions/checkout@v7"
+      with:
+        ref: "stable"
+
+    - name: "Set up Node"
+      uses: "actions/setup-node@v7"
+      with:
+        node-version: "24"
+
+    - name: "Resolve the latest major WordPress release"
+      id: "wp"
+      run: "node .github/scripts/tested-up-to/main.ts resolve"
+
+    - name: "Update version references"
+      env:
+        MAJOR: "${{ steps.wp.outputs.major }}"
+      run: "node .github/scripts/tested-up-to/main.ts update"
+
+    - name: "Verify the edits landed"
+      env:
+        MAJOR: "${{ steps.wp.outputs.major }}"
+      run: "node .github/scripts/tested-up-to/main.ts verify"
+
+    - name: "Create pull request"
+      uses: "peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03" # 8.1.4
+      with:
+        # On a pull request opened with GITHUB_TOKEN, the checks wait until someone
+        # with write access approves them. Set a WORKFLOW_PAT secret to skip that.
+        token: "${{ secrets.WORKFLOW_PAT || secrets.GITHUB_TOKEN }}"
+        add-paths: |
+          readme.txt
+          README.md
+        base: "stable"
+        # Always the same branch, so a later release updates the open pull request.
+        branch: "bot/wp-tested-up-to"
+        delete-branch: true
+        draft: true
+        commit-message: "Update tested up to WordPress ${{ steps.wp.outputs.major }}"
+        title: "Update tested up to WordPress ${{ steps.wp.outputs.major }}"
+        body: |
+          WordPress ${{ steps.wp.outputs.major }} is out.
+
+          - `readme.txt`: `Tested up to: ${{ steps.wp.outputs.major }}`
+          - `README.md`: `**Tested up to WordPress:** ${{ steps.wp.outputs.major }}`
+
+          **Merging this into `stable` publishes the readme to WordPress.org right away.**
+          Before that, select "Approve workflows to run" if the checks are waiting, let them pass, and test the plugin on this release.
+
+          Opened automatically by the `WordPress Tested Up To` workflow.
