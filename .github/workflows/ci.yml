@@ -1,0 +1,111 @@
+name: "CI"
+
+on:
+  pull_request: null
+  push:
+    branches:
+      - "stable"
+
+permissions:
+  contents: "read"
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  # The deploy needs a finished run for the commit it ships.
+  cancel-in-progress: "${{ github.event_name == 'pull_request' }}"
+
+jobs:
+  quality:
+    name: "Quality"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "8.4"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "PHP_CodeSniffer"
+        run: "composer phpcs"
+
+      - name: "PHPStan"
+        if: "${{ !cancelled() }}"
+        run: "composer phpstan"
+
+      - name: "Install Node"
+        if: "${{ !cancelled() }}"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version: "24"
+
+      - name: "Test the CI scripts"
+        if: "${{ !cancelled() }}"
+        run: 'node --test ".github/scripts/**/*.test.ts"'
+
+  php:
+    name: "PHP ${{ matrix.php }}"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and newest supported versions.
+        php: ["7.4", "8.5"]
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "${{ matrix.php }}"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "Lint"
+        run: "composer lint"
+
+      - name: "Unit tests"
+        run: "composer test"
+
+  plugin-check:
+    name: "Plugin Check"
+    uses: "./.github/workflows/plugin-check.yml"
+    with:
+      # Fails from the day of a WordPress release, whatever the code. weekly.yml reports it.
+      ignore-codes: "outdated_tested_upto_header"
+
+  browser-tests:
+    name: "Browser tests"
+    uses: "./.github/workflows/e2e-playwright.yml"
+    with:
+      # The newest and oldest supported versions.
+      targets: '[{"wp": "latest", "php": "8.4"}, {"wp": "5.9", "php": "7.4"}]'
+
+  # The check to require in the ruleset. A new job has to be added to its needs.
+  ci-result:
+    name: "CI result"
+    needs: ["quality", "php", "plugin-check", "browser-tests"]
+    # GitHub skips this job when another fails, and counts a skipped check as passing.
+    if: "always()"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    steps:
+      - name: "Require every job to succeed"
+        env:
+          NEEDS: "${{ toJSON(needs) }}"
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null || {
+            echo "::error::A job above failed, was cancelled or was skipped."
+            exit 1
+          }

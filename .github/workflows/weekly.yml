@@ -1,0 +1,53 @@
+name: "Weekly checks"
+
+# Problems that come from outside the repository, so they don't hold up pull requests.
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch: null
+
+permissions:
+  contents: "read"
+
+concurrency:
+  group: "${{ github.workflow }}"
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: "Audit dependencies"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 10
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install Node"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version: "24"
+
+      - name: "Audit npm packages"
+        run: "npm audit --package-lock-only --audit-level=high"
+
+      - name: "Install PHP"
+        if: "${{ !cancelled() }}"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "8.4"
+          coverage: "none"
+
+      - name: "Audit Composer packages"
+        if: "${{ !cancelled() }}"
+        run: "composer audit --locked --abandoned=report"
+
+  plugin-check:
+    name: "Plugin Check"
+    uses: "./.github/workflows/plugin-check.yml"
+
+  browser-tests:
+    name: "Browser tests on unreleased WordPress"
+    uses: "./.github/workflows/e2e-playwright.yml"
+    with:
+      targets: '[{"wp": "master", "php": "8.4"}]'

@@ -1,27 +1,49 @@
-name: Plugin asset/readme update
+name: "Plugin asset/readme update"
+
 on:
   push:
     branches:
-    - stable
+      - "stable"
     # Only the files this workflow sends to WordPress.org.
     paths:
-    - "readme.txt"
-    - ".wordpress-org/**"
+      - "readme.txt"
+      - ".wordpress-org/**"
+
 permissions:
   contents: "read"
 
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   trunk:
-    name: Push to trunk
-    runs-on: ubuntu-latest
-    environment: wordpress-org-assets
+    name: "Push to trunk"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    environment: "wordpress-org-assets"
     steps:
-    - uses: actions/checkout@v7
-    - name: WordPress.org plugin asset/readme update
-      # Pinned to a commit because this action receives the WordPress.org password.
-      uses: 10up/action-wordpress-plugin-asset-update@2480306f6f693672726d08b5917ea114cb2825f7 # 2.2.0
-      env:
-        SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-        SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
-        IGNORE_OTHER_FILES: true
-        SLUG: disable-blog
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+        with:
+          fetch-depth: 0
+
+      - name: "Skip releases, which ship from the tag"
+        id: "guard"
+        uses: "actions/github-script@v9"
+        with:
+          script: |
+            const { guard } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/stable-tag-guard.ts`);
+            const { skip, reason } = guard(context.payload.before);
+            core.notice(reason);
+            core.setOutput('skip', skip);
+
+      - name: "WordPress.org plugin asset/readme update"
+        if: "steps.guard.outputs.skip == 'false'"
+        # Pinned to a commit because this action receives the WordPress.org password.
+        uses: "10up/action-wordpress-plugin-asset-update@2480306f6f693672726d08b5917ea114cb2825f7" # 2.2.0
+        env:
+          SVN_PASSWORD: "${{ secrets.SVN_PASSWORD }}"
+          SVN_USERNAME: "${{ secrets.SVN_USERNAME }}"
+          IGNORE_OTHER_FILES: true
+          SLUG: "disable-blog"

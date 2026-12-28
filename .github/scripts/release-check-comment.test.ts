@@ -54,7 +54,7 @@ describe( 'updateComments', () => {
 			},
 		};
 		const context: Context = {
-			repo: { owner: 'owner', repo: 'disable-blog' },
+			repo: { owner: 'owner', repo: 'example' },
 			payload: {
 				repository: { default_branch: 'stable' },
 				workflow_run: { head_sha: sha, head_branch: 'change', head_repository: null },
@@ -68,7 +68,7 @@ describe( 'updateComments', () => {
 		await run();
 		await run();
 		assert.deepEqual( writes, [ 'create on 7' ] );
-		assert.ok( comments[ 0 ].body.startsWith( `${ MARKER }\n### ❌ Needs a release` ) );
+		assert.ok( comments[ 0 ]!.body.startsWith( `${ MARKER }\n### ❌ Needs a release` ) );
 	} );
 
 	it( 'updates its own comment when the result changes', async () => {
@@ -98,7 +98,7 @@ describe( 'updateComments', () => {
 	it( "doesn't ask for a version bump when the base isn't stable", async () => {
 		pulls = [ open( 7, head, 'release/0.5.7' ) ];
 		await run();
-		assert.ok( comments[ 0 ].body.startsWith( `${ MARKER }\n### ✅ Ships with a later release` ) );
+		assert.ok( comments[ 0 ]!.body.startsWith( `${ MARKER }\n### ✅ Ships with a later release` ) );
 	} );
 
 	it( 'skips a pull request without a merge commit, and updates the others', async () => {

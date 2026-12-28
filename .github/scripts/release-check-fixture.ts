@@ -3,13 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { PLUGIN } from './plugin.ts';
+
 /** File contents by path; null removes the file. */
 export type Changes = Record<string, string | null>;
 
 export const plugin = ( version: string, constant = version ) =>
-	`<?php\n/**\n * Version:     ${ version }\n */\ndefine( 'DWPB_VERSION', '${ constant }' );\n`;
+	`<?php\n/**\n * Version:     ${ version }\n */\ndefine( 'EXAMPLE_VERSION', '${ constant }' );\n`;
 
-export const readme = ( version: string, text = '' ) => `=== Disable Blog ===\nStable tag: ${ version }\n${ text }`;
+export const readme = ( version: string, text = '' ) => `=== Example ===\nStable tag: ${ version }\n${ text }`;
 
 export const DISTIGNORE = '/.distignore\n/.wordpress-org\n/tests/\n/README.md\n';
 
@@ -17,7 +19,7 @@ const START: Changes = {
 	'.distignore': DISTIGNORE,
 	'.wordpress-org/icon.svg': '<svg/>',
 	'README.md': 'For developers',
-	'disable-blog.php': plugin( '0.5.6' ),
+	[ PLUGIN ]: plugin( '0.5.6' ),
 	'includes/functions.php': '<?php\n',
 	'readme.txt': readme( '0.5.6' ),
 	'tests/bootstrap.php': '<?php\n',
