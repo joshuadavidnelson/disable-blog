@@ -282,6 +282,7 @@ function dump() {
 			'eval-file',
 			`${ dir }/dump-surface.php`,
 			'--skip-plugins',
+			'--skip-themes',
 		],
 		{ cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
 	);

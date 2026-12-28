@@ -1,6 +1,6 @@
 /**
  * The plugin removes the header in two places, for WordPress before and after
- * 6.2. No request can tell them apart on a current version, so this test covers
+ * 6.1. No request can tell them apart on a current version, so this test covers
  * both at once.
  */
 

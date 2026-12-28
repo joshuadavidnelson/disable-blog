@@ -3,9 +3,9 @@
  * Prints the parts of WordPress core that Disable Blog depends on as JSON.
  *
  * Run it with `wp --require=isolate-fixtures.php eval-file <this file>
- * --skip-plugins`, so that only core is measured. The marker lines separate the
- * JSON from what wp-env prints. Everything is sorted, so two runs on the same
- * core give the same output.
+ * --skip-plugins --skip-themes`, so that only core is measured. The marker
+ * lines separate the JSON from what wp-env prints. Everything is sorted, so two
+ * runs on the same core give the same output.
  *
  * @package Disable_Blog
  */

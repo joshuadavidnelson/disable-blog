@@ -1,8 +1,11 @@
 {
 	"abilities": [
+		"core/content-query",
 		"core/get-environment-info",
 		"core/get-site-info",
-		"core/get-user-info"
+		"core/get-user-info",
+		"core/settings-get",
+		"core/users-query"
 	],
 	"admin_bar_nodes": [
 		"about",
@@ -51,6 +54,7 @@
 			"plugins.php > plugins.php",
 			"themes.php > font-library.php",
 			"themes.php > site-editor.php",
+			"themes.php > theme-install.php",
 			"themes.php > themes.php",
 			"tools.php > erase-personal-data.php",
 			"tools.php > export-personal-data.php",
@@ -126,6 +130,7 @@
 		"public": true,
 		"publicly_queryable": true,
 		"query_var": false,
+		"randomable": true,
 		"register_meta_box_cb": null,
 		"rest_base": "posts",
 		"rest_controller": null,
@@ -134,6 +139,7 @@
 		"revisions_rest_controller": null,
 		"revisions_rest_controller_class": false,
 		"rewrite": false,
+		"show_in_abilities": true,
 		"show_in_admin_bar": true,
 		"show_in_menu": true,
 		"show_in_nav_menus": true,
@@ -165,6 +171,7 @@
 		"public",
 		"publicly_queryable",
 		"query_var",
+		"randomable",
 		"register_meta_box_cb",
 		"rest_base",
 		"rest_controller",
@@ -173,6 +180,7 @@
 		"revisions_rest_controller",
 		"revisions_rest_controller_class",
 		"rewrite",
+		"show_in_abilities",
 		"show_in_admin_bar",
 		"show_in_menu",
 		"show_in_nav_menus",
@@ -225,6 +233,8 @@
 		"/wp/v2/categories/(?P<id>[\\d]+)",
 		"/wp/v2/comments",
 		"/wp/v2/comments/(?P<id>[\\d]+)",
+		"/wp/v2/entity-actions",
+		"/wp/v2/entity-fields",
 		"/wp/v2/font-collections",
 		"/wp/v2/font-collections/(?P<slug>[\\/\\w-]+)",
 		"/wp/v2/font-families",
@@ -401,7 +411,7 @@
 		"WP_Widget_Tag_Cloud",
 		"WP_Widget_Text"
 	],
-	"wp_version": "7.1.5",
+	"wp_version": "7.2",
 	"xmlrpc_methods": [
 		"blogger.deletePost",
 		"blogger.editPost",

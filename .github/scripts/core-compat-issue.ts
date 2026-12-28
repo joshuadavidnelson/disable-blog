@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { posix } from 'node:path';
 
@@ -63,6 +64,8 @@ export function issueTitle( target: string ): string {
 export interface RunInfo {
 	envOutcome: string;
 	snapshot: string;
+	/** Off for a WordPress version that isn't expected to match the baseline. */
+	snapshotRequired: boolean;
 	suite: string;
 	debuglog: string;
 	fullVersion: string;
@@ -70,9 +73,36 @@ export interface RunInfo {
 	runUrl: string;
 }
 
+/** Null for a run that neither failed nor finished, such as a cancelled one. */
+export function runResult( info: RunInfo ): 'failed' | 'passed' | null {
+	const required = [ info.envOutcome, info.suite, info.debuglog, ...( info.snapshotRequired ? [ info.snapshot ] : [] ) ];
+	if ( required.includes( 'failure' ) ) {
+		return 'failed';
+	}
+	return required.every( ( outcome ) => outcome === 'success' ) ? 'passed' : null;
+}
+
+/**
+ * Identifies what a run reported. Leaves out the run URL and the nightly build
+ * number, which differ in every run.
+ */
+export function reportMarker( info: RunInfo, report: string | null ): string {
+	const { runUrl, fullVersion, ...outcomes } = info;
+	const text = fullVersion === '' ? report : report?.replaceAll( fullVersion, normalizeVersion( fullVersion ) );
+	const hash = createHash( 'sha256' ).update( JSON.stringify( [ outcomes, text ?? null ] ) ).digest( 'hex' );
+	return `<!-- core-compat-report: ${ hash } -->`;
+}
+
+/** The marker of the newest report on an issue. */
+export function lastMarker( issueJson: string ): string | null {
+	const issue = JSON.parse( issueJson ) as { body?: string; comments?: Array<{ body?: string }> };
+	const text = [ issue, ...( issue.comments ?? [] ) ].map( ( entry ) => entry.body ?? '' ).join( '\n' );
+	return text.match( /<!-- core-compat-report: [0-9a-f]{64} -->/g )?.at( -1 ) ?? null;
+}
+
 export function bodyHead( info: RunInfo ): string {
 	return (
-		`Environment: ${ info.envOutcome }. Snapshot check: ${ info.snapshot }. Browser suite: ${ info.suite }. PHP fatals: ${ info.debuglog }.\n` +
+		`Environment: ${ info.envOutcome }. Snapshot check: ${ info.snapshot }${ info.snapshotRequired ? '' : ' (for information)' }. Browser suite: ${ info.suite }. PHP fatals: ${ info.debuglog }.\n` +
 		'\n' +
 		`WordPress: ${ info.fullVersion || info.matrixWp }\n` +
 		'\n' +
@@ -125,11 +155,16 @@ export async function fetchTrunkVersion( fetchFn: typeof fetch ): Promise<string
 	}
 }
 
-export async function fileIssue( deps: Deps ): Promise<void> {
+/**
+ * Opens an issue for a failed run, comments on it when a later run reports
+ * something else, and closes it when a run passes.
+ */
+export async function updateIssue( deps: Deps ): Promise<void> {
 	const env = deps.env;
 	const info: RunInfo = {
 		envOutcome: env.ENV_OUTCOME ?? '',
 		snapshot: env.SNAPSHOT ?? '',
+		snapshotRequired: env.SNAPSHOT_REQUIRED === 'true',
 		suite: env.SUITE ?? '',
 		debuglog: env.DEBUGLOG ?? '',
 		fullVersion: env.FULL_VERSION ?? '',
@@ -137,27 +172,47 @@ export async function fileIssue( deps: Deps ): Promise<void> {
 		runUrl: env.RUN_URL ?? '',
 	};
 
+	const result = runResult( info );
+	if ( result === null ) {
+		deps.log( 'The run did not finish, so no issue changes.\n' );
+		return;
+	}
+
 	const trunk = needsTrunkVersion( info.fullVersion, info.matrixWp )
 		? await fetchTrunkVersion( deps.fetch )
 		: '';
 	const title = issueTitle( targetVersion( info.fullVersion, info.matrixWp, trunk ) );
-	const body = buildIssueBody( bodyHead( info ), deps.readReport() );
-
-	// The label usually exists already, so a failure here is expected.
-	try {
-		deps.run( 'gh', [ 'label', 'create', LABEL, '--color', LABEL_COLOR, '--description', LABEL_DESCRIPTION ], { quiet: true } );
-	} catch {}
 
 	const existing = findIssue(
 		deps.run( 'gh', [ 'issue', 'list', '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title' ] ),
 		title
 	);
 
-	const out =
-		existing !== null
-			? deps.run( 'gh', [ 'issue', 'comment', String( existing ), '--body-file', '-' ], { input: body } )
-			: deps.run( 'gh', [ 'issue', 'create', '--title', title, '--label', LABEL, '--body-file', '-' ], { input: body } );
-	deps.log( out );
+	if ( result === 'passed' ) {
+		if ( existing !== null ) {
+			deps.log( deps.run( 'gh', [ 'issue', 'close', String( existing ), '--comment', `The checks pass again: ${ info.runUrl }` ] ) );
+		}
+		return;
+	}
+
+	const report = deps.readReport();
+	const marker = reportMarker( info, report );
+	const body = buildIssueBody( `${ marker }\n${ bodyHead( info ) }`, report );
+
+	if ( existing !== null ) {
+		if ( lastMarker( deps.run( 'gh', [ 'issue', 'view', String( existing ), '--json', 'body,comments' ] ) ) === marker ) {
+			deps.log( `Issue ${ existing } already has this report.\n` );
+			return;
+		}
+		deps.log( deps.run( 'gh', [ 'issue', 'comment', String( existing ), '--body-file', '-' ], { input: body } ) );
+		return;
+	}
+
+	// The label usually exists already, so a failure here is expected.
+	try {
+		deps.run( 'gh', [ 'label', 'create', LABEL, '--color', LABEL_COLOR, '--description', LABEL_DESCRIPTION ], { quiet: true } );
+	} catch {}
+	deps.log( deps.run( 'gh', [ 'issue', 'create', '--title', title, '--label', LABEL, '--body-file', '-' ], { input: body } ) );
 }
 
 function readReport(): string | null {
@@ -176,7 +231,7 @@ const run: Runner = ( command, args, options = {} ) =>
 	} );
 
 if ( isMain( import.meta.url ) ) {
-	await fileIssue( {
+	await updateIssue( {
 		env: process.env,
 		fetch,
 		run,
