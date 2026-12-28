@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import {
-	rewriteReadmeMd,
-	rewriteReadmeTxt,
-	rewriteWpEnv,
-	verifyReadmeMd,
-	verifyReadmeTxt,
-	verifyWpEnv,
-} from './files.ts';
+import { rewriteReadmeMd, rewriteReadmeTxt, verifyReadmeMd, verifyReadmeTxt } from './files.ts';
 
 const README_TXT = `=== Disable Blog ===
 Requires at least: 6.3
@@ -24,12 +17,6 @@ const README_MD = `# Disable Blog
 
 **Tested up to WordPress:** 7.1.4  
 **Tested up to PHP:** 8.5  
-`;
-
-const WP_ENV = `{
-	"core": "https://wordpress.org/wordpress-7.1.4.zip",
-	"phpVersion": "8.3"
-}
 `;
 
 describe( 'rewriteReadmeTxt', () => {
@@ -107,33 +94,5 @@ describe( 'rewriteReadmeMd', () => {
 			() => verifyReadmeMd( rewritten, '7.1.5' ),
 			{ message: "README.md does not state 'Tested up to WordPress: 7.1.5'" },
 		);
-	} );
-} );
-
-describe( 'rewriteWpEnv', () => {
-	it( 'pins core to a three-part release', () => {
-		const rewritten = rewriteWpEnv( WP_ENV, '7.1.5' );
-		assert.equal( rewritten, WP_ENV.replace( 'wordpress-7.1.4.zip', 'wordpress-7.1.5.zip' ) );
-		assert.doesNotThrow( () => verifyWpEnv( rewritten, '7.1.5' ) );
-	} );
-
-	it( 'pins core to a two-part release', () => {
-		const rewritten = rewriteWpEnv( WP_ENV, '7.2' );
-		assert.ok( rewritten.includes( '"https://wordpress.org/wordpress-7.2.zip"' ) );
-		assert.doesNotThrow( () => verifyWpEnv( rewritten, '7.2' ) );
-	} );
-
-	it( 'keeps CRLF line endings', () => {
-		const text = WP_ENV.replaceAll( '\n', '\r\n' );
-		assert.equal( rewriteWpEnv( text, '7.2' ), text.replace( '7.1.4', '7.2' ) );
-	} );
-
-	it( 'leaves a core that is not a release zip untouched, and verification fails', () => {
-		for ( const core of [ 'WordPress/WordPress#7.1.4', 'https://wordpress.org/latest.zip' ] ) {
-			const text = WP_ENV.replace( 'https://wordpress.org/wordpress-7.1.4.zip', core );
-			const rewritten = rewriteWpEnv( text, '7.2' );
-			assert.equal( rewritten, text, core );
-			assert.throws( () => verifyWpEnv( rewritten, '7.2' ), { message: '.wp-env.json core is not pinned to 7.2' }, core );
-		}
 	} );
 } );

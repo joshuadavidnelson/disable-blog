@@ -29,7 +29,7 @@ jobs:
       with:
         node-version: "24"
 
-    # readme.txt states the minor release, README.md and .wp-env.json the full one.
+    # readme.txt states the minor release, README.md the full one.
     - name: "Resolve latest WordPress version"
       id: "wp"
       run: "node .github/scripts/tested-up-to/main.ts resolve"
@@ -49,13 +49,12 @@ jobs:
     - name: "Create pull request"
       uses: "peter-evans/create-pull-request@v7"
       with:
-        # The checks don't run on a pull request opened with GITHUB_TOKEN. For
-        # that, set a WORKFLOW_PAT secret.
+        # On a pull request opened with GITHUB_TOKEN, the checks wait until someone
+        # with write access approves them. Set a WORKFLOW_PAT secret to skip that.
         token: "${{ secrets.WORKFLOW_PAT || secrets.GITHUB_TOKEN }}"
         add-paths: |
           readme.txt
           README.md
-          .wp-env.json
         base: "stable"
         # Always the same branch, so a later release updates the open pull request.
         branch: "bot/wp-tested-up-to"
@@ -65,9 +64,10 @@ jobs:
         body: |
           WordPress ${{ steps.wp.outputs.full }} is the current stable release.
 
-          - `readme.txt` — `Tested up to: ${{ steps.wp.outputs.minor }}` (WordPress.org reads the minor release)
-          - `README.md` — `**Tested up to WordPress:** ${{ steps.wp.outputs.full }}`
-          - `.wp-env.json` — `core` pinned to WordPress ${{ steps.wp.outputs.full }}
+          - `readme.txt`: `Tested up to: ${{ steps.wp.outputs.minor }}` (WordPress.org reads the minor release)
+          - `README.md`: `**Tested up to WordPress:** ${{ steps.wp.outputs.full }}`
 
-          Opened automatically by the `WordPress Tested Up To` workflow. Confirm the
-          plugin passes against this release before merging.
+          **Merging this into `stable` publishes the readme to WordPress.org right away.**
+          Confirm the plugin works on this release first.
+
+          Opened automatically by the `WordPress Tested Up To` workflow.

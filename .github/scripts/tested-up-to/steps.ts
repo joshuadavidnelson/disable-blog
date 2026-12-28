@@ -1,14 +1,7 @@
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import {
-	rewriteReadmeMd,
-	rewriteReadmeTxt,
-	rewriteWpEnv,
-	verifyReadmeMd,
-	verifyReadmeTxt,
-	verifyWpEnv,
-} from './files.ts';
+import { rewriteReadmeMd, rewriteReadmeTxt, verifyReadmeMd, verifyReadmeTxt } from './files.ts';
 import { assertVersion, latestFromStableCheck, minorOf } from './version.ts';
 
 export const STABLE_CHECK_URL = 'https://api.wordpress.org/core/stable-check/1.0/';
@@ -52,11 +45,9 @@ async function edit( path: string, rewrite: ( text: string ) => string ): Promis
 export async function updateFiles( dir: string, { full, minor }: Versions ): Promise<void> {
 	await edit( join( dir, 'readme.txt' ), ( text ) => rewriteReadmeTxt( text, minor ) );
 	await edit( join( dir, 'README.md' ), ( text ) => rewriteReadmeMd( text, full ) );
-	await edit( join( dir, '.wp-env.json' ), ( text ) => rewriteWpEnv( text, full ) );
 }
 
 export async function verifyFiles( dir: string, { full, minor }: Versions ): Promise<void> {
 	verifyReadmeTxt( await readFile( join( dir, 'readme.txt' ), 'utf8' ), minor );
 	verifyReadmeMd( await readFile( join( dir, 'README.md' ), 'utf8' ), full );
-	verifyWpEnv( await readFile( join( dir, '.wp-env.json' ), 'utf8' ), full );
 }

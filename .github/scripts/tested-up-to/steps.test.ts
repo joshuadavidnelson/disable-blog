@@ -79,7 +79,6 @@ describe( 'files on disk', () => {
 		dir = await mkdtemp( join( tmpdir(), 'tested-up-to-' ) );
 		await writeFile( join( dir, 'readme.txt' ), '=== Disable Blog ===\nTested up to: 7.1\n' );
 		await writeFile( join( dir, 'README.md' ), '**Tested up to WordPress:** 7.1.4  \n' );
-		await writeFile( join( dir, '.wp-env.json' ), '{\n\t"core": "https://wordpress.org/wordpress-7.1.4.zip"\n}\n' );
 	} );
 
 	afterEach( async () => {
@@ -93,15 +92,11 @@ describe( 'files on disk', () => {
 		assert.equal( await readFile( output, 'utf8' ), 'earlier=1\nfull=7.2\nminor=7.2\n' );
 	} );
 
-	it( 'updates all three files, then verifies them', async () => {
+	it( 'updates both files, then verifies them', async () => {
 		const versions = { full: '7.2.1', minor: '7.2' };
 		await updateFiles( dir, versions );
 		assert.equal( await readFile( join( dir, 'readme.txt' ), 'utf8' ), '=== Disable Blog ===\nTested up to: 7.2\n' );
 		assert.equal( await readFile( join( dir, 'README.md' ), 'utf8' ), '**Tested up to WordPress:** 7.2.1  \n' );
-		assert.equal(
-			await readFile( join( dir, '.wp-env.json' ), 'utf8' ),
-			'{\n\t"core": "https://wordpress.org/wordpress-7.2.1.zip"\n}\n',
-		);
 		await verifyFiles( dir, versions );
 	} );
 

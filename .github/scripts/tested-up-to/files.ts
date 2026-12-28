@@ -4,7 +4,6 @@ const S = '[ \\t\\v\\f\\r]';
 
 const README_TXT = new RegExp( `^(Tested up to:${ S }*)${ V }${ S }*$` );
 const README_MD = new RegExp( `(\\*\\*Tested up to WordPress:\\*\\*${ S }*)${ V }` );
-const WP_ENV = new RegExp( `(https://wordpress\\.org/wordpress-)${ V }(\\.zip)` );
 
 /** Leaves \r out of the match, so CRLF files keep their line endings. */
 function replacePerLine( text: string, pattern: RegExp, replace: ( match: RegExpExecArray ) => string ): string {
@@ -31,10 +30,6 @@ export function rewriteReadmeMd( text: string, full: string ): string {
 	return replacePerLine( text, README_MD, ( [ , prefix ] ) => `${ prefix }${ full }` );
 }
 
-export function rewriteWpEnv( text: string, full: string ): string {
-	return replacePerLine( text, WP_ENV, ( [ , prefix, zip ] ) => `${ prefix }${ full }${ zip }` );
-}
-
 /*
  * A pattern that no longer matches leaves the file unchanged, just like one that
  * is already up to date. These checks tell the two apart.
@@ -51,11 +46,5 @@ export function verifyReadmeTxt( text: string, minor: string ): void {
 export function verifyReadmeMd( text: string, full: string ): void {
 	if ( ! text.includes( `**Tested up to WordPress:** ${ full }` ) ) {
 		throw new Error( `README.md does not state 'Tested up to WordPress: ${ full }'` );
-	}
-}
-
-export function verifyWpEnv( text: string, full: string ): void {
-	if ( ! text.includes( `wordpress-${ full }.zip` ) ) {
-		throw new Error( `.wp-env.json core is not pinned to ${ full }` );
 	}
 }
