@@ -354,7 +354,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_term() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with registered taxonomies.
+		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with taxonomy names and passed to the dwpb_taxonomy_support filter.
 	}
 
 	/**
@@ -365,7 +365,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_edit_tags() {
 
-		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with registered taxonomies.
+		return ( isset( $_GET['taxonomy'] ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and the value is only compared with taxonomy names and passed to the dwpb_taxonomy_support filter.
 	}
 
 	/**
@@ -1147,7 +1147,7 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Cached, because it runs for every row of the terms list. Uses found_posts, so
+	 * Return the post count for a term based by post type. Uses found_posts, so
 	 * one row is enough.
 	 *
 	 * @since 0.5.0
@@ -1158,26 +1158,13 @@ class Disable_Blog_Admin {
 	 */
 	public function get_term_post_count_by_type( $term_id, $taxonomy, $post_type ) {
 
-		$cache_group = 'dwpb-term-post-count-by-type';
-
-		// Hashed separately, so different arguments can't produce the same key.
-		$cache_key = md5( (string) $term_id ) . '-' . md5( $taxonomy ) . '-' . md5( $post_type );
-
-		wp_cache_add_non_persistent_groups( $cache_group );
-
-		// $found tells a cached 0 from a miss.
-		$count = wp_cache_get( $cache_key, $cache_group, false, $found );
-		if ( $found ) {
-			return $count;
-		}
-
 		$args  = array(
 			'fields'                 => 'ids',
 			'posts_per_page'         => 1,
 			'post_type'              => $post_type,
 			'no_found_rows'          => false,
 			'update_post_meta_cache' => false,
-			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- needed to count a term's posts, and cached per request.
+			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- needed to count a term's posts.
 				array(
 					'taxonomy' => $taxonomy,
 					'field'    => 'id',
@@ -1186,11 +1173,8 @@ class Disable_Blog_Admin {
 			),
 		);
 		$query = new WP_Query( $args );
-		$count = (int) $query->found_posts;
 
-		wp_cache_set( $cache_key, $count, $cache_group );
-
-		return $count;
+		return (int) $query->found_posts;
 	}
 
 	/**

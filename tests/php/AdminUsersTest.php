@@ -36,7 +36,7 @@ class AdminUsersTest extends TestCase {
 
 	private function invoke_user_column_post_types( Disable_Blog_Admin $admin ) {
 		$reflection = new ReflectionMethod( $admin, 'user_column_post_types' );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		return $reflection->invoke( $admin );
 	}

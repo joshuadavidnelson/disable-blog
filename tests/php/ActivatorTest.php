@@ -46,7 +46,7 @@ class ActivatorTest extends PluginLifecycleTestCase {
 	private function set_static_request( array $value ) {
 		$class    = new ReflectionClass( Disable_Blog_Activator::class );
 		$property = $class->getProperty( 'request' );
-		$property->setAccessible( true );
+		$this->make_accessible( $property );
 		$property->setValue( null, $value );
 	}
 

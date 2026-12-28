@@ -80,14 +80,11 @@ class AdminCommentsTest extends TestCase {
 			->with( "post-types-supporting-{$feature}", 'post-types-by-feature' )
 			->andReturn( array() );
 		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )
-			->with( false, array() )
+			->with( array(), array() )
 			->reply(
 				new WP_Mock\InvokedFilterValue(
 					function ( $post_types_with_feature ) use ( $feature, $return_value ) {
-						$this->assertFalse(
-							$post_types_with_feature,
-							"dwpb_post_types_supporting_{$feature} must receive the normalized false sentinel it documents."
-						);
+						$this->assertSame( array(), $post_types_with_feature, "dwpb_post_types_supporting_{$feature} must receive the cached list." );
 
 						return $return_value;
 					}
@@ -601,34 +598,6 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * Real functions, because wp_cache_get() sets $found by reference and WP_Mock's
-	 * stubs only get copies.
-	 */
-	private function stub_object_cache() {
-
-		if ( function_exists( 'wp_cache_get' ) ) {
-			return;
-		}
-
-		$GLOBALS['dwpb_test_cache_store'] = array();
-
-		function wp_cache_get( $key, $group = '', $force = false, &$found = null ) {
-			$composite = $group . '|' . $key;
-			if ( array_key_exists( $composite, $GLOBALS['dwpb_test_cache_store'] ) ) {
-				$found = true;
-				return $GLOBALS['dwpb_test_cache_store'][ $composite ];
-			}
-			$found = false;
-			return false;
-		}
-
-		function wp_cache_set( $key, $value, $group = '' ) {
-			$GLOBALS['dwpb_test_cache_store'][ $group . '|' . $key ] = $value;
-			return true;
-		}
-	}
-
-	/**
 	 * Overloads WP_Query rather than declaring one in tests/, which PHPStan would
 	 * use in place of the real class.
 	 */
@@ -660,9 +629,6 @@ class AdminCommentsTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_get_term_post_count_by_type_returns_post_count_when_posts_found() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
 		// Differs from the number of returned posts, so the test shows which one is
 		// used.
 		$this->stub_wp_query_returns_posts( array( 101 ), 3 );
@@ -677,9 +643,6 @@ class AdminCommentsTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_get_term_post_count_by_type_returns_zero_when_no_posts_found() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
 		$this->stub_wp_query_returns_posts( array(), 0 );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -691,10 +654,7 @@ class AdminCommentsTest extends TestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function test_get_term_post_count_by_type_returns_count_above_the_old_cap() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
+	public function test_get_term_post_count_by_type_returns_count_above_100() {
 		$this->stub_wp_query_returns_posts( array( 101 ), 250 );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -707,9 +667,6 @@ class AdminCommentsTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_get_term_post_count_by_type_builds_expected_query_args() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
 		$captured_args = null;
 		$this->stub_wp_query_returns_posts( array(), 0, $captured_args );
 
@@ -731,139 +688,5 @@ class AdminCommentsTest extends TestCase {
 			),
 		);
 		$this->assertSame( $expected, $captured_args );
-	}
-
-	/**
-	 * Counts the queries itself, because Mockery's count is unreliable when an
-	 * overloaded class is created more than once.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_get_term_post_count_by_type_second_call_uses_cache_without_second_query() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
-		$construct_count = 0;
-		$container       = Mockery::getContainer();
-		$container->mock( 'overload:WP_Query' )
-			->shouldReceive( '__construct' )
-			->andReturnUsing(
-				function ( $args ) use ( $container, &$construct_count ) {
-					++$construct_count;
-					$mocks    = $container->getMocks();
-					$instance = end( $mocks );
-
-					/**
-					 * @var stdClass $stdclass_alias
-					 */
-					$stdclass_alias              = $instance;
-					$stdclass_alias->found_posts = 2;
-				}
-			);
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$this->assertSame( 2, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
-		$this->assertSame( 2, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
-		$this->assertSame( 1, $construct_count );
-	}
-
-	/**
-	 * A cached 0 is a hit, although it is falsy like the `false` of a miss.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_get_term_post_count_by_type_cached_zero_short_circuits() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
-		$construct_count = 0;
-		$container       = Mockery::getContainer();
-		$container->mock( 'overload:WP_Query' )
-			->shouldReceive( '__construct' )
-			->andReturnUsing(
-				function ( $args ) use ( $container, &$construct_count ) {
-					++$construct_count;
-					$mocks    = $container->getMocks();
-					$instance = end( $mocks );
-
-					/**
-					 * @var stdClass $stdclass_alias
-					 */
-					$stdclass_alias              = $instance;
-					$stdclass_alias->found_posts = 0;
-				}
-			);
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$this->assertSame( 0, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
-		$this->assertSame( 0, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
-		$this->assertSame( 1, $construct_count );
-	}
-
-	/**
-	 * Counts the queries itself, because Mockery's count is unreliable when an
-	 * overloaded class is created more than once.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_get_term_post_count_by_type_distinguishes_similar_triples() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' );
-
-		$construct_count = 0;
-		$container       = Mockery::getContainer();
-		$container->mock( 'overload:WP_Query' )
-			->shouldReceive( '__construct' )
-			->andReturnUsing(
-				function ( $args ) use ( $container, &$construct_count ) {
-					++$construct_count;
-					$mocks    = $container->getMocks();
-					$instance = end( $mocks );
-
-					/**
-					 * @var stdClass $stdclass_alias
-					 */
-					$stdclass_alias = $instance;
-					if ( 'fiction-book' === $args['post_type'] ) {
-						$stdclass_alias->found_posts = 11;
-					} else {
-						$stdclass_alias->found_posts = 22;
-					}
-				}
-			);
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$this->assertSame( 11, $admin->get_term_post_count_by_type( 5, 'genre', 'fiction-book' ) );
-		$this->assertSame( 22, $admin->get_term_post_count_by_type( 5, 'genre-fiction', 'book' ) );
-
-		$this->assertSame( 11, $admin->get_term_post_count_by_type( 5, 'genre', 'fiction-book' ) );
-		$this->assertSame( 22, $admin->get_term_post_count_by_type( 5, 'genre-fiction', 'book' ) );
-		$this->assertSame( 2, $construct_count );
-	}
-
-	/**
-	 * The counts change with every edited post, so they must not outlive the
-	 * request.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_get_term_post_count_by_type_registers_non_persistent_group() {
-		$this->stub_object_cache();
-		WP_Mock::userFunction( 'wp_cache_add_non_persistent_groups' )
-			->once()
-			->with( 'dwpb-term-post-count-by-type' );
-
-		$this->stub_wp_query_returns_posts( array( 101 ), 1 );
-
-		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
-
-		$this->assertSame( 1, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
 	}
 }

@@ -53,11 +53,6 @@ parameters:
             message: '#^Inner named functions are not supported by PHPStan\.#'
             path: tests/php/PublicMiscTest.php
 
-        # As with WC() above.
-        -
-            message: '#^Inner named functions are not supported by PHPStan\.#'
-            path: tests/php/AdminCommentsTest.php
-
         # getMocks() can return an empty array, but never does in these tests.
         -
             message: '#^Cannot access property \$posts on Mockery\\MockInterface\|false\.$#'

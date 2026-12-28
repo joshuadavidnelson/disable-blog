@@ -69,24 +69,12 @@ class AdminHooksTest extends TestCase {
 				'names'
 			)
 			->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )
-			->with(
-				Mockery::on(
-					function ( $args ) {
-						return array() === $args;
-					}
-				)
-			)
-			->andReturn( 'a:0:{}' );
 	}
 
 	/**
 	 * Needs stub_tax_lookup_plumbing() first.
 	 */
 	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
 		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
 			->with( null, $taxonomy, array(), array(), 'names' )
 			->reply(
@@ -116,7 +104,7 @@ class AdminHooksTest extends TestCase {
 				new WP_Mock\InvokedFilterValue(
 					function ( $post_types_with_feature, $args ) use ( $return_value ) {
 						// WP_Mock also matches '' here.
-						$this->assertFalse( $post_types_with_feature );
+						$this->assertSame( array(), $post_types_with_feature );
 						$this->assertSame( array(), $args );
 						return $return_value;
 					}

@@ -39,7 +39,7 @@ class PublicRedirectsTest extends TestCase {
 
 	private function invoke_private( Disable_Blog_Public $public, $method, array $args = array() ) {
 		$reflection = new ReflectionMethod( $public, $method );
-		$reflection->setAccessible( true );
+		$this->make_accessible( $reflection );
 
 		return $reflection->invokeArgs( $public, $args );
 	}
@@ -108,24 +108,12 @@ class PublicRedirectsTest extends TestCase {
 				'names'
 			)
 			->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )
-			->with(
-				Mockery::on(
-					function ( $args ) {
-						return array() === $args;
-					}
-				)
-			)
-			->andReturn( 'a:0:{}' );
 	}
 
 	/**
 	 * Needs stub_tax_lookup_plumbing() first.
 	 */
 	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
 		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
 			->with( null, $taxonomy, array(), array(), 'names' )
 			->reply(

@@ -63,4 +63,15 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 			)
 		);
 	}
+
+	/**
+	 * PHP 8.1 made setAccessible() unnecessary and PHP 8.5 deprecates it.
+	 *
+	 * @param ReflectionMethod|ReflectionProperty $reflection
+	 */
+	protected function make_accessible( $reflection ) {
+		if ( PHP_VERSION_ID < 80100 ) {
+			$reflection->setAccessible( true );
+		}
+	}
 }
