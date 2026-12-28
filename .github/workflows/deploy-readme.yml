@@ -14,6 +14,7 @@ jobs:
   trunk:
     name: Push to trunk
     runs-on: ubuntu-latest
+    environment: wordpress-org-assets
     steps:
     - uses: actions/checkout@v7
     - name: WordPress.org plugin asset/readme update
