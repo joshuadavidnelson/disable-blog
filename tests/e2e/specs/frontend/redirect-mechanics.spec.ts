@@ -87,6 +87,17 @@ test.describe( 'frontend: redirect mechanics (override-driven)', () => {
 		);
 	} );
 
+	test( 'a redirect to the current URL is skipped, with or without its trailing slash', async ( {
+		request,
+		requestUtils,
+	} ) => {
+		for ( const url of [ seededPost.permalink, seededPost.permalink.replace( /\/$/, '' ) ] ) {
+			await setFilterOverrides( requestUtils, { dwpb_redirect_post: url } );
+
+			await expectStatus( request, seededPost.permalink, 200 );
+		}
+	} );
+
 	test( 'the custom front-end redirect URL filter is honored', async ( {
 		request,
 		requestUtils,

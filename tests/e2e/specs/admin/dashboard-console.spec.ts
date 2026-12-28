@@ -1,7 +1,6 @@
 /**
- * WordPress 6.1 removed the welcome panel markup the script looks for. An error
- * there would stop the script for the rest of the page. An uncaught error
- * arrives as `pageerror`, not on the console.
+ * An error in the script would stop it for the rest of the page. An uncaught
+ * error arrives as `pageerror`, not on the console.
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
@@ -40,11 +39,7 @@ test.describe( 'admin: dashboard console (commentsSupported === false)', () => {
 
 		expect(
 			pageErrors,
-			'Uncaught page error(s) on the Dashboard with commentsSupported === false ' +
-				'(expected: assets/js/disable-blog-admin.js:14 throws ' +
-				"TypeError: Cannot read properties of null (reading 'parentNode') " +
-				"because document.querySelector( '.welcome-icon.welcome-comments' ) " +
-				'returns null on WP 6.1+):\n' +
+			'Uncaught page error(s) on the Dashboard with commentsSupported === false:\n' +
 				pageErrors.join( '\n' ) +
 				( consoleErrors.length
 					? `\n\nconsole error(s) also seen:\n${ consoleErrors.join( '\n' ) }`
