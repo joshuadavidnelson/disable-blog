@@ -5,10 +5,8 @@
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { adminUrl, ADMIN_BAR_NEW_POST } from '../../config/admin';
+import { adminUrl, ADMIN_BAR_NEW_CONTENT, ADMIN_BAR_NEW_POST } from '../../config/admin';
 import { storageStatePath } from '../../config/roles';
-
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
 
 const WP_ADMIN_BAR = '#wpadminbar';
 

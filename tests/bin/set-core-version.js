@@ -12,7 +12,7 @@
 const fs = require("fs");
 const { exit } = require("process");
 
-const path = `${process.cwd()}/.wp-env.override.json`;
+const path = `${process.cwd()}/.wp-env.test.override.json`;
 
 let config = fs.existsSync(path) ? require(path) : {};
 

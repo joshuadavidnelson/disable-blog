@@ -4,8 +4,8 @@ Donate link: https://joshuadnelson.com/donate/
 Tags: disable blog, disable posts, disable blogging, disable settings, remove blog
 Requires at least: 5.9
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 0.5.6
+Tested up to: 7.2
+Stable tag: 0.5.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,16 @@ There are numerous filters available to change the way this plugin works. Refer 
 == Changelog ==
 
 = 0.5.7 =
+- Tested up to WordPress 7.2
+- Posts opt out of the `show_in_abilities` and `randomable` post type arguments added in WordPress 7.2.
+- Turn off WordPress 7.2's random content redirects, and remove the "Random base" field from Settings > Permalinks, when no post type supports them.
+- Rebuild the rewrite rules when the plugin is updated, activated, or deactivated.
+- Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
+- Fix a JavaScript error on the Dashboard when no post type supports comments.
+- Update development dependencies.
+- Fix the homepage returning a 404 when it is set to a post, or to a page that does not exist. The plugin treats it as no homepage and asks for a page. Posts are visible on the homepage until a page is chosen, as on any site without a static homepage.
+- The `author` query parameter is ignored when author archives are disabled.
+- Fix custom post types missing from the list of post types that support comments, which hid their comments from the Comments screen. The list is also no longer kept in persistent object caches.
 - Feeds requested by query string (`/?feed=rss2`) now follow the same feed settings as `/feed/`.
 - Removed user sitemaps return a 404. **New filter:** `dwpb_disable_removed_sitemaps` (default `true`) toggles this.
 - Available Tools (`tools.php`) now redirects to the dashboard, and so do the edit screens of single categories and tags (`term.php`) when only posts use them.
@@ -98,7 +108,6 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Remove `system.listMethods`, `system.multicall` and `system.getCapabilities` from the disabled XML-RPC methods, because WordPress always adds them back. No behavior change.
 - Redirects are now skipped only when the full current url, including its query string, matches the target. A trailing slash makes no difference.
 - Search results filtered by category or tag are not redirected.
-- Fix a JavaScript error on the Dashboard screen when no post type supports comments.
 - The `X-Pingback` header is now also removed on WordPress before 6.1.
 - Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
@@ -335,7 +344,7 @@ A bunch of stuff:
 == Upgrade Notice ==
 
 = 0.5.7 =
-Feeds requested by query string now follow the same feed settings as `/feed/`, and Available Tools now redirects to the dashboard. View the changelog for the other changes.
+Tested up to WordPress 7.2. Feeds requested by query string now follow the same feed settings as `/feed/`, and Available Tools now redirects to the dashboard. View the changelog for the other changes.
 
 = 0.5.6 =
 Tested up to WordPress 7.1 and PHP 8.5, with the minimum WordPress and PHP versions now declared in the plugin header. No other change to plugin behavior.

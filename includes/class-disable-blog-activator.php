@@ -69,7 +69,10 @@ class Disable_Blog_Activator {
 
 		wp_cache_delete( 'comments-0', 'counts' );
 		delete_transient( 'wc_count_comments' );
-		flush_rewrite_rules();
+
+		// The plugin's init hooks have not run in this request, so rules built now would
+		// not match later requests. WordPress rebuilds the rules when this option is missing.
+		delete_option( 'rewrite_rules' );
 	}
 
 	/**

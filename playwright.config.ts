@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { ADMIN_STORAGE_STATE } from './tests/e2e/config/roles';
 
-/** As set in `.wp-env.json`. */
+/** As set in `.wp-env.test.json`. */
 const TESTS_PORT = 8889;
 
 // Read by `@wordpress/e2e-test-utils-playwright`.
@@ -23,7 +23,6 @@ export default defineConfig( {
 	testDir: path.join( __dirname, 'tests', 'e2e' ),
 
 	globalSetup: './tests/e2e/config/global-setup.ts',
-	globalTeardown: './tests/e2e/config/global-teardown.ts',
 
 	// The suite shares one site.
 	workers: 1,
@@ -43,13 +42,13 @@ export default defineConfig( {
 		},
 		storageState: ADMIN_STORAGE_STATE,
 		actionTimeout: 10_000,
-		trace: 'retain-on-failure',
+		trace: 'on-first-retry',
 		screenshot: 'only-on-failure',
 		video: 'on-first-retry',
 	},
 
 	webServer: {
-		command: 'npm run env:start',
+		command: 'npm run env:test -- start',
 		port: TESTS_PORT,
 		timeout: 600_000,
 		reuseExistingServer: true,

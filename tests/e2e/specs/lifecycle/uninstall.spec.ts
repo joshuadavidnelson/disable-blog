@@ -1,8 +1,7 @@
 /**
  * Deletes a throwaway copy, because the plugin folder is the working tree on
  * the test site. Its main file must be named `disable-blog.php`, which
- * `uninstall.php` checks for. The checks in `uninstall.php` against a bad
- * request aren't tested, because WordPress rejects such a request first.
+ * `uninstall.php` checks for.
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
@@ -13,6 +12,8 @@ import { expectCliSuccess, wpCli, wpCliOk } from '../../config/wp-cli';
 const PROBE_SLUG = 'dwpb-uninstall-probe';
 
 const PROBE_FILE = `${ PROBE_SLUG }/disable-blog.php`;
+
+const CLI_UNINSTALL_SUCCESS = 'Success: Uninstalled 1 of 1 plugins.';
 
 type VersionOptions = {
 	dwpb_version: string | null;
@@ -29,12 +30,6 @@ const BOTH_ABSENT: VersionOptions = {
 	dwpb_version: null,
 	dwpb_previous_version: null,
 };
-
-/**
- * WP-CLI exits with 0 even when `uninstall.php` ends the process early, so the
- * message has to be checked.
- */
-const CLI_UNINSTALL_SUCCESS = 'Success: Uninstalled 1 of 1 plugins.';
 
 const INSTALL_PROBE_PHP = `
 $dir = WP_PLUGIN_DIR . "/${ PROBE_SLUG }";
@@ -121,7 +116,6 @@ test.describe( 'lifecycle: uninstall cleanup', () => {
 		originalOptions = await readVersionOptions();
 	} );
 
-	// Every test here deletes the options, and the last one deactivates the plugin.
 	test.afterAll( async () => {
 		await wpCli( [ 'eval', REMOVE_PROBE_PHP ] );
 		await wpCli( [ 'plugin', 'activate', PLUGIN_SLUG ] );

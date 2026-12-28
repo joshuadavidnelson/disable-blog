@@ -1,11 +1,10 @@
-/** Requests rather than page.goto(), because Chromium caches a 301. */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { siteConfig, uniqueTitle } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { adminUrl, editPhp, postNewPhp, postPhp, editTagsPhp, termPhp } from '../../config/admin';
+import { adminUrl, editPhp, editTagsPhp, postNewPhp, postPhp, termPhp } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';
 import { wpCliOk } from '../../config/wp-cli';
 
@@ -13,9 +12,8 @@ test.describe( 'admin: redirects (default state)', () => {
 	let editPageTarget: string;
 	let postNewPageTarget: string;
 	let dashboardTarget: string;
-	let seededPost: SeededPost;
 	let seededPage: SeededPost;
-	let categoryTerm: { termId: number; slug: string; link: string };
+	let seededPost: SeededPost;
 
 	const content = createContentTracker();
 
@@ -26,17 +24,11 @@ test.describe( 'admin: redirects (default state)', () => {
 		postNewPageTarget = `${ config.homeUrl }${ postNewPhp( 'page' ) }`;
 		dashboardTarget = `${ config.homeUrl }${ adminUrl( 'index.php' ) }`;
 
-		seededPost = await content.seedPost( requestUtils, {
-			title: uniqueTitle( 'admin redirects post' ),
-		} );
-
 		seededPage = await content.seedPage( requestUtils, {
 			title: uniqueTitle( 'admin redirects page' ),
 		} );
-
-		categoryTerm = await content.seedTerm( requestUtils, {
-			taxonomy: 'category',
-			name: uniqueTitle( 'admin redirects category' ),
+		seededPost = await content.seedPost( requestUtils, {
+			title: uniqueTitle( 'admin redirects post' ),
 		} );
 	} );
 
@@ -74,6 +66,26 @@ test.describe( 'admin: redirects (default state)', () => {
 		);
 	} );
 
+	test( 'editing a post, the category and tag screens and Available Tools redirect to the dashboard', async ( {
+		request,
+		requestUtils,
+	} ) => {
+		const category = await content.seedTerm( requestUtils, {
+			taxonomy: 'category',
+			name: uniqueTitle( 'admin redirects category' ),
+		} );
+
+		for ( const url of [
+			postPhp( seededPost.id ),
+			editTagsPhp( 'category' ),
+			editTagsPhp( 'post_tag' ),
+			termPhp( 'category', category.termId ),
+			adminUrl( 'tools.php' ),
+		] ) {
+			await expectRedirect( request, url, dashboardTarget, 301 );
+		}
+	} );
+
 	test( 'the pages list is not redirected', async ( { request } ) => {
 		await expectStatus( request, editPhp( 'page' ), 200 );
 	} );
@@ -85,61 +97,14 @@ test.describe( 'admin: redirects (default state)', () => {
 		await expectStatus( request, adminUrl( 'options-discussion.php' ), 200 );
 	} );
 
-	test( 'regression guard: term.php redirects to the dashboard', async ( { request } ) => {
-		await expectRedirect(
-			request,
-			termPhp( 'category', categoryTerm.termId ),
-			dashboardTarget
-		);
-	} );
-
-	test( 'regression guard: tools.php redirects to the dashboard', async ( { request } ) => {
-		await expectRedirect( request, adminUrl( 'tools.php' ), dashboardTarget );
-	} );
-
-	test( 'regression guard control: a third-party tools.php subpage is not redirected by the plugin', async ( {
-		request,
-	} ) => {
-		// WordPress itself sends a 302 for an unknown tools page, so a status check
-		// alone isn't enough.
-		const response = await request.get(
-			adminUrl( 'tools.php?page=some-plugin-page' ),
-			{ maxRedirects: 0 }
-		);
-		const status = response.status();
-		const location = response.headers()[ 'location' ] ?? null;
-		const isPluginDashboardRedirect = 301 === status && location === dashboardTarget;
-
-		expect(
-			isPluginDashboardRedirect,
-			'Expected tools.php?page=some-plugin-page NOT to be redirected by the ' +
-				`plugin to the dashboard, but got status ${ status } with ` +
-				`Location: ${ location ?? '(none)' }`
-		).toBe( false );
-	} );
-
-	test( 'regression guard: editing a post redirects to the dashboard, not bare /wp-admin/', async ( {
-		request,
-	} ) => {
-		await expectRedirect( request, postPhp( seededPost.id ), dashboardTarget );
-	} );
-
-	test( 'regression guard control: editing a page is still not redirected', async ( {
+	test( 'editing a page is not redirected', async ( {
 		request,
 	} ) => {
 		await expectStatus( request, postPhp( seededPage.id ), 200 );
 	} );
 
-	test( 'regression guard: a category edit-tags.php screen redirects to the dashboard, not bare /wp-admin/', async ( {
-		request,
-	} ) => {
-		await expectRedirect( request, editTagsPhp( 'category' ), dashboardTarget );
-	} );
-
-	test( 'regression guard: a post_tag edit-tags.php screen redirects to the dashboard, not bare /wp-admin/', async ( {
-		request,
-	} ) => {
-		await expectRedirect( request, editTagsPhp( 'post_tag' ), dashboardTarget );
+	test( "another plugin's page under Tools is not redirected", async ( { request } ) => {
+		await expectStatus( request, adminUrl( 'tools.php?page=dwpb-test-tools' ), 200 );
 	} );
 
 	test( 'link categories stay editable', async ( { request, requestUtils } ) => {
@@ -153,11 +118,7 @@ test.describe( 'admin: redirects (default state)', () => {
 
 		try {
 			await expectStatus( request, editTagsPhp( 'link_category' ), 200 );
-			await expectStatus(
-				request,
-				termPhp( 'link_category', linkCategory.termId ),
-				200
-			);
+			await expectStatus( request, termPhp( 'link_category', linkCategory.termId ), 200 );
 		} finally {
 			await wpCliOk( [ 'option', 'update', 'link_manager_enabled', '0' ] );
 		}

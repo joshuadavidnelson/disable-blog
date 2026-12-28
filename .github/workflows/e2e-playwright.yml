@@ -1,10 +1,8 @@
 name: "E2E Tests"
 
 on:
-  pull_request:
-    branches:
-    - stable
-    - develop
+  # On every pull request, because no other check shows that wp-env still starts.
+  pull_request: null
   workflow_dispatch: null
 
 permissions:
@@ -25,9 +23,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        # The PHP version of the local environment.
-        - wp: "latest"
-          php: "8.3"
         - wp: "latest"
           php: "8.4"
         # The oldest supported versions.
@@ -64,7 +59,7 @@ jobs:
 
     - name: "Cache the Playwright browser"
       id: "playwright-cache"
-      uses: "actions/cache@v4"
+      uses: "actions/cache@v6"
       with:
         path: "~/.cache/ms-playwright"
         key: "playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}"
@@ -83,49 +78,69 @@ jobs:
         DWPB_WP_VERSION: "${{ matrix.wp }}"
       run: |
         npm run test:e2e:core-version -- "${DWPB_WP_VERSION}"
-        cat .wp-env.override.json || echo "No override written: latest stable."
+        cat .wp-env.test.override.json || echo "No override written: latest stable."
 
-    - name: "Start wp-env"
+    - name: "Start the test site"
       id: wp-env
       timeout-minutes: 30
-      run: "npm run env:start"
+      run: "npm run env:test -- start"
 
     - name: "Report the environment under test"
       run: |
-        npx wp-env run tests-cli -- wp core version
-        npx wp-env run tests-cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
+        npx wp-env --config=.wp-env.test.json run cli -- wp core version
+        npx wp-env --config=.wp-env.test.json run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
 
     - name: "Browser suite"
       run: "npm run test:e2e"
 
     # A PHP notice or deprecation usually breaks no assertion, so the log is
-    # checked after every run.
+    # checked after every run. An empty file means the site couldn't be reached.
     - name: "Collect the WordPress debug log"
-      if: always()
-      continue-on-error: true
+      id: "debug-log"
+      if: "${{ !cancelled() && steps.wp-env.outcome == 'success' }}"
       run: |
         mkdir -p artifacts
-        npx wp-env run tests-cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log 2>/dev/null || true
-
-    - name: "Check the debug log for PHP diagnostics"
-      if: always()
-      run: |
-        test -s artifacts/debug.log || exit 0
-
-        if grep -qE "PHP (Warning|Deprecated|Notice)" artifacts/debug.log; then
-          echo "::warning title=PHP diagnostics::WP ${{ matrix.wp }} / PHP ${{ matrix.php }} logged PHP diagnostics; see the debug.log artifact."
-          grep -E "PHP (Warning|Deprecated|Notice)" artifacts/debug.log | sort -u | head -40
-        fi
-
-        if grep -q "PHP Fatal error" artifacts/debug.log; then
-          echo "::error title=PHP fatal::A PHP fatal error was logged during the run."
-          grep "PHP Fatal error" artifacts/debug.log | sort -u | head -20
+        # Not `wp config is-true`: the WP-CLI in the PHP 7.4 container is too old for it.
+        if ! npx wp-env --config=.wp-env.test.json run cli -- wp eval 'exit( WP_DEBUG && WP_DEBUG_LOG ? 0 : 1 );'; then
+          echo "::error title=Debug log::WP_DEBUG_LOG isn't enabled on the test site."
           exit 1
         fi
+        npx wp-env --config=.wp-env.test.json run cli -- sh -c 'if [ -f /var/www/html/wp-content/debug.log ]; then cat /var/www/html/wp-content/debug.log; else echo "WordPress wrote no debug log."; fi' > artifacts/debug.log
+        test -s artifacts/debug.log
+        echo "Lines collected: $(wc -l < artifacts/debug.log)"
+
+    # Notices from WordPress itself, such as the ones 5.9 logs, don't fail the job.
+    - name: "Check the debug log for PHP diagnostics"
+      if: "${{ !cancelled() && steps.debug-log.outcome == 'success' }}"
+      run: |
+        grep -E "PHP (Warning|Deprecated|Notice)" artifacts/debug.log | sed -E 's/^\[[^]]*\] //' | sort | uniq -c | head -40 || true
+
+        PLUGIN_ERRORS="$(grep -E "PHP (Warning|Deprecated|Notice).*/plugins/disable-blog/" artifacts/debug.log || true)"
+        FATAL_ERRORS="$(grep -E "PHP (Fatal|Parse) error" artifacts/debug.log || true)"
+
+        # A logged query can span several lines, so each entry is joined first.
+        DB_ERRORS="$(awk '/^\[/ { print entry; entry = "" } { entry = entry " " $0 } END { print entry }' artifacts/debug.log | grep "WordPress database error.*Disable_Blog" || true)"
+
+        if [ -n "${PLUGIN_ERRORS}" ]; then
+          echo "::error title=PHP diagnostics::The plugin logged PHP warnings, notices or deprecations."
+          echo "${PLUGIN_ERRORS}" | head -40
+        fi
+
+        if [ -n "${FATAL_ERRORS}" ]; then
+          echo "::error title=PHP fatal::A PHP fatal error was logged during the run."
+          echo "${FATAL_ERRORS}" | head -20
+        fi
+
+        if [ -n "${DB_ERRORS}" ]; then
+          echo "::error title=Database errors::The plugin logged database errors."
+          echo "${DB_ERRORS}" | head -20
+        fi
+
+        test -z "${PLUGIN_ERRORS}${FATAL_ERRORS}${DB_ERRORS}"
 
     - name: "Upload artifacts"
       if: always()
-      uses: "actions/upload-artifact@v4"
+      uses: "actions/upload-artifact@v7"
       with:
         name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
         path: "artifacts/"
