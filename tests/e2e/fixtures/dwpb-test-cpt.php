@@ -1,8 +1,8 @@
 <?php
 /**
- * Registers a second post type that uses categories and tags, which switches on
- * the parts of the plugin that depend on one. Call `flushRewrites()` after
- * switching it on or off.
+ * Registers a second post type that uses some of the post features, which
+ * switches on the parts of the plugin that depend on one. Call
+ * `flushRewrites()` after switching it on or off.
  *
  * @package Disable_Blog\TestFixtures
  */
@@ -26,7 +26,18 @@ function dwpb_test_cpt_register_settings() {
 			'type'         => 'boolean',
 			'default'      => false,
 			'show_in_rest' => true,
-			'description'  => 'E2E fixture: register a public "news" post type using category + post_tag.',
+			'description'  => 'E2E fixture: register a public "news" post type.',
+		)
+	);
+
+	register_setting(
+		'options',
+		'dwpb_test_cpt_features',
+		array(
+			'type'         => 'string',
+			'default'      => 'category,post_tag,comments',
+			'show_in_rest' => true,
+			'description'  => 'E2E fixture: the post features the "news" post type uses.',
 		)
 	);
 }
@@ -41,6 +52,8 @@ function dwpb_test_cpt_register_post_type() {
 		return;
 	}
 
+	$features = explode( ',', get_option( 'dwpb_test_cpt_features', 'category,post_tag,comments' ) );
+
 	register_post_type(
 		'news',
 		array(
@@ -51,8 +64,8 @@ function dwpb_test_cpt_register_post_type() {
 			'public'       => true,
 			'show_in_rest' => true,
 			'has_archive'  => true,
-			'taxonomies'   => array( 'category', 'post_tag' ),
-			'supports'     => array( 'title', 'editor', 'author', 'comments' ),
+			'taxonomies'   => array_intersect( array( 'category', 'post_tag' ), $features ),
+			'supports'     => array_merge( array( 'title', 'editor', 'author' ), array_intersect( array( 'comments' ), $features ) ),
 			'rewrite'      => array( 'slug' => 'news' ),
 		)
 	);

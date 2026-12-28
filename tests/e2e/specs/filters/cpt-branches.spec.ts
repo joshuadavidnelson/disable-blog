@@ -1,13 +1,16 @@
+/**
+ * What another post type keeps is checked in post-type-features.spec.ts. This
+ * spec checks that posts don't show up there.
+ */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { siteConfig, uniqueTitle, flushRewrites } from '../../config/seed';
+import { siteConfig, uniqueTitle, flushRewrites, postState } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
-import { adminUrl, termRowLocator } from '../../config/admin';
+import { termRowLocator } from '../../config/admin';
 import { expectStatus } from '../../config/redirects';
 import { setFixtures, resetFixtures, FIXTURE_TOGGLES } from '../../config/fixtures';
-import { ADMIN_USERNAME, ADMIN_PASSWORD, callXmlRpc } from '../../config/xmlrpc';
 
 test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 	let newsItem: SeededPost;
@@ -27,6 +30,7 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		newsItem = await content.seedPost( requestUtils, {
 			title: uniqueTitle( 'cpt news item' ),
 			postType: 'news',
+			commentStatus: 'open',
 		} );
 
 		categoryTerm = await content.seedTerm( requestUtils, {
@@ -73,10 +77,6 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		expect( body ).toContain( newsItem.title );
 	} );
 
-	test( 'category archives stop redirecting', async ( { request } ) => {
-		await expectStatus( request, categoryTerm.link, 200 );
-	} );
-
 	test( 'category archives list CPT content but not posts', async ( { request } ) => {
 		const response = await request.get( categoryTerm.link );
 		const body = await response.text();
@@ -85,34 +85,12 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		expect( body ).not.toContain( otherPost.title );
 	} );
 
-	test( 'tag archives stop redirecting and exclude posts', async ( { request } ) => {
+	test( 'tag archives list CPT content but not posts', async ( { request } ) => {
 		const response = await expectStatus( request, tagTerm.link, 200 );
 		const body = await response.text();
 
 		expect( body ).toContain( newsItem.title );
 		expect( body ).not.toContain( otherPost.title );
-	} );
-
-	test( 'the categories REST route returns', async ( { request } ) => {
-		await expectStatus( request, '/wp-json/wp/v2/categories', 200 );
-	} );
-
-	test( 'the tags REST route returns', async ( { request } ) => {
-		await expectStatus( request, '/wp-json/wp/v2/tags', 200 );
-	} );
-
-	test( 'the Categories admin menu returns', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
-
-		// Hidden until its parent menu is open.
-		await expect(
-			page.locator( '#adminmenu a[href*="edit-tags.php?taxonomy=category"]' )
-		).toHaveCount( 1 );
-		await expect( page.locator( '#adminmenu' ) ).toBeVisible();
-	} );
-
-	test( 'edit-tags.php stops redirecting', async ( { request } ) => {
-		await expectStatus( request, adminUrl( 'edit-tags.php?taxonomy=category' ), 200 );
 	} );
 
 	test( "edit-tags.php's Count column is scoped to the current screen's post type", async ( {
@@ -136,22 +114,23 @@ test.describe( 'filters: CPT branches (dwpb_test_cpt_enabled)', () => {
 		}
 	} );
 
-	test( 'the sitemap index gains CPT and taxonomy sitemaps', async ( { request } ) => {
+	test( 'the sitemap index lists the CPT', async ( { request } ) => {
 		const response = await request.get( '/wp-sitemap.xml' );
 		const body = await response.text();
 
 		expect( body ).toContain( 'wp-sitemap-posts-news-1.xml' );
-		expect( body ).toContain( 'wp-sitemap-taxonomies-category-1.xml' );
 	} );
 
-	test( 'XML-RPC taxonomy methods are restored', async ( { request } ) => {
-		const body = await callXmlRpc( request, 'metaWeblog.getCategories', [
-			0,
-			ADMIN_USERNAME,
-			ADMIN_PASSWORD,
-		] );
+	test( 'comments stay open and the comment feed renders', async ( { request, requestUtils } ) => {
+		const state = await postState( requestUtils, newsItem.id );
 
-		expect( body ).not.toContain( '<name>faultCode</name>' );
-		expect( body ).not.toContain( '-32601' );
+		expect( state.commentsOpen ).toBe( true );
+		await expectStatus( request, `${ newsItem.permalink }feed/`, 200 );
+	} );
+
+	test( 'the archive feed renders', async ( { request } ) => {
+		const response = await expectStatus( request, '/news/feed/', 200 );
+
+		expect( await response.text() ).toContain( newsItem.title );
 	} );
 } );
