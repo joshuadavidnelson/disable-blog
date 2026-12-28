@@ -3,12 +3,12 @@
 ## 0.5.7
 
 - Tested up to WordPress 7.2
-- Turn off the `show_in_abilities` and `randomable` post type arguments for posts. On WordPress 7.2 this keeps posts out of the `core/content-query` ability and stops random content redirects (`/random/`) from revealing post addresses.
+- Posts opt out of the `show_in_abilities` and `randomable` post type arguments added in WordPress 7.2.
 - Turn off WordPress 7.2's random content redirects, and remove the "Random base" field from Settings > Permalinks, when no post type supports them.
-- Rebuild the rewrite rules after the plugin is updated.
+- Rebuild the rewrite rules when the plugin is updated, activated, or deactivated.
 - Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
 - Fix a JavaScript error on the Dashboard when no post type supports comments.
-- Update development dependencies (npm) to resolve security advisories
+- Update development dependencies.
 
 ## 0.5.6
 

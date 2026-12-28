@@ -7,18 +7,6 @@
 		if ( typeof dwpb.page !== 'undefined' ) {
 			switch( dwpb.page ) {
 
-				case 'index': // Dashboard.
-
-					// if we don't support comments, the dashboard welcome panel shouldn't show the comment toggle.
-					if ( typeof dwpb.commentsSupported !== 'undefined' && ! dwpb.commentsSupported ) {
-						var welcomeComments = document.querySelector('.welcome-icon.welcome-comments');
-						if ( welcomeComments ) {
-							welcomeComments.parentNode.classList.add("hidden");
-						}
-					}
-
-					break;
-
 				case 'options-writing':
 
 					document.querySelector("label[for='default_post_format']").parentNode.parentNode.classList.add("hidden");

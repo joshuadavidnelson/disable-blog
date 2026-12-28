@@ -108,6 +108,9 @@ class Disable_Blog {
 			// WordPress rebuilds its rewrite rules when this option is missing.
 			delete_option( 'rewrite_rules' );
 
+			// Cached comment counts may predate the current counting rules.
+			wp_cache_delete( 'comments-0', 'counts' );
+
 			// Save current version.
 			update_option( 'dwpb_version', DWPB_VERSION, false );
 		}

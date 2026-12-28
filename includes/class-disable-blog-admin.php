@@ -110,8 +110,8 @@ class Disable_Blog_Admin {
 				'show_in_nav_menus',
 				'show_in_menu',
 				'show_in_rest',
-				'show_in_abilities', // WP 7.2, the core/content-query ability.
-				'randomable', // WP 7.2, random content redirects.
+				'show_in_abilities', // Added in WP 7.2.
+				'randomable', // Added in WP 7.2.
 			);
 
 			foreach ( $arguments_to_remove as $arg ) {
