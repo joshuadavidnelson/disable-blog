@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
+	majorFromEnv,
 	resolveLatest,
 	STABLE_CHECK_URL,
 	updateFiles,
 	verifyFiles,
-	versionsFromEnv,
-	writeOutputs,
+	writeOutput,
 	type Fetch,
 } from './steps.ts';
 
@@ -24,14 +24,14 @@ function stubFetch( body: string, status = 200 ): Fetch & { urls: string[] } {
 }
 
 describe( 'resolveLatest', () => {
-	it( 'resolves a three-part release from the stable-check API', async () => {
+	it( 'resolves a minor release from the stable-check API to its major one', async () => {
 		const fetchStub = stubFetch( '{"7.1.4":"insecure","7.1.5":"latest"}' );
-		assert.deepEqual( await resolveLatest( fetchStub ), { full: '7.1.5', minor: '7.1' } );
+		assert.equal( await resolveLatest( fetchStub ), '7.1' );
 		assert.deepEqual( fetchStub.urls, [ STABLE_CHECK_URL ] );
 	} );
 
-	it( 'resolves a two-part release', async () => {
-		assert.deepEqual( await resolveLatest( stubFetch( '{"7.1.5":"outdated","7.2":"latest"}' ) ), { full: '7.2', minor: '7.2' } );
+	it( 'resolves a major release', async () => {
+		assert.equal( await resolveLatest( stubFetch( '{"7.1.5":"outdated","7.2":"latest"}' ) ), '7.2' );
 	} );
 
 	it( 'rejects a response with no latest release', async () => {
@@ -60,15 +60,14 @@ describe( 'resolveLatest', () => {
 	} );
 } );
 
-describe( 'versionsFromEnv', () => {
-	it( 'reads FULL and MINOR', () => {
-		assert.deepEqual( versionsFromEnv( { FULL: '7.1.5', MINOR: '7.1' } ), { full: '7.1.5', minor: '7.1' } );
+describe( 'majorFromEnv', () => {
+	it( 'reads MAJOR', () => {
+		assert.equal( majorFromEnv( { MAJOR: '7.2' } ), '7.2' );
 	} );
 
-	it( 'rejects a missing or mismatched pair', () => {
-		assert.throws( () => versionsFromEnv( {} ), /Unusable version/ );
-		assert.throws( () => versionsFromEnv( { FULL: '7.1.5' } ), /MINOR '' is not the minor release of 7.1.5/ );
-		assert.throws( () => versionsFromEnv( { FULL: '7.1.5', MINOR: '7.1.5' } ), /not the minor release/ );
+	it( 'rejects a missing or minor version', () => {
+		assert.throws( () => majorFromEnv( {} ), /Unusable version/ );
+		assert.throws( () => majorFromEnv( { MAJOR: '7.1.5' } ), /MAJOR '7.1.5' is not a major release/ );
 	} );
 } );
 
@@ -85,25 +84,30 @@ describe( 'files on disk', () => {
 		await rm( dir, { recursive: true, force: true } );
 	} );
 
-	it( 'writes the outputs the pull request step reads', async () => {
+	it( 'writes the output the pull request step reads', async () => {
 		const output = join( dir, 'output' );
 		await writeFile( output, 'earlier=1\n' );
-		await writeOutputs( output, { full: '7.2', minor: '7.2' } );
-		assert.equal( await readFile( output, 'utf8' ), 'earlier=1\nfull=7.2\nminor=7.2\n' );
+		await writeOutput( output, '7.2' );
+		assert.equal( await readFile( output, 'utf8' ), 'earlier=1\nmajor=7.2\n' );
 	} );
 
 	it( 'updates both files, then verifies them', async () => {
-		const versions = { full: '7.2.1', minor: '7.2' };
-		await updateFiles( dir, versions );
+		await updateFiles( dir, '7.2' );
 		assert.equal( await readFile( join( dir, 'readme.txt' ), 'utf8' ), '=== Disable Blog ===\nTested up to: 7.2\n' );
-		assert.equal( await readFile( join( dir, 'README.md' ), 'utf8' ), '**Tested up to WordPress:** 7.2.1  \n' );
-		await verifyFiles( dir, versions );
+		assert.equal( await readFile( join( dir, 'README.md' ), 'utf8' ), '**Tested up to WordPress:** 7.2  \n' );
+		await verifyFiles( dir, '7.2' );
+	} );
+
+	it( 'changes neither file for a minor release', async () => {
+		await updateFiles( dir, '7.1' );
+		assert.equal( await readFile( join( dir, 'readme.txt' ), 'utf8' ), '=== Disable Blog ===\nTested up to: 7.1\n' );
+		assert.equal( await readFile( join( dir, 'README.md' ), 'utf8' ), '**Tested up to WordPress:** 7.1.4  \n' );
+		await verifyFiles( dir, '7.1' );
 	} );
 
 	it( 'fails verification when a readme line no longer matches', async () => {
 		await writeFile( join( dir, 'readme.txt' ), 'Tested Up To: 7.1\n' );
-		const versions = { full: '7.2', minor: '7.2' };
-		await updateFiles( dir, versions );
-		await assert.rejects( verifyFiles( dir, versions ), { message: "readme.txt does not state 'Tested up to: 7.2'" } );
+		await updateFiles( dir, '7.2' );
+		await assert.rejects( verifyFiles( dir, '7.2' ), { message: "readme.txt does not state 'Tested up to: 7.2'" } );
 	} );
 } );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { assertVersion, isVersion, latestFromStableCheck, minorOf } from './version.ts';
+import { assertVersion, isVersion, latestFromStableCheck, majorOf } from './version.ts';
 
 describe( 'latestFromStableCheck', () => {
 	it( 'returns the release marked latest', () => {
@@ -48,12 +48,12 @@ describe( 'isVersion and assertVersion', () => {
 	} );
 } );
 
-describe( 'minorOf', () => {
+describe( 'majorOf', () => {
 	it( 'drops the patch number from a three-part release', () => {
-		assert.equal( minorOf( '7.1.5' ), '7.1' );
+		assert.equal( majorOf( '7.1.5' ), '7.1' );
 	} );
 
 	it( 'leaves a two-part release unchanged', () => {
-		assert.equal( minorOf( '7.2' ), '7.2' );
+		assert.equal( majorOf( '7.2' ), '7.2' );
 	} );
 } );

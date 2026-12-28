@@ -28,6 +28,7 @@ export function assertVersion( value: string ): string {
 	return value;
 }
 
-export function minorOf( full: string ): string {
-	return full.split( '.' ).slice( 0, 2 ).join( '.' );
+/** The major release a version belongs to, such as 7.2 for 7.2.1. */
+export function majorOf( version: string ): string {
+	return version.split( '.' ).slice( 0, 2 ).join( '.' );
 }

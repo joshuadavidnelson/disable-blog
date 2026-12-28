@@ -20,11 +20,11 @@ const README_MD = `# Disable Blog
 `;
 
 describe( 'rewriteReadmeTxt', () => {
-	it( 'sets the header to a new minor release and leaves the changelog alone', () => {
+	it( 'sets the header to a new major release and leaves the changelog alone', () => {
 		assert.equal( rewriteReadmeTxt( README_TXT, '7.2' ), README_TXT.replace( 'Tested up to: 7.1', 'Tested up to: 7.2' ) );
 	} );
 
-	it( 'replaces a three-part header with the minor release', () => {
+	it( 'replaces a three-part header with the major release', () => {
 		const text = 'Tested up to: 7.1.4\n';
 		assert.equal( rewriteReadmeTxt( text, '7.1' ), 'Tested up to: 7.1\n' );
 	} );
@@ -65,34 +65,35 @@ describe( 'rewriteReadmeTxt', () => {
 } );
 
 describe( 'rewriteReadmeMd', () => {
-	it( 'sets a three-part release and keeps the Markdown line break', () => {
-		const rewritten = rewriteReadmeMd( README_MD, '7.1.5' );
-		assert.equal( rewritten, README_MD.replace( '7.1.4  ', '7.1.5  ' ) );
-		assert.doesNotThrow( () => verifyReadmeMd( rewritten, '7.1.5' ) );
-	} );
-
-	it( 'sets a two-part release', () => {
+	it( 'sets a new major release and keeps the Markdown line break', () => {
 		const rewritten = rewriteReadmeMd( README_MD, '7.2' );
-		assert.ok( rewritten.includes( '**Tested up to WordPress:** 7.2  \n' ) );
+		assert.equal( rewritten, README_MD.replace( '7.1.4  ', '7.2  ' ) );
 		assert.doesNotThrow( () => verifyReadmeMd( rewritten, '7.2' ) );
 	} );
 
-	it( 'replaces a two-part release', () => {
-		assert.equal( rewriteReadmeMd( '**Tested up to WordPress:** 7.2\n', '7.2.1' ), '**Tested up to WordPress:** 7.2.1\n' );
+	it( 'keeps a minor version of the same release, and it verifies', () => {
+		assert.equal( rewriteReadmeMd( README_MD, '7.1' ), README_MD );
+		assert.doesNotThrow( () => verifyReadmeMd( README_MD, '7.1' ) );
+	} );
+
+	it( 'does not take 7.2 for 7.20', () => {
+		const text = '**Tested up to WordPress:** 7.20\n';
+		assert.throws( () => verifyReadmeMd( text, '7.2' ) );
+		assert.equal( rewriteReadmeMd( text, '7.2' ), '**Tested up to WordPress:** 7.2\n' );
 	} );
 
 	it( 'keeps CRLF line endings', () => {
 		const text = README_MD.replaceAll( '\n', '\r\n' );
-		assert.equal( rewriteReadmeMd( text, '7.1.5' ), text.replace( '7.1.4', '7.1.5' ) );
+		assert.equal( rewriteReadmeMd( text, '7.2' ), text.replace( '7.1.4', '7.2' ) );
 	} );
 
 	it( 'leaves a line in another format untouched, and verification fails', () => {
 		const text = '**Tested up to:** 7.1.4\n';
-		const rewritten = rewriteReadmeMd( text, '7.1.5' );
+		const rewritten = rewriteReadmeMd( text, '7.2' );
 		assert.equal( rewritten, text );
 		assert.throws(
-			() => verifyReadmeMd( rewritten, '7.1.5' ),
-			{ message: "README.md does not state 'Tested up to WordPress: 7.1.5'" },
+			() => verifyReadmeMd( rewritten, '7.2' ),
+			{ message: "README.md does not state 'Tested up to WordPress: 7.2'" },
 		);
 	} );
 } );
