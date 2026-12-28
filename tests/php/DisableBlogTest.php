@@ -151,6 +151,8 @@ class DisableBlogTest extends TestCase {
 			array( 'views_edit-comments', $admin, 'filter_admin_table_comment_count', 20, 1 ),
 			array( 'wp_count_comments', $admin, 'filter_wp_count_comments', 10, 2 ),
 			array( 'comments_array', $admin, 'filter_existing_comments', 20, 2 ),
+			array( 'request', $public, 'ignore_author_parameter', 10, 1 ),
+			array( 'option_page_on_front', $public, 'ignore_post_as_front_page', 10, 1 ),
 			array( 'wp_headers', $public, 'filter_wp_headers', 10, 1 ),
 			array( 'feed_links_show_posts_feed', $public, 'feed_links_show_posts_feed', 10, 1 ),
 			array( 'feed_links_show_comments_feed', $public, 'feed_links_show_comments_feed', 10, 1 ),
@@ -162,7 +164,7 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 48, array_merge( $actions, $filters ) );
+		$this->assertCount( 50, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {

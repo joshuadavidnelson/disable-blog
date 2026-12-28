@@ -5,11 +5,23 @@
 
 class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 
+	/**
+	 * Set to false for the part of a request before all post types are registered.
+	 *
+	 * @var bool
+	 */
+	protected $wp_loaded = true;
+
 	protected function set_up() {
 		parent::set_up();
 
 		WP_Mock::setUp();
 
+		WP_Mock::userFunction( 'did_action' )->with( 'wp_loaded' )->andReturnUsing(
+			function () {
+				return (int) $this->wp_loaded;
+			}
+		);
 		WP_Mock::userFunction(
 			'__',
 			array(

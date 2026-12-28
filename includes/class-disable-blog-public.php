@@ -45,6 +45,15 @@ class Disable_Blog_Public {
 	private $functions;
 
 	/**
+	 * Whether the request is an author archive in the plain permalink format.
+	 *
+	 * @since  0.5.7
+	 * @access private
+	 * @var    bool
+	 */
+	private $is_plain_author_request = false;
+
+	/**
 	 * Initialize the class and set its properties.
 	 *
 	 * @since 0.2.0
@@ -84,6 +93,9 @@ class Disable_Blog_Public {
 		$homepage_url = get_permalink( $page_id );
 		$redirect_url = false;
 
+		// Without the author parameter the main query is the homepage or another archive.
+		$is_plain_author = $this->is_plain_author_request && ( is_front_page() || ! is_singular() );
+
 		// The public pages to potentially be redirected.
 		global $post;
 		$public_redirects = array(
@@ -92,7 +104,7 @@ class Disable_Blog_Public {
 			'category_archive' => ( is_category() && ! dwpb_post_types_with_tax( 'category' ) ),
 			'blog_page'        => is_home(),
 			'date_archive'     => is_date(),
-			'author_archive'   => ( is_author() && true === $this->functions->disable_author_archives() ),
+			'author_archive'   => ( ( is_author() || $is_plain_author ) && true === $this->functions->disable_author_archives() ),
 		);
 
 		// cycle through each public page, checking if we need to redirect.
@@ -146,6 +158,46 @@ class Disable_Blog_Public {
 
 			$this->functions->redirect( $redirect_url );
 		}
+	}
+
+	/**
+	 * Ignore the `author` query parameter when author archives are disabled.
+	 *
+	 * With plain permalinks the parameter is the author archive address, so the request
+	 * is noted here and redirected in redirect_public_pages().
+	 *
+	 * @since 0.5.7
+	 * @param array $query_vars the requested query variables.
+	 * @return array
+	 */
+	public function ignore_author_parameter( $query_vars ) {
+
+		// The admin list tables use the same parameter to filter by author.
+		if ( ! is_admin() && isset( $query_vars['author'] ) && $this->functions->disable_author_archives() ) {
+			$this->is_plain_author_request = ! empty( $query_vars['author'] ) && ! get_option( 'permalink_structure' );
+			unset( $query_vars['author'] );
+		}
+
+		return $query_vars;
+	}
+
+	/**
+	 * Ignore the homepage setting when it points to a post, or to nothing.
+	 *
+	 * Posts aren't public while the plugin is active, so the homepage would return a
+	 * 404, as it would for an ID that doesn't exist.
+	 *
+	 * @since 0.5.7
+	 * @param mixed $page_id the page_on_front option.
+	 * @return mixed
+	 */
+	public function ignore_post_as_front_page( $page_id ) {
+
+		if ( $page_id && in_array( get_post_type( (int) $page_id ), array( 'post', false ), true ) ) {
+			return 0;
+		}
+
+		return $page_id;
 	}
 
 	/**

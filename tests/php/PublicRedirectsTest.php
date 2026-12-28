@@ -7,6 +7,8 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
  * @covers Disable_Blog_Public::redirect_public_pages
+ * @covers Disable_Blog_Public::ignore_author_parameter
+ * @covers Disable_Blog_Public::ignore_post_as_front_page
  * @covers Disable_Blog_Public::modify_query
  * @covers Disable_Blog_Public::set_post_types_in_query
  */
@@ -161,6 +163,88 @@ class PublicRedirectsTest extends TestCase {
 		}
 
 		$this->assertSame( array(), $this->redirected_to() );
+	}
+
+	/**
+	 * Each row: the permalink structure, whether author archives are disabled, whether
+	 * this is an admin request, and the expected query variables.
+	 */
+	public function data_author_parameter() {
+		return array(
+			'pretty permalinks'       => array( '/%postname%/', true, false, array() ),
+			'plain permalinks'        => array( '', true, false, array() ),
+			'author archives enabled' => array( '/%postname%/', false, false, array( 'author' => '1' ) ),
+			'admin list table'        => array( '/%postname%/', true, true, array( 'author' => '1' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_author_parameter
+	 */
+	public function test_ignore_author_parameter( $permalinks, $disabled, $is_admin, $expected ) {
+		WP_Mock::userFunction( 'is_admin' )->andReturn( $is_admin );
+		WP_Mock::userFunction( 'get_option' )->with( 'permalink_structure' )->andReturn( $permalinks );
+		$functions                                 = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_author_archives_return = $disabled;
+		$public                                    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.7' ), $functions );
+
+		$this->assertSame( $expected, $public->ignore_author_parameter( array( 'author' => '1' ) ) );
+		$this->assertSame( array( 'p' => '1' ), $public->ignore_author_parameter( array( 'p' => '1' ) ) );
+	}
+
+	/**
+	 * Each row: the permalink structure, whether the main query is the homepage, whether
+	 * it is a single page, and whether the request redirects.
+	 */
+	public function data_author_parameter_redirects() {
+		return array(
+			'plain permalinks, homepage'  => array( '', true, true, true ),
+			'plain permalinks, archive'   => array( '', false, false, true ),
+			'plain permalinks, page'      => array( '', false, true, false ),
+			'pretty permalinks, homepage' => array( '/%postname%/', true, true, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_author_parameter_redirects
+	 */
+	public function test_author_parameter_redirects_on_plain_permalinks( $permalinks, $is_front_page, $is_singular, $redirects ) {
+		WP_Mock::userFunction( 'get_option' )->with( 'permalink_structure' )->andReturn( $permalinks );
+		WP_Mock::userFunction( 'is_front_page' )->andReturn( $is_front_page );
+		WP_Mock::userFunction( 'is_singular' )->withNoArgs()->andReturn( $is_singular );
+		$this->stub_guards_pass();
+		$this->stub_redirect_conditions();
+		WP_Mock::onFilter( 'dwpb_redirect_author_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
+		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
+
+		$functions                                 = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_author_archives_return = true;
+		$public                                    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.7' ), $functions );
+		$public->ignore_author_parameter( array( 'author' => '1' ) );
+		$public->redirect_public_pages();
+
+		$this->assertSame( $redirects ? array( 'https://example.test/' ) : array(), $functions->redirect_calls );
+	}
+
+	public function data_front_page_setting() {
+		return array(
+			'page'         => array( '5', 'page', '5' ),
+			'custom type'  => array( '5', 'book', '5' ),
+			'post'         => array( '5', 'post', 0 ),
+			'nothing left' => array( '5', false, 0 ),
+			'not set'      => array( '0', false, '0' ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_front_page_setting
+	 */
+	public function test_ignore_post_as_front_page( $page_id, $post_type, $expected ) {
+		WP_Mock::userFunction( 'get_post_type' )->with( 5 )->andReturn( $post_type );
+
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.7' );
+
+		$this->assertSame( $expected, $public->ignore_post_as_front_page( $page_id ) );
 	}
 
 	public function test_redirect_public_pages_only_first_matching_row_wins() {

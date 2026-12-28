@@ -9,6 +9,9 @@
 - Leave editor notes (WordPress 6.9+) and their reactions (WordPress 7.2+) out of the comment counts, as WordPress does.
 - Fix a JavaScript error on the Dashboard when no post type supports comments.
 - Update development dependencies.
+- Fix the homepage returning a 404 when it is set to a post, or to a page that does not exist. The plugin treats it as no homepage and asks for a page. Posts are visible on the homepage until a page is chosen, as on any site without a static homepage.
+- The `author` query parameter is ignored when author archives are disabled.
+- Fix custom post types missing from the list of post types that support comments, which hid their comments from the Comments screen. The list is also no longer kept in persistent object caches.
 
 ## 0.5.6
 

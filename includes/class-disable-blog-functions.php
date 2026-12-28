@@ -29,16 +29,20 @@ class Disable_Blog_Functions {
 		if ( is_admin() ) {
 			$current_url = admin_url( add_query_arg( array(), $wp->request ) );
 		} else {
-			$current_url = home_url( add_query_arg( array(), $wp->request ) );
 
-			// Filter the safe redirect to avoid redirectin non-admin urls to the dashboard
+			// Only the origin of home_url() is used, because REQUEST_URI already holds
+			// the path of a subdirectory install.
+			$home        = wp_parse_url( home_url() );
+			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			$current_url = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' ) . $request_uri;
+
+			// Filter the safe redirect to avoid redirecting non-admin urls to the dashboard
 			// if the fallback is used by the core wp_redirect.
 			add_filter( 'wp_safe_redirect_fallback', array( $this, 'wp_safe_redirect_fallback' ), 9, 1 );
 		}
 
-		// Compare the current url to the redirect url, if they are the same, bail to avoid a loop.
-		// If there is no valid redirect url, then also bail.
-		if ( $redirect_url === $current_url || ! esc_url_raw( $redirect_url ) ) {
+		// Bail if there's no valid redirect url.
+		if ( ! esc_url_raw( $redirect_url ) ) {
 			return;
 		}
 
@@ -53,6 +57,13 @@ class Disable_Blog_Functions {
 		 */
 		if ( apply_filters( 'dwpb_pass_query_string_on_redirect', false ) ) {
 			$redirect_url = $this->parse_query_string( $redirect_url );
+		}
+
+		// Bail to avoid a loop if the urls match. The query string is included, and a
+		// trailing slash on the path or a difference in encoding doesn't count.
+		$trailing_slash = '#/(?=\?|$)#';
+		if ( preg_replace( $trailing_slash, '', urldecode( $redirect_url ) ) === preg_replace( $trailing_slash, '', urldecode( $current_url ) ) ) {
+			return;
 		}
 
 		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) );

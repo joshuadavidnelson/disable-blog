@@ -57,6 +57,19 @@ class HelperFunctionsTest extends TestCase {
 		$this->assertSame( array( 'page' ), $result );
 	}
 
+	public function test_post_types_with_feature_is_not_cached_before_all_post_types_are_registered() {
+		$this->wp_loaded = false;
+
+		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
+		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
+		WP_Mock::userFunction( 'get_post_types' )->once()->with( array(), 'names' )->andReturn( array( 'page' ) );
+		WP_Mock::userFunction( 'post_type_supports' )->with( 'page', 'comments' )->andReturn( true );
+		WP_Mock::userFunction( 'wp_cache_set' )->never();
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )->with( array( 'page' ), array() )->reply( array( 'page' ) );
+
+		$this->assertSame( array( 'page' ), dwpb_post_types_with_feature( 'comments' ) );
+	}
+
 	public function test_post_types_with_feature_cache_hit_returns_cached_value_without_querying() {
 		$feature = 'comments';
 		$cached  = array( 'page', 'book' );
