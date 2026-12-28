@@ -1,7 +1,7 @@
 <?php
 /**
- * Stands in for Disable Comments and WooCommerce, which aren't installed on the
- * test site. Runs at file scope, because the plugin looks for both on
+ * Stands in for Disable Comments, WooCommerce and a plugin with its own sitemap,
+ * none of which are installed on the test site. Runs at file scope, because the plugin looks for both on
  * `plugins_loaded`.
  *
  * @package Disable_Blog\TestFixtures
@@ -67,6 +67,21 @@ function dwpb_test_integrations_register_routes() {
 	);
 }
 add_action( 'rest_api_init', 'dwpb_test_integrations_register_routes' );
+
+/**
+ * Sets no status, so the response shows whether something else did.
+ */
+function dwpb_test_integrations_render_sitemap() {
+
+	if ( 'dwpb' !== get_query_var( 'sitemap' ) ) {
+		return;
+	}
+
+	header( 'Content-Type: application/xml; charset=UTF-8' );
+	echo '<urlset></urlset>';
+	exit;
+}
+add_action( 'template_redirect', 'dwpb_test_integrations_render_sitemap' );
 
 if ( get_option( 'dwpb_test_integrations_disable_comments' ) && ! class_exists( 'Disable_Comments' ) ) {
 	class Disable_Comments {} // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound -- must match the real plugin's class name exactly, that's what class_exists() checks for.

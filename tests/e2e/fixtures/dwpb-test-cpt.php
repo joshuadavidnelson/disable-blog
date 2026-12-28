@@ -1,7 +1,7 @@
 <?php
 /**
  * Registers a second post type that uses categories and tags, which switches on
- * the parts of the plugin that depend on one. Call `flushRewrites()` after
+ * the parts of the plugin that depend on one, and a taxonomy of its own. Call `flushRewrites()` after
  * switching it on or off.
  *
  * @package Disable_Blog\TestFixtures
@@ -57,5 +57,7 @@ function dwpb_test_cpt_register_post_type() {
 			'rewrite'      => array( 'slug' => 'news' ),
 		)
 	);
+
+	register_taxonomy( 'news_topic', 'news', array( 'public' => true ) );
 }
 add_action( 'init', 'dwpb_test_cpt_register_post_type', 10 );
