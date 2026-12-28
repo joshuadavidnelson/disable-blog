@@ -17,7 +17,6 @@
     "env": "wp-env",
     "env:start": "wp-env start",
     "env:stop": "wp-env stop",
-    "test:ci-scripts": "node --test \".github/scripts/**/*.test.ts\"",
     "env:test": "wp-env --config=.wp-env.test.json",
     "env:test:shell": "wp-env --config=.wp-env.test.json run cli /bin/bash",
     "env:test:debuglog": "wp-env --config=.wp-env.test.json run cli tail -f /var/www/html/wp-content/debug.log",
