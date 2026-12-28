@@ -32,4 +32,4 @@ jobs:
 
       # Node 24 runs the TypeScript scripts and tests directly, with no build step.
       - name: "Run the script tests"
-        run: node --test ".github/scripts/**/*.test.ts"
+        run: "npm test --prefix .github/scripts"
