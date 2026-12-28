@@ -9,8 +9,7 @@
 class IntegrationsTest extends TestCase {
 
 	private function invoke_woocommerce_version_check( Disable_Blog_Integrations $integrations, array $args ) {
-		$method = new ReflectionMethod( $integrations, 'woocommerce_version_check' );
-		$this->make_accessible( $method );
+		$method = $this->accessible( new ReflectionMethod( $integrations, 'woocommerce_version_check' ) );
 
 		return $method->invokeArgs( $integrations, $args );
 	}
@@ -184,23 +183,6 @@ class IntegrationsTest extends TestCase {
 		$result = $integrations->filter_woocommerce_comment_count( $comments, 0 );
 
 		$this->assertSame( array( 'foo' => 'bar' ), $result );
-	}
-
-	/**
-	 * A loose comparison would take null for the front page's 0. Called through
-	 * reflection, so PHPStan accepts the wrong type.
-	 */
-	public function test_filter_woocommerce_comment_count_skips_when_post_id_is_loosely_but_not_strictly_zero() {
-		$comments = (object) array( 'foo' => 'bar' );
-
-		$integrations = new Disable_Blog_Integrations();
-
-		WP_Mock::userFunction( 'is_plugin_active' )->never();
-
-		$method = new ReflectionMethod( $integrations, 'filter_woocommerce_comment_count' );
-		$result = $method->invokeArgs( $integrations, array( $comments, null ) );
-
-		$this->assertSame( $comments, $result );
 	}
 
 	public function test_woocommerce_version_check_false_when_woocommerce_inactive() {

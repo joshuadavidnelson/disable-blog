@@ -3,10 +3,6 @@
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
-// it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
-
 /**
  * @covers Disable_Blog_Admin::manage_users_columns
  * @covers Disable_Blog_Admin::manage_users_custom_column
@@ -35,51 +31,31 @@ class AdminUsersTest extends TestCase {
 	}
 
 	private function invoke_user_column_post_types( Disable_Blog_Admin $admin ) {
-		$reflection = new ReflectionMethod( $admin, 'user_column_post_types' );
-		$this->make_accessible( $reflection );
+		$reflection = $this->accessible( new ReflectionMethod( $admin, 'user_column_post_types' ) );
 
 		return $reflection->invoke( $admin );
 	}
 
 	/**
-	 * WP_Mock compares filter arguments as strings, so the real argument is checked
-	 * too.
+	 * @param string $name       The part of the name after the prefix.
+	 * @param bool   $reply      The reply of the current name.
+	 * @param bool   $deprecated The reply of the 'dpwb_' name, the same by default.
 	 */
-	private function stub_strict_filter( $hook, $expected_arg, $return_value ) {
-		WP_Mock::onFilter( $hook )->with( $expected_arg )->reply(
-			new WP_Mock\InvokedFilterValue(
-				function ( $actual_arg ) use ( $expected_arg, $return_value ) {
-					$this->assertSame( $expected_arg, $actual_arg );
-					return $return_value;
-				}
-			)
-		);
-	}
-
-	/**
-	 * Plain with() compares loosely, so it would accept array( 1 ) for array( true
-	 * ).
-	 */
-	private function strict_bool_array( $value ) {
-		return Mockery::on(
-			function ( $actual ) use ( $value ) {
-				$this->assertSame( array( $value ), $actual );
-				return true;
-			}
-		);
+	private function stub_renamed_filter( $name, $reply, $deprecated = null ) {
+		WP_Mock::onFilter( "dwpb_{$name}" )->with( true )->reply( $reply );
+		WP_Mock::userFunction( 'apply_filters_deprecated' )
+			->once()
+			->with( "dpwb_{$name}", array( $reply ), '0.5.7', "dwpb_{$name}" )
+			->andReturn( $deprecated ?? $reply );
 	}
 
 	private function stub_default_user_column_post_types() {
-		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array() );
-		$this->stub_strict_filter( 'dwpb_admin_user_post_types', array( 'page' ), array( 'page' ) );
+		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array() );
+		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )->with( array( 'page' ) )->reply( array( 'page' ) );
 	}
 
 	public function test_manage_users_columns_removes_posts_column_and_adds_page_column_by_default() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -88,11 +64,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		$this->stub_strict_filter( 'dwpb_create_user_page_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		$page_type          = new stdClass();
 		$page_type->labels  = new stdClass();
@@ -111,12 +83,8 @@ class AdminUsersTest extends TestCase {
 		$this->assertSame( 'Pages', $result['page'] );
 	}
 
-	public function test_manage_users_columns_deprecated_disable_alias_can_keep_posts_column() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( false );
+	public function test_manage_users_columns_filters_can_keep_posts_column_and_skip_page_column() {
+		$this->stub_renamed_filter( 'disable_user_post_column', false );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -125,25 +93,16 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		$this->stub_strict_filter( 'dwpb_create_user_page_column', true, false );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( false ), '0.5.7', 'dwpb_create_user_page_column' )
-			->andReturn( false );
+		$this->stub_renamed_filter( 'create_user_page_column', false );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array( 'posts' => 'Posts' ) );
 
-		$this->assertArrayHasKey( 'posts', $result );
-		$this->assertArrayNotHasKey( 'page', $result );
+		$this->assertSame( array( 'posts' => 'Posts' ), $result );
 	}
 
-	public function test_manage_users_columns_deprecated_create_alias_can_disable_page_column() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( true );
+	public function test_manage_users_columns_deprecated_filters_can_keep_posts_column_and_skip_page_column() {
+		$this->stub_renamed_filter( 'disable_user_post_column', true, false );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -152,24 +111,16 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		$this->stub_strict_filter( 'dwpb_create_user_page_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
-			->andReturn( false );
+		$this->stub_renamed_filter( 'create_user_page_column', true, false );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array( 'posts' => 'Posts' ) );
 
-		$this->assertArrayNotHasKey( 'page', $result );
+		$this->assertSame( array( 'posts' => 'Posts' ), $result );
 	}
 
 	public function test_manage_users_columns_skips_column_on_site_users_network_screen() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -178,11 +129,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		$this->stub_strict_filter( 'dwpb_create_user_page_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		$admin  = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$result = $admin->manage_users_columns( array() );
@@ -191,11 +138,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_skips_column_when_post_type_labels_missing() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
@@ -204,11 +147,7 @@ class AdminUsersTest extends TestCase {
 
 		$this->stub_default_user_column_post_types();
 
-		$this->stub_strict_filter( 'dwpb_create_user_page_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_create_user_page_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_create_user_page_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'create_user_page_column', true );
 
 		WP_Mock::userFunction( 'get_post_type_object' )->once()->with( 'page' )->andReturn( new stdClass() );
 
@@ -219,28 +158,20 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_columns_adds_columns_for_additional_author_archive_post_types() {
-		$this->stub_strict_filter( 'dwpb_disable_user_post_column', true, true );
-		WP_Mock::userFunction( 'apply_filters_deprecated' )
-			->once()
-			->with( 'dpwb_disable_user_post_column', $this->strict_bool_array( true ), '0.5.7', 'dwpb_disable_user_post_column' )
-			->andReturn( true );
+		$this->stub_renamed_filter( 'disable_user_post_column', true );
 
 		global $current_screen;
 		$current_screen     = new stdClass();
 		$current_screen->id = 'users';
 		WP_Mock::userFunction( 'get_current_screen' )->once()->andReturn( $current_screen );
 
-		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array( 'book' ) );
+		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array( 'book' ) );
 		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )
 			->with( array( 'page', 'book' ) )
 			->reply( array( 'page', 'book' ) );
 
 		foreach ( array( 'page', 'book' ) as $post_type ) {
-			$this->stub_strict_filter( "dwpb_create_user_{$post_type}_column", true, true );
-			WP_Mock::userFunction( 'apply_filters_deprecated' )
-				->once()
-				->with( "dpwb_create_user_{$post_type}_column", $this->strict_bool_array( true ), '0.5.7', "dwpb_create_user_{$post_type}_column" )
-				->andReturn( true );
+			$this->stub_renamed_filter( "create_user_{$post_type}_column", true );
 
 			$type_obj                 = new stdClass();
 			$type_obj->labels         = new stdClass();
@@ -322,7 +253,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_manage_users_custom_column_skips_when_post_type_labels_missing() {
-		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array( 'book' ) );
+		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array( 'book' ) );
 		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )
 			->with( array( 'page', 'book' ) )
 			->reply( array( 'page', 'book' ) );
@@ -346,7 +277,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_user_column_post_types_merges_author_archive_post_types_with_page() {
-		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array( 'book' ) );
+		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array( 'book' ) );
 		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )
 			->with( array( 'page', 'book' ) )
 			->reply( array( 'page', 'book' ) );
@@ -357,8 +288,8 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_user_column_post_types_filter_can_override_the_whole_list() {
-		$this->stub_strict_filter( 'dwpb_author_archive_post_types', array(), array() );
-		$this->stub_strict_filter( 'dwpb_admin_user_post_types', array( 'page' ), array( 'custom-cpt' ) );
+		WP_Mock::onFilter( 'dwpb_author_archive_post_types' )->with( array() )->reply( array() );
+		WP_Mock::onFilter( 'dwpb_admin_user_post_types' )->with( array( 'page' ) )->reply( array( 'custom-cpt' ) );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
@@ -366,7 +297,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_user_row_actions_removes_view_link_when_author_archives_disabled() {
-		$this->stub_strict_filter( 'dwpb_disable_author_archives', false, true );
+		WP_Mock::onFilter( 'dwpb_disable_author_archives' )->with( false )->reply( true );
 
 		$admin   = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$actions = array( 'view' => '<a>View</a>' );
@@ -375,7 +306,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_user_row_actions_keeps_view_link_when_author_archives_enabled() {
-		$this->stub_strict_filter( 'dwpb_disable_author_archives', false, false );
+		WP_Mock::onFilter( 'dwpb_disable_author_archives' )->with( false )->reply( false );
 
 		$admin   = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$actions = array( 'view' => '<a>View</a>' );
@@ -384,7 +315,7 @@ class AdminUsersTest extends TestCase {
 	}
 
 	public function test_user_row_actions_no_op_when_view_link_already_absent() {
-		$this->stub_strict_filter( 'dwpb_disable_author_archives', false, true );
+		WP_Mock::onFilter( 'dwpb_disable_author_archives' )->with( false )->reply( true );
 
 		$admin   = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$actions = array( 'edit' => '<a>Edit</a>' );

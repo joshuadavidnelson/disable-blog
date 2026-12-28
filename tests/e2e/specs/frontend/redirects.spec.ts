@@ -147,7 +147,7 @@ test.describe( 'frontend: redirects (default state)', () => {
 		await expectStatus( request, seededPage.permalink, 200 );
 	} );
 
-	test( 'a post_type=post query shows no post archive', async ( {
+	test( 'a post_type=post query exposes no post archive', async ( {
 		request,
 	} ) => {
 		// WordPress ignores post_type for a type that isn't public and shows the front

@@ -1,3 +1,7 @@
+/**
+ * The status counts come from `wp_count_comments()`, which follows the same
+ * rule as the list.
+ */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
@@ -92,6 +96,7 @@ test.describe( 'admin: comments list table (default state)', () => {
 			page,
 			requestUtils,
 		} ) => {
+			// Leaves only the comment on a post, which no view shows.
 			await requestUtils.rest( {
 				method: 'DELETE',
 				path: `/wp/v2/comments/${ pageCommentId }?force=true`,

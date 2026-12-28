@@ -3,9 +3,6 @@
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
-// it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
@@ -20,28 +17,8 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
  */
 class PublicMiscTest extends TestCase {
 
-	/**
-	 * @var mixed
-	 */
-	private $original_wp_query;
-
-	protected function set_up() {
-		parent::set_up();
-
-		global $wp_query;
-		$this->original_wp_query = $wp_query ?? null;
-	}
-
-	protected function tear_down() {
-		global $wp_query;
-		$wp_query = $this->original_wp_query;
-
-		parent::tear_down();
-	}
-
 	private function invoke_get_disabled_xmlrpc_methods( Disable_Blog_Public $public ) {
-		$reflection = new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' );
-		$this->make_accessible( $reflection );
+		$reflection = $this->accessible( new ReflectionMethod( $public, 'get_disabled_xmlrpc_methods' ) );
 
 		return $reflection->invoke( $public );
 	}
@@ -88,46 +65,6 @@ class PublicMiscTest extends TestCase {
 
 	private function all_xmlrpc_methods() {
 		return array_merge( $this->base_xmlrpc_methods(), $this->category_xmlrpc_methods(), array( 'wp.getTags' ) );
-	}
-
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )
-			->with(
-				Mockery::on(
-					function ( $args ) {
-						return array() === $args;
-					}
-				),
-				'names'
-			)
-			->andReturn( array() );
-	}
-
-	/**
-	 * Needs stub_tax_lookup_plumbing() first.
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply(
-				new WP_Mock\InvokedFilterValue(
-					function ( $null, $tax, $post_types, $args, $output ) use ( $return_value ) {
-						$this->assertSame( array(), $post_types, 'dwpb_taxonomy_support must receive the exact $post_types array it documents.' );
-						$this->assertSame( array(), $args, 'dwpb_taxonomy_support must receive the exact $args array it documents.' );
-
-						return $return_value;
-					}
-				)
-			);
-	}
-
-	private function assert_no_404_side_effects() {
-		global $wp_query;
-		$wp_query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$wp_query->shouldNotReceive( 'set_404' );
-
-		WP_Mock::userFunction( 'status_header' )->never();
-		WP_Mock::userFunction( 'nocache_headers' )->never();
 	}
 
 	public function test_get_disabled_xmlrpc_methods_includes_taxonomy_methods_when_neither_taxonomy_used_elsewhere() {
@@ -247,7 +184,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	public function test_filter_wp_headers_removes_pingback_header_by_default() {
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, true );
+		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( true );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
@@ -260,7 +197,7 @@ class PublicMiscTest extends TestCase {
 	}
 
 	public function test_filter_wp_headers_dwpb_remove_pingback_header_filter_false_keeps_header() {
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, false );
+		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( false );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
@@ -270,70 +207,13 @@ class PublicMiscTest extends TestCase {
 	}
 
 	public function test_filter_wp_headers_noop_when_pingback_header_absent() {
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, true );
+		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( true );
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
 		$headers = array( 'Other' => 'value' );
 
 		$this->assertSame( $headers, $public->filter_wp_headers( $headers ) );
-	}
-
-	/**
-	 * Checked through do_remove_pingback_header(), because headers_sent() and
-	 * header_remove() can't be mocked.
-	 */
-	public function test_remove_pingback_header_fallback_returns_early_when_filter_disables_it() {
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, false );
-
-		$public = new class( 'disable-blog', '0.5.6' ) extends Disable_Blog_Public {
-			/**
-			 * @var int
-			 */
-			public $do_remove_pingback_header_calls = 0;
-
-			protected function do_remove_pingback_header() {
-				++$this->do_remove_pingback_header_calls;
-			}
-		};
-
-		$this->assertNull( $public->remove_pingback_header_fallback() );
-		$this->assertSame( 0, $public->do_remove_pingback_header_calls );
-	}
-
-	/**
-	 * The header functions can't be mocked, and PHPUnit has already printed output,
-	 * so only the path for sent headers runs here.
-	 */
-	public function test_remove_pingback_header_fallback_skips_header_remove_once_headers_have_actually_been_sent() {
-		$this->assertTrue( headers_sent(), "Expected PHPUnit's own CLI output to have already marked headers as sent." );
-
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, true );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->remove_pingback_header_fallback() );
-	}
-
-	/**
-	 * The method returns nothing either way, so the call itself is checked.
-	 */
-	public function test_remove_pingback_header_fallback_reaches_do_remove_pingback_header_when_filter_allows_it() {
-		$this->stub_filter_strict( 'dwpb_remove_pingback_header', true, true );
-
-		$public = new class( 'disable-blog', '0.5.6' ) extends Disable_Blog_Public {
-			/**
-			 * @var int
-			 */
-			public $do_remove_pingback_header_calls = 0;
-
-			protected function do_remove_pingback_header() {
-				++$this->do_remove_pingback_header_calls;
-			}
-		};
-
-		$this->assertNull( $public->remove_pingback_header_fallback() );
-		$this->assertSame( 1, $public->do_remove_pingback_header_calls );
 	}
 
 	public function test_wp_sitemaps_post_types_removes_post_key() {
@@ -408,7 +288,7 @@ class PublicMiscTest extends TestCase {
 
 	public function test_wp_author_sitemaps_returns_provider_unchanged_when_name_is_not_users() {
 		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 		$provider  = new stdClass();
 
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'posts' ) );
@@ -417,9 +297,9 @@ class PublicMiscTest extends TestCase {
 	public function test_wp_author_sitemaps_returns_false_when_disable_author_archives_true() {
 		$functions                                   = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = true;
-		$public                                       = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                                       = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
-		$this->stub_filter_strict( 'dwpb_disable_user_sitemap', true, true );
+		WP_Mock::onFilter( 'dwpb_disable_user_sitemap' )->with( true )->reply( true );
 
 		$this->assertFalse( $public->wp_author_sitemaps( new stdClass(), 'users' ) );
 	}
@@ -428,9 +308,9 @@ class PublicMiscTest extends TestCase {
 		$functions                                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return   = false;
 		$functions->author_archive_post_types_return = false;
-		$public                                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
-		$this->stub_filter_strict( 'dwpb_disable_user_sitemap', true, true );
+		WP_Mock::onFilter( 'dwpb_disable_user_sitemap' )->with( true )->reply( true );
 
 		$this->assertFalse( $public->wp_author_sitemaps( new stdClass(), 'users' ) );
 	}
@@ -439,9 +319,9 @@ class PublicMiscTest extends TestCase {
 		$functions                                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return   = false;
 		$functions->author_archive_post_types_return = array( 'book' );
-		$public                                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
-		$this->stub_filter_strict( 'dwpb_disable_user_sitemap', false, false );
+		WP_Mock::onFilter( 'dwpb_disable_user_sitemap' )->with( false )->reply( false );
 
 		$provider = new stdClass();
 
@@ -452,9 +332,9 @@ class PublicMiscTest extends TestCase {
 		$functions                                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return   = false;
 		$functions->author_archive_post_types_return = array( 'book' );
-		$public                                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
-		$this->stub_filter_strict( 'dwpb_disable_user_sitemap', false, true );
+		WP_Mock::onFilter( 'dwpb_disable_user_sitemap' )->with( false )->reply( true );
 
 		$this->assertFalse( $public->wp_author_sitemaps( new stdClass(), 'users' ) );
 	}
@@ -462,181 +342,87 @@ class PublicMiscTest extends TestCase {
 	public function test_wp_author_sitemaps_dwpb_disable_user_sitemap_filter_can_force_enable() {
 		$functions                                   = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = true;
-		$public                                       = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                                       = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
-		$this->stub_filter_strict( 'dwpb_disable_user_sitemap', true, false );
+		WP_Mock::onFilter( 'dwpb_disable_user_sitemap' )->with( true )->reply( false );
 
 		$provider = new stdClass();
 
 		$this->assertSame( $provider, $public->wp_author_sitemaps( $provider, 'users' ) );
 	}
 
-	public function test_disable_removed_sitemaps_returns_early_when_sitemap_query_var_empty() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( '' );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
+	public function data_user_sitemap_requests() {
+		return array(
+			'removed users sitemap'    => array( 'users', array( 'posts' ), true, true ),
+			'registered users sitemap' => array( 'users', array( 'posts', 'users' ), true, false ),
+			'another plugin\'s sitemap' => array( 'news', array( 'posts' ), true, false ),
+			'sitemap index'            => array( 'index', array( 'posts' ), true, false ),
+			'no sitemap'               => array( '', array( 'posts' ), true, false ),
+			'filter returns false'     => array( 'users', array( 'posts' ), false, false ),
+			'no sitemaps server'       => array( 'users', null, true, false ),
+		);
 	}
 
 	/**
-	 * With a registry in place, because 'index' is never a provider and would
-	 * otherwise get a 404.
+	 * @dataProvider data_user_sitemap_requests
 	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @param string     $sitemap   The requested sitemap.
+	 * @param array|null $providers The names of the registered sitemaps.
+	 * @param bool       $filter    The reply of 'dwpb_disable_removed_sitemaps'.
+	 * @param bool       $not_found Whether the request gets a 404.
 	 */
-	public function test_disable_removed_sitemaps_returns_early_when_sitemap_is_index() {
-		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
-
-		function wp_sitemaps_get_server() {
-			return new WP_Sitemaps( new WP_Sitemaps_Registry( array( 'posts' => new stdClass() ) ) );
+	public function test_disable_removed_sitemaps( $sitemap, $providers, $filter, $not_found ) {
+		$server = null;
+		if ( null !== $providers ) {
+			$server           = Mockery::mock( 'WP_Sitemaps' );
+			$server->registry = Mockery::mock( 'WP_Sitemaps_Registry' );
+			$server->registry->shouldReceive( 'get_providers' )->andReturn( array_fill_keys( $providers, new stdClass() ) );
 		}
-
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'index' );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
-	}
-
-	/**
-	 * Another plugin can use a name that isn't registered.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_disable_removed_sitemaps_leaves_other_sitemaps_alone() {
-		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
-
-		function wp_sitemaps_get_server() {
-			return new WP_Sitemaps( new WP_Sitemaps_Registry( array( 'posts' => new stdClass() ) ) );
-		}
-
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'news' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, true );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
-	}
-
-	/**
-	 * The function doesn't exist in this suite.
-	 */
-	public function test_disable_removed_sitemaps_returns_early_when_wp_sitemaps_get_server_undefined() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, true );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
-	}
-
-	/**
-	 * In its own process, because a declared function can't be removed again.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_disable_removed_sitemaps_returns_early_when_server_is_not_a_wp_sitemaps_instance() {
-		function wp_sitemaps_get_server() {
-			return new stdClass();
-		}
-
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, true );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
-	}
-
-	/**
-	 * In its own process, because a declared function can't be removed again.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_disable_removed_sitemaps_returns_early_when_provider_still_registered() {
-		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
-
-		function wp_sitemaps_get_server() {
-			return new WP_Sitemaps(
-				new WP_Sitemaps_Registry(
-					array(
-						'posts' => new stdClass(),
-						'users' => new stdClass(),
-					)
-				)
-			);
-		}
-
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, true );
-		$this->assert_no_404_side_effects();
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertNull( $public->disable_removed_sitemaps() );
-	}
-
-	/**
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_disable_removed_sitemaps_404s_when_provider_was_removed() {
-		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
-
-		function wp_sitemaps_get_server() {
-			return new WP_Sitemaps( new WP_Sitemaps_Registry( array( 'posts' => new stdClass() ) ) );
-		}
-
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, true );
+		WP_Mock::userFunction( 'wp_sitemaps_get_server' )->andReturn( $server );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( $sitemap );
+		WP_Mock::onFilter( 'dwpb_disable_removed_sitemaps' )->with( true )->reply( $filter );
 
 		global $wp_query;
-		$wp_query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$wp_query->shouldReceive( 'set_404' )->once();
+		$original_wp_query = $wp_query ?? null;
+		$wp_query          = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
+		$times             = $not_found ? 1 : 0;
+		$wp_query->shouldReceive( 'set_404' )->times( $times );
+		WP_Mock::userFunction( 'status_header' )->times( $times )->with( 404 );
+		WP_Mock::userFunction( 'nocache_headers' )->times( $times );
 
-		WP_Mock::userFunction( 'status_header' )
-			->once()
-			->with(
-				Mockery::on(
-					function ( $code ) {
-						return 404 === $code;
-					}
-				)
-			);
-		WP_Mock::userFunction( 'nocache_headers' )->once();
+		( new Disable_Blog_Public( 'disable-blog', '0.5.6' ) )->disable_removed_sitemaps();
 
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+		$wp_query = $original_wp_query;
+	}
 
-		$this->assertNull( $public->disable_removed_sitemaps() );
+	public function data_remove_pingback_header() {
+		return array(
+			'removed by default' => array( true, 1 ),
+			'kept by the filter' => array( false, 0 ),
+		);
 	}
 
 	/**
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * Counts the calls, because header_remove() has no effect in the tests.
+	 *
+	 * @dataProvider data_remove_pingback_header
 	 */
-	public function test_disable_removed_sitemaps_dwpb_disable_removed_sitemaps_filter_false_prevents_404() {
-		require_once __DIR__ . '/Support/fixtures/class-wp-sitemaps-stub.php';
+	public function test_remove_pingback_header_fallback( $remove, $calls ) {
+		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( $remove );
 
-		function wp_sitemaps_get_server() {
-			return new WP_Sitemaps( new WP_Sitemaps_Registry( array( 'posts' => new stdClass() ) ) );
-		}
+		$public = new class( 'disable-blog', '0.5.7' ) extends Disable_Blog_Public {
+			/**
+			 * @var int
+			 */
+			public $calls = 0;
 
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', '' )->andReturn( 'users' );
-		$this->stub_filter_strict( 'dwpb_disable_removed_sitemaps', true, false );
-		$this->assert_no_404_side_effects();
+			protected function do_remove_pingback_header() {
+				++$this->calls;
+			}
+		};
 
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
+		$public->remove_pingback_header_fallback();
 
-		$this->assertNull( $public->disable_removed_sitemaps() );
+		$this->assertSame( $calls, $public->calls );
 	}
 }

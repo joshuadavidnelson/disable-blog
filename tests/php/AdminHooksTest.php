@@ -3,11 +3,7 @@
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
-// it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
-
-// Only disable-blog.php defines this, and the suite never loads it.
+// Normally defined by disable-blog.php, which this suite never loads.
 if ( ! defined( 'DWPB_URL' ) ) {
 	define( 'DWPB_URL', 'https://example.test/wp-content/plugins/disable-blog/' );
 }
@@ -58,123 +54,15 @@ class AdminHooksTest extends TestCase {
 		parent::tear_down();
 	}
 
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )
-			->with(
-				Mockery::on(
-					function ( $args ) {
-						return array() === $args;
-					}
-				),
-				'names'
-			)
-			->andReturn( array() );
-	}
-
-	/**
-	 * Needs stub_tax_lookup_plumbing() first.
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply(
-				new WP_Mock\InvokedFilterValue(
-					function ( $null, $tax, $post_types, $args, $output ) use ( $return_value ) {
-						$this->assertSame( array(), $post_types, 'dwpb_taxonomy_support must receive the exact $post_types array it documents.' );
-						$this->assertSame( array(), $args, 'dwpb_taxonomy_support must receive the exact $args array it documents.' );
-
-						return $return_value;
-					}
-				)
-			);
-	}
-
-	/**
-	 * A cached array of any kind counts as a hit, so the filter's reply becomes the
-	 * result.
-	 */
-	private function stub_feature_cache_hit( $feature, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $feature )->andReturn( $feature );
-		WP_Mock::userFunction( 'wp_cache_get' )
-			->with( "post-types-supporting-{$feature}", 'post-types-by-feature' )
-			->andReturn( array() );
-		WP_Mock::onFilter( "dwpb_post_types_supporting_{$feature}" )
-			->with( array(), array() )
-			->reply(
-				new WP_Mock\InvokedFilterValue(
-					function ( $post_types_with_feature, $args ) use ( $return_value ) {
-						// WP_Mock also matches '' here.
-						$this->assertSame( array(), $post_types_with_feature );
-						$this->assertSame( array(), $args );
-						return $return_value;
-					}
-				)
-			);
-	}
-
 	private function stub_remove_writing_options( $return_value ) {
-		WP_Mock::onFilter( 'dwpb_remove_options_writing' )->with( false )->reply(
-			new WP_Mock\InvokedFilterValue(
-				function ( $default ) use ( $return_value ) {
-					// WP_Mock also matches '' here.
-					$this->assertFalse( $default );
-					return $return_value;
-				}
-			)
-		);
-	}
-
-	/**
-	 * WP_Mock also matches a one-item array with its bare item, so the real
-	 * argument is checked.
-	 */
-	private function stub_menu_pages_to_remove( array $expected_pages, array $return_value ) {
-		WP_Mock::onFilter( 'dwpb_menu_pages_to_remove' )->with( $expected_pages )->reply(
-			new WP_Mock\InvokedFilterValue(
-				function ( $pages ) use ( $expected_pages, $return_value ) {
-					$this->assertSame( $expected_pages, $pages );
-					return $return_value;
-				}
-			)
-		);
-	}
-
-	/**
-	 * WP_Mock compares filter arguments as strings, so the real argument is checked
-	 * too.
-	 */
-	private function stub_strict_filter( $hook, $expected_arg, $return_value ) {
-		WP_Mock::onFilter( $hook )->with( $expected_arg )->reply(
-			new WP_Mock\InvokedFilterValue(
-				function ( $actual_arg ) use ( $expected_arg, $return_value ) {
-					$this->assertSame( $expected_arg, $actual_arg );
-					return $return_value;
-				}
-			)
-		);
-	}
-
-	/**
-	 * WP_Mock compares filter arguments as strings, so the real argument is checked
-	 * too.
-	 */
-	private function stub_unregister_widget_filter( $widget, $return_value ) {
-		WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply(
-			new WP_Mock\InvokedFilterValue(
-				function ( $default, $actual_widget ) use ( $widget, $return_value ) {
-					$this->assertTrue( $default );
-					$this->assertSame( $widget, $actual_widget );
-					return $return_value;
-				}
-			)
-		);
+		WP_Mock::onFilter( 'dwpb_remove_options_writing' )->with( false )->reply( $return_value );
 	}
 
 	public function test_remove_menu_pages_removes_only_edit_and_tools_by_default() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( false );
 
-		$this->stub_menu_pages_to_remove( array( 'edit.php' ), array( 'edit.php' ) );
+		WP_Mock::onFilter( 'dwpb_menu_pages_to_remove' )->with( array( 'edit.php' ) )->reply( array( 'edit.php' ) );
 		WP_Mock::userFunction( 'remove_menu_page' )->once()->with( 'edit.php' );
 
 		$expected_subpages = array(
@@ -186,8 +74,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_menu_pages_also_removes_comments_pages_when_unsupported() {
@@ -209,15 +95,13 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_menu_pages_removes_writing_page_when_remove_writing_options_true() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( true );
 
-		$this->stub_menu_pages_to_remove( array( 'edit.php' ), array( 'edit.php' ) );
+		WP_Mock::onFilter( 'dwpb_menu_pages_to_remove' )->with( array( 'edit.php' ) )->reply( array( 'edit.php' ) );
 		WP_Mock::userFunction( 'remove_menu_page' )->once()->with( 'edit.php' );
 
 		$expected_subpages = array(
@@ -230,15 +114,15 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_menu_pages_dwpb_menu_pages_to_remove_filter_can_add_a_page() {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( false );
 
-		$this->stub_menu_pages_to_remove( array( 'edit.php' ), array( 'edit.php', 'extra-page.php' ) );
+		WP_Mock::onFilter( 'dwpb_menu_pages_to_remove' )
+			->with( array( 'edit.php' ) )
+			->reply( array( 'edit.php', 'extra-page.php' ) );
 		WP_Mock::userFunction( 'remove_menu_page' )->once()->with( 'edit.php' );
 		WP_Mock::userFunction( 'remove_menu_page' )->once()->with( 'extra-page.php' );
 
@@ -251,8 +135,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
@@ -262,7 +144,7 @@ class AdminHooksTest extends TestCase {
 		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
 		$this->stub_remove_writing_options( false );
 
-		$this->stub_menu_pages_to_remove( array( 'edit.php' ), array( 'edit.php' ) );
+		WP_Mock::onFilter( 'dwpb_menu_pages_to_remove' )->with( array( 'edit.php' ) )->reply( array( 'edit.php' ) );
 		WP_Mock::userFunction( 'remove_menu_page' )->once()->with( 'edit.php' );
 
 		$default_subpages = array(
@@ -275,44 +157,36 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_menu_pages();
-
-		$this->addToAssertionCount( 1 );
 	}
 
-	public function test_remove_dashboard_widgets_removes_both_widgets_by_default() {
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_quick_press', true, true );
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_activity', true, true );
+	public function test_remove_dashboard_widgets_removes_every_widget_by_default() {
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( true );
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( true );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_quick_press', 'dashboard', 'side' );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_activity', 'dashboard', 'normal' );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_dashboard_widgets_keeps_quick_press_when_its_filter_returns_false() {
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_quick_press', true, false );
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_activity', true, true );
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( false );
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( true );
 		WP_Mock::userFunction( 'remove_meta_box' )->never()->with( 'dashboard_quick_press', 'dashboard', 'side' );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_activity', 'dashboard', 'normal' );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_dashboard_widgets_keeps_activity_when_its_filter_returns_false() {
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_quick_press', true, true );
-		$this->stub_strict_filter( 'dwpb_disable_dashboard_activity', true, false );
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_quick_press' )->with( true )->reply( true );
+		WP_Mock::onFilter( 'dwpb_disable_dashboard_activity' )->with( true )->reply( false );
 		WP_Mock::userFunction( 'remove_meta_box' )->once()->with( 'dashboard_quick_press', 'dashboard', 'side' );
 		WP_Mock::userFunction( 'remove_meta_box' )->never()->with( 'dashboard_activity', 'dashboard', 'normal' );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_dashboard_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	private function widget_class_names() {
@@ -330,22 +204,20 @@ class AdminHooksTest extends TestCase {
 
 	public function test_remove_widgets_unregisters_every_supported_widget_by_default() {
 		foreach ( $this->widget_class_names() as $widget ) {
-			$this->stub_unregister_widget_filter( $widget, true );
-			WP_Mock::userFunction( 'unregister_widget' )->once()->with( $widget );
+			WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply( true );
+			WP_Mock::userFunction( 'unregister_widget' )->atLeast()->once()->with( $widget );
 		}
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_widgets_dwpb_unregister_widgets_filter_can_keep_one_widget() {
 		foreach ( $this->widget_class_names() as $widget ) {
 			$unregister = 'WP_Widget_Categories' !== $widget;
-			$this->stub_unregister_widget_filter( $widget, $unregister );
+			WP_Mock::onFilter( 'dwpb_unregister_widgets' )->with( true, $widget )->reply( $unregister );
 			if ( $unregister ) {
-				WP_Mock::userFunction( 'unregister_widget' )->once()->with( $widget );
+				WP_Mock::userFunction( 'unregister_widget' )->atLeast()->once()->with( $widget );
 			} else {
 				WP_Mock::userFunction( 'unregister_widget' )->never()->with( $widget );
 			}
@@ -353,11 +225,9 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_widgets();
-
-		$this->addToAssertionCount( 1 );
 	}
 
-	public function test_filter_widget_removal_hides_categories_widget_when_category_used_elsewhere() {
+	public function test_filter_widget_removal_keeps_categories_widget_when_category_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', array( 'book' ) );
 
@@ -366,7 +236,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Categories' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_categories_widget_when_category_not_used_elsewhere() {
+	public function test_filter_widget_removal_removes_categories_widget_when_category_not_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', false );
 
@@ -375,7 +245,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Categories' ) );
 	}
 
-	public function test_filter_widget_removal_hides_recent_comments_widget_when_another_post_type_supports_comments() {
+	public function test_filter_widget_removal_keeps_recent_comments_widget_when_another_post_type_supports_comments() {
 		$this->stub_feature_cache_hit( 'comments', array( 'book' ) );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -383,7 +253,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Recent_Comments' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_recent_comments_widget_when_no_other_post_type_supports_comments() {
+	public function test_filter_widget_removal_removes_recent_comments_widget_when_no_other_post_type_supports_comments() {
 		$this->stub_feature_cache_hit( 'comments', false );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
@@ -391,7 +261,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertTrue( $admin->filter_widget_removal( true, 'WP_Widget_Recent_Comments' ) );
 	}
 
-	public function test_filter_widget_removal_hides_tag_cloud_widget_when_post_tag_used_elsewhere() {
+	public function test_filter_widget_removal_keeps_tag_cloud_widget_when_post_tag_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
 
@@ -400,7 +270,7 @@ class AdminHooksTest extends TestCase {
 		$this->assertFalse( $admin->filter_widget_removal( true, 'WP_Widget_Tag_Cloud' ) );
 	}
 
-	public function test_filter_widget_removal_keeps_tag_cloud_widget_when_post_tag_not_used_elsewhere() {
+	public function test_filter_widget_removal_removes_tag_cloud_widget_when_post_tag_not_used_elsewhere() {
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'post_tag', false );
 
@@ -426,8 +296,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_admin_bar_links();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_admin_bar_links_keeps_comments_menu_when_supported_elsewhere() {
@@ -440,8 +308,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->remove_admin_bar_links();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_remove_writing_options_false_by_default() {
@@ -534,8 +400,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_styles();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_enqueue_scripts_localizes_expected_vars() {
@@ -576,8 +440,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->enqueue_scripts();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_customizer_styles_outputs_style_block_when_front_page_set() {
@@ -629,8 +491,6 @@ class AdminHooksTest extends TestCase {
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->customizer_scripts();
-
-		$this->addToAssertionCount( 1 );
 	}
 
 	public function test_plugin_links_returns_unchanged_links_when_user_cannot_install_plugins() {

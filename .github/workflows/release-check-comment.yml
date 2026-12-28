@@ -1,0 +1,35 @@
+name: "Release check comment"
+
+# Separate from release-check.yml, because a pull request from a fork can't get
+# the write access that commenting takes. This one runs the code on stable and
+# works the result out again, since the pull request's own run can't be trusted.
+
+on:
+  workflow_run:
+    workflows: ["Release check"]
+    types: ["completed"]
+
+permissions:
+  contents: "read"
+  pull-requests: "write"
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}"
+
+jobs:
+  comment:
+    name: "Comment on the pull request"
+    if: "${{ github.event.workflow_run.event == 'pull_request' && contains(fromJSON('[\"success\", \"failure\"]'), github.event.workflow_run.conclusion) }}"
+    runs-on: "ubuntu-latest"
+    steps:
+    - name: "Checkout stable"
+      uses: "actions/checkout@v7"
+      with:
+        persist-credentials: false
+
+    - name: "Update the comment"
+      uses: "actions/github-script@v9"
+      with:
+        script: |
+          const { updateComments } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release-check-comment.ts`);
+          await updateComments(github, context);

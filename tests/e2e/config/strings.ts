@@ -1,41 +1,16 @@
-/** Fetched from a fixture, so a changed string is updated in one place. */
-
-import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
-
-import { TEST_API } from './roles';
-
-export interface PluginStrings {
-	no_front_page_notice: string;
-	front_equals_posts_notice: string;
-	posts_page_edit_notice: string;
-	press_this_disabled: string;
-	page_post_state: string;
-	/** The label of core's page post type, not a string of the plugin. */
-	users_pages_column_label: string;
-	homepage_settings_text: string;
-}
-
-let cached: PluginStrings | null = null;
-
-export async function pluginStrings(
-	requestUtils: RequestUtils
-): Promise< PluginStrings > {
-	if ( ! cached ) {
-		const fetched = await requestUtils.rest< PluginStrings >( {
-			path: `/${ TEST_API }/strings`,
-		} );
-
-		// An empty string would match any text.
-		for ( const [ key, value ] of Object.entries( fetched ) ) {
-			if ( ! value ) {
-				throw new Error(
-					`${ TEST_API }/strings returned an empty value for "${ key }".`
-				);
-			}
-		}
-
-		cached = fetched;
-	}
-
-	return cached;
-}
+/**
+ * Text the plugin shows, written out here so a wording change in the plugin fails a test.
+ */
+export const STRINGS = {
+	no_front_page_notice:
+		"Disable Blog is not fully active until a static page is selected for the site's homepage.",
+	front_equals_posts_notice:
+		'Disable Blog requires a homepage that is different from the post page. The "posts page" will be redirected to the homepage.',
+	posts_page_edit_notice:
+		'You are currently editing the page that shows your latest posts, which is redirected to the homepage because the blog is disabled.',
+	press_this_disabled: '"Press This" functionality has been disabled.',
+	page_post_state: 'Redirected to the homepage',
+	users_pages_column_label: 'Pages',
+	homepage_settings_text:
+		"You can choose what's displayed on the homepage of your site. To set a static homepage, create or select the page below.",
+};

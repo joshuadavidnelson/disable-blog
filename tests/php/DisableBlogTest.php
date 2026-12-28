@@ -5,15 +5,12 @@
 
 // Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
 // it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
-require_once __DIR__ . '/../../includes/class-disable-blog-admin.php';
-require_once __DIR__ . '/../../includes/class-disable-blog-public.php';
 require_once __DIR__ . '/../../includes/class-disable-blog.php';
 
 /**
  * Static, because upgrade_check() is static and has no instance to record on.
  */
-class Disable_Blog_Boot_Recorder extends Disable_Blog {
+class DisableBlogBootRecorder extends Disable_Blog {
 
 	/**
 	 * @var string[]
@@ -66,35 +63,30 @@ class DisableBlogTest extends TestCase {
 	}
 
 	private function set_property( $object, $name, $value ) {
-		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$this->make_accessible( $property );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog::class, $name ) );
 		$property->setValue( $object, $value );
 	}
 
 	private function get_property( $object, $name ) {
-		$property = new ReflectionProperty( Disable_Blog::class, $name );
-		$this->make_accessible( $property );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog::class, $name ) );
 
 		return $property->getValue( $object );
 	}
 
 	private function invoke_private( $object, $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( $object, $method );
-		$this->make_accessible( $reflection );
+		$reflection = $this->accessible( new ReflectionMethod( $object, $method ) );
 
 		return $reflection->invokeArgs( $object, $args );
 	}
 
 	private function invoke_private_static( $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( Disable_Blog::class, $method );
-		$this->make_accessible( $reflection );
+		$reflection = $this->accessible( new ReflectionMethod( Disable_Blog::class, $method ) );
 
 		return $reflection->invokeArgs( null, $args );
 	}
 
 	private function get_loader_hooks( Disable_Blog_Loader $loader, $name ) {
-		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
-		$this->make_accessible( $property );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog_Loader::class, $name ) );
 
 		return $property->getValue( $loader );
 	}
@@ -118,76 +110,55 @@ class DisableBlogTest extends TestCase {
 		);
 	}
 
-	/**
-	 * WP_Mock can't tell false, '', null and an empty array apart, so the real
-	 * arguments are checked too.
-	 */
-	private function stub_post_types_supporting_comments_filter( $post_types_with_feature, $args, $reply ) {
-		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )
-			->with( $post_types_with_feature, $args )
-			->reply(
-				new WP_Mock\InvokedFilterValue(
-					function ( $received_post_types_with_feature, $received_args ) use ( $post_types_with_feature, $args, $reply ) {
-						$this->assertSame( $post_types_with_feature, $received_post_types_with_feature, 'dwpb_post_types_supporting_comments must receive the exact post types value it documents.' );
-						$this->assertSame( $args, $received_args, 'dwpb_post_types_supporting_comments must receive the exact $args value it documents.' );
+	public function test_constructor_sets_the_name_and_version_without_booting() {
+		DisableBlogBootRecorder::$calls = array();
 
-						return $reply;
-					}
-				)
-			);
-	}
-
-	public function test_construct_assigns_plugin_name_and_version_to_the_correct_properties() {
-		$disable_blog = new Disable_Blog( 'disable-blog', '0.5.6', false );
+		$disable_blog = new DisableBlogBootRecorder( 'disable-blog', '9.9.9', false );
 
 		$this->assertSame( 'disable-blog', $disable_blog->get_plugin_name() );
-		$this->assertSame( '0.5.6', $disable_blog->get_version() );
+		$this->assertSame( '9.9.9', $disable_blog->get_version() );
+		$this->assertSame( array(), DisableBlogBootRecorder::$calls );
 	}
 
 	/**
-	 * Code that hooks dwpb_init relies on it running before everything else.
+	 * Code that hooks dwpb_init relies on it running before everything else, and
+	 * the upgrade check needs a function from the files load_dependencies() loads.
 	 */
-	public function test_boot_runs_dwpb_init_then_the_six_setup_methods_in_order() {
-		Disable_Blog_Boot_Recorder::$calls = array();
+	public function test_constructor_boots_in_order_by_default() {
+		DisableBlogBootRecorder::$calls = array();
 
 		// `null` matches a call without arguments.
 		WP_Mock::onAction( 'dwpb_init' )->with( null )->perform(
 			static function () {
-				Disable_Blog_Boot_Recorder::$calls[] = 'dwpb_init';
+				DisableBlogBootRecorder::$calls[] = 'dwpb_init';
 			}
 		);
 
-		$disable_blog = new Disable_Blog_Boot_Recorder( 'disable-blog', '0.5.6', false );
-		$disable_blog->boot();
+		new DisableBlogBootRecorder( 'disable-blog', '9.9.9' );
 
 		$this->assertSame(
 			array(
 				'dwpb_init',
-				'upgrade_check',
 				'load_dependencies',
+				'upgrade_check',
 				'set_locale',
 				'plugin_integrations',
 				'define_admin_hooks',
 				'define_public_hooks',
 			),
-			Disable_Blog_Boot_Recorder::$calls
+			DisableBlogBootRecorder::$calls
 		);
 	}
 
 	/**
-	 * The loader is set first, so the method keeps it. A wrong path would be fatal
-	 * in require_once.
+	 * A wrong path would be fatal in require_once.
 	 */
-	public function test_load_dependencies_resolves_real_files_and_registers_expected_classes_in_order() {
-		$repo_root        = dirname( __DIR__, 2 );
-		$expected_dir_arg = $repo_root . '/includes';
+	public function test_load_dependencies_loads_the_classes_with_the_loader_already_set() {
+		$repo_root = dirname( __DIR__, 2 );
 
-		WP_Mock::userFunction( 'plugin_dir_path' )
-			->once()
-			->with( $expected_dir_arg )
-			->andReturn( $repo_root . '/' );
+		WP_Mock::userFunction( 'plugin_dir_path' )->once()->with( $repo_root . '/includes' )->andReturn( $repo_root . '/' );
 
-		$spy_loader = new class() extends Disable_Blog_Loader {
+		$loader = new class() extends Disable_Blog_Loader {
 			/**
 			 * @var string[]
 			 */
@@ -198,9 +169,7 @@ class DisableBlogTest extends TestCase {
 			}
 		};
 
-		$disable_blog = $this->make_disable_blog( 'disable-blog', '0.5.6', $spy_loader );
-
-		$this->invoke_private( $disable_blog, 'load_dependencies' );
+		$this->invoke_private( $this->make_disable_blog( 'disable-blog', '9.9.9', $loader ), 'load_dependencies' );
 
 		$this->assertSame(
 			array(
@@ -210,13 +179,13 @@ class DisableBlogTest extends TestCase {
 				'Disable_Blog_Public',
 				'Disable_Blog_Integrations',
 			),
-			$spy_loader->autoloaded
+			$loader->autoloaded
 		);
 	}
 
 	/**
-	 * Uses the real loader. Comment support is on, so that the hooks that depend on
-	 * it are added too.
+	 * Two of these hooks are added with add_filter() directly and never reach the
+	 * loader.
 	 */
 	public function test_define_admin_and_public_hooks_register_expected_wiring_when_comments_supported() {
 		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
@@ -224,7 +193,9 @@ class DisableBlogTest extends TestCase {
 			->once()
 			->with( 'post-types-supporting-comments', 'post-types-by-feature' )
 			->andReturn( array( 'page' ) );
-		$this->stub_post_types_supporting_comments_filter( array( 'page' ), array(), array( 'page' ) );
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )
+			->with( array( 'page' ), array() )
+			->reply( array( 'page' ) );
 
 		WP_Mock::expectFilterAdded( 'enable_update_services_configuration', '__return_false' );
 		WP_Mock::expectFilterAdded( 'enable_post_by_email_configuration', '__return_false' );
@@ -256,12 +227,16 @@ class DisableBlogTest extends TestCase {
 			array( 'admin_notices', $admin, 'admin_notices', 10, 1 ),
 			array( 'load-press-this.php', $admin, 'disable_press_this', 10, 1 ),
 			array( 'widgets_init', $admin, 'remove_widgets', 10, 1 ),
+			array( 'init', $admin, 'unregister_blocks', 99, 1 ),
+			array( 'enqueue_block_editor_assets', $admin, 'hide_blocks_from_inserter', 10, 1 ),
 			array( 'manage_users_columns', $admin, 'manage_users_columns', 10, 1 ),
 			array( 'customize_controls_print_styles', $admin, 'customizer_styles', 999, 1 ),
 			array( 'customize_controls_enqueue_scripts', $admin, 'customizer_scripts', 999, 1 ),
 			array( 'post_edit_form_tag', $admin, 'update_posts_page_notice', 10, 1 ),
+			array( 'pre_get_comments', $admin, 'separate_comment_query_cache', 10, 1 ),
+			array( 'load-comment.php', $admin, 'hide_post_comment_from_comment_screen', 10, 1 ),
+			array( 'upgrader_process_complete', $admin, 'flush_comment_caches_on_update', 10, 2 ),
 			array( 'comments_open', $admin, 'filter_comment_status', 20, 2 ),
-			array( 'pre_get_comments', $admin, 'comment_filter', 10, 1 ),
 			array( 'template_redirect', $public, 'redirect_public_pages', 10, 1 ),
 			array( 'pre_get_posts', $public, 'modify_query', 9, 1 ),
 			array( 'do_feed', $public, 'disable_feed', 1, 2 ),
@@ -285,14 +260,24 @@ class DisableBlogTest extends TestCase {
 			array( 'post_tag_row_actions', $admin, 'filter_taxonomy_count', 10, 2 ),
 			array( 'category_row_actions', $admin, 'filter_taxonomy_count', 10, 2 ),
 			array( 'available_permalink_structure_tags', $admin, 'available_permalink_structure_tags', 10, 1 ),
+			array( 'wp_enable_random_content_redirect', $admin, 'random_content_redirect', 10, 1 ),
 			array( 'block_type_metadata', $admin, 'filter_block_type_metadata', 10, 1 ),
-			array( 'views_edit-comments', $admin, 'filter_admin_table_comment_count', 20, 1 ),
+			array( 'comments_clauses', $admin, 'filter_comment_clauses', 10, 2 ),
+			array( 'rest_request_before_callbacks', $admin, 'rest_block_post_comment', 10, 3 ),
+			array( 'wp_privacy_personal_data_exporters', $admin, 'include_post_comments_in_privacy_requests', 20, 1 ),
+			array( 'wp_privacy_personal_data_erasers', $admin, 'include_post_comments_in_privacy_requests', 20, 1 ),
 			array( 'wp_count_comments', $admin, 'filter_wp_count_comments', 10, 2 ),
+			array( 'dashboard_recent_posts_query_args', $admin, 'filter_dashboard_activity_query_args', 10, 1 ),
+			array( 'wp_dashboard_on_this_day_query_args', $admin, 'filter_dashboard_activity_query_args', 10, 1 ),
 			array( 'comments_array', $admin, 'filter_existing_comments', 20, 2 ),
+			array( 'request', $public, 'ignore_author_parameter', 10, 1 ),
+			array( 'option_page_on_front', $public, 'ignore_post_as_front_page', 10, 1 ),
 			array( 'wp_headers', $public, 'filter_wp_headers', 10, 1 ),
 			array( 'feed_links_show_posts_feed', $public, 'feed_links_show_posts_feed', 10, 1 ),
 			array( 'feed_links_show_comments_feed', $public, 'feed_links_show_comments_feed', 10, 1 ),
 			array( 'xmlrpc_methods', $public, 'xmlrpc_methods', 10, 1 ),
+			array( 'xmlrpc_methods', $public, 'wrap_xmlrpc_comment_methods', 11, 1 ),
+			array( 'comment_feed_where', $public, 'filter_comment_feed_where', 10, 2 ),
 			array( 'wp_sitemaps_post_types', $public, 'wp_sitemaps_post_types', 10, 1 ),
 			array( 'wp_sitemaps_taxonomies', $public, 'wp_sitemaps_taxonomies', 10, 1 ),
 			array( 'wp_sitemaps_add_provider', $public, 'wp_author_sitemaps', 100, 2 ),
@@ -300,26 +285,16 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 49, array_merge( $actions, $filters ) );
+		$this->assertCount( 63, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {
 		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
 		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_post_types' )
-			->once()
-			->with(
-				Mockery::on(
-					static function ( $value ) {
-						return array() === $value;
-					}
-				),
-				'names'
-			)
-			->andReturn( array( 'post' ) );
+		WP_Mock::userFunction( 'get_post_types' )->once()->with( array(), 'names' )->andReturn( array( 'post' ) );
 		WP_Mock::userFunction( 'post_type_supports' )->with( 'post', 'comments' )->andReturn( true );
 		WP_Mock::userFunction( 'wp_cache_set' )->once();
-		$this->stub_post_types_supporting_comments_filter( false, array(), false );
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )->with( false, array() )->reply( false );
 
 		WP_Mock::expectFilterAdded( 'enable_update_services_configuration', '__return_false' );
 		WP_Mock::expectFilterAdded( 'enable_post_by_email_configuration', '__return_false' );
@@ -332,15 +307,16 @@ class DisableBlogTest extends TestCase {
 		$actions = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'actions' ) );
 		$filters = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'filters' ) );
 
-		$this->assertCount( 16, $actions );
-		$this->assertCount( 11, $filters );
+		$this->assertCount( 21, $actions );
+		$this->assertCount( 19, $filters );
 
-		foreach ( array( 'comments_open', 'pre_get_comments' ) as $hook ) {
-			$this->assertNotContains( $hook, array_column( $actions, 0 ) );
-		}
-		foreach ( array( 'views_edit-comments', 'wp_count_comments', 'comments_array' ) as $hook ) {
-			$this->assertNotContains( $hook, array_column( $filters, 0 ) );
-		}
+		$this->assertNotContains( 'comments_open', array_column( $actions, 0 ) );
+		$this->assertNotContains( 'comments_array', array_column( $filters, 0 ) );
+
+		// Comments on posts are hidden even when no other post type supports comments.
+		$this->assertContains( 'pre_get_comments', array_column( $actions, 0 ) );
+		$this->assertContains( 'comments_clauses', array_column( $filters, 0 ) );
+		$this->assertContains( 'wp_count_comments', array_column( $filters, 0 ) );
 	}
 
 	public function test_plugin_integrations_disables_comments_filter_when_disable_comments_plugin_active() {
@@ -368,7 +344,9 @@ class DisableBlogTest extends TestCase {
 			->once()
 			->with( 'post-types-supporting-comments', 'post-types-by-feature' )
 			->andReturn( array( 'page' ) );
-		$this->stub_post_types_supporting_comments_filter( array( 'page' ), array(), array( 'page' ) );
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )
+			->with( array( 'page' ), array() )
+			->reply( array( 'page' ) );
 
 		$disable_blog = $this->make_disable_blog();
 
@@ -409,41 +387,50 @@ class DisableBlogTest extends TestCase {
 	}
 
 	/**
-	 * A constant can't be undefined again, so all tests share this one.
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
-	private function ensure_dwpb_version_defined() {
-		if ( ! defined( 'DWPB_VERSION' ) ) {
-			define( 'DWPB_VERSION', '0.5.6' );
-		}
-	}
-
 	public function test_upgrade_check_sets_version_option_on_fresh_install() {
-		$this->ensure_dwpb_version_defined();
+		define( 'DWPB_VERSION', '0.5.6' );
 
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( false );
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
 	}
 
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_upgrade_check_does_nothing_when_version_matches() {
-		$this->ensure_dwpb_version_defined();
+		define( 'DWPB_VERSION', '0.5.6' );
 
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( '0.5.6' );
+		WP_Mock::userFunction( 'delete_option' )->never();
+		WP_Mock::userFunction( 'wp_cache_delete' )->never();
 		WP_Mock::userFunction( 'update_option' )->never();
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
 	}
 
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_upgrade_check_records_previous_version_and_updates_when_upgrading() {
-		$this->ensure_dwpb_version_defined();
+		define( 'DWPB_VERSION', '0.5.6' );
 
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( '0.5.4' );
 
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_previous_version', '0.5.4', false );
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
+		$this->expect_comment_caches_flushed();
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );

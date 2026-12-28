@@ -7,6 +7,7 @@
 /artifacts/
 /playwright-report/
 /.wp-env.override.json
+/.wp-env.test.override.json
 
 # PHPUnit
 .phpunit.cache/

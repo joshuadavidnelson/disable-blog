@@ -47,6 +47,24 @@ class Disable_Blog_Integrations {
 	}
 
 	/**
+	 * Clear cached comment queries and counts when Disable Comments is switched on
+	 * or off.
+	 *
+	 * Disable Blog leaves comments alone while Disable Comments is active, and
+	 * WooCommerce's cached counts don't reflect that.
+	 *
+	 * @since 0.5.7
+	 * @param string $plugin Plugin basename.
+	 * @return void
+	 */
+	public function flush_comment_caches_on_toggle( $plugin ) {
+
+		if ( 'disable-comments/disable-comments.php' === $plugin ) {
+			dwpb_flush_comment_caches();
+		}
+	}
+
+	/**
 	 * Check if WooCommerce is active.
 	 *
 	 * @since 0.5.3

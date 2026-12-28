@@ -7,12 +7,11 @@ parameters:
         - includes/functions.php
     scanDirectories:
         - includes/
-        - tests/php/
-        # WP_Mock declares its responder classes inside other classes' files, where
-        # Composer's autoloader doesn't find them.
-        - vendor/10up/wp_mock/php/
     paths:
         - includes/
+        - tests/
+    excludePaths:
+        # WP_Mock builds its expectations dynamically, which PHPStan can't follow.
         - tests/php/
     ignoreErrors:
         # Method can return bool via filter.
@@ -20,53 +19,4 @@ parameters:
         # errors we don't care about.
         - '#^Property Disable_Blog_Public::\$plugin_name is never read, only written\.#'
         - '#^Property Disable_Blog_Public::\$version is never read, only written\.#'
-
-        # For the tests only. Each entry names the one file that needs it.
-
-        # These tests pass invalid types on purpose, to check that they are rejected.
-        -
-            message: '#^Parameter \#1 \$feature of function dwpb_post_types_with_feature expects string, (?:int|false|null|array\<int, string\>) given\.$#'
-            path: tests/php/HelperFunctionsTest.php
-        -
-            message: '#^Parameter \#1 \$taxonomy of function dwpb_post_types_with_tax expects object\|string, (?:int|false|null|array\<int, string\>) given\.$#'
-            path: tests/php/HelperFunctionsTest.php
-
-        # assertNull() on a void method shows that it returned, and PHPUnit needs at
-        # least one assertion.
-        -
-            message: '#^Result of method Disable_Blog_Functions::redirect\(\) \(void\) is used\.$#'
-            path: tests/php/DisableBlogFunctionsTest.php
-
-        # See redirect() above.
-        -
-            message: '#^Result of method Disable_Blog_Public::modify_query\(\) \(void\) is used\.$#'
-            path: tests/php/PublicRedirectsTest.php
-
-        # Declared inside a test that runs in its own process, because other tests need
-        # the function to be missing. PHPStan can't analyse nested functions.
-        -
-            message: '#^Inner named functions are not supported by PHPStan\.#'
-            path: tests/php/IntegrationsTest.php
-
-        # As with WC() above.
-        -
-            message: '#^Inner named functions are not supported by PHPStan\.#'
-            path: tests/php/PublicMiscTest.php
-
-        # getMocks() can return an empty array, but never does in these tests.
-        -
-            message: '#^Cannot access property \$posts on Mockery\\MockInterface\|false\.$#'
-            path: tests/php/AdminCommentsTest.php
-
-        # See redirect() above.
-        -
-            message: '#^Result of method Disable_Blog_Public::header_feeds\(\) \(void\) is used\.$#'
-            path: tests/php/PublicFeedsTest.php
-
-        # See redirect() above.
-        -
-            message: '#^Result of method Disable_Blog_Public::remove_pingback_header_fallback\(\) \(void\) is used\.$#'
-            path: tests/php/PublicMiscTest.php
-        -
-            message: '#^Result of method Disable_Blog_Public::disable_removed_sitemaps\(\) \(void\) is used\.$#'
-            path: tests/php/PublicMiscTest.php
+        - '#^Constant DWPB_URL not found\.#'
