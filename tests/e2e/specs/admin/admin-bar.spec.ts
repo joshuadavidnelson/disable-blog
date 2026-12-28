@@ -16,13 +16,13 @@ import {
 	uniqueTitle,
 } from '../../config/seed';
 import type { SeededPost } from '../../config/seed';
-import { ADMIN_BAR_NEW_POST, ADMIN_BAR_NEW_PAGE } from '../../config/admin';
+import {
+	ADMIN_BAR_COMMENTS_LABEL,
+	ADMIN_BAR_NEW_CONTENT,
+	ADMIN_BAR_NEW_POST,
+	ADMIN_BAR_NEW_PAGE,
+} from '../../config/admin';
 import { storageStatePath } from '../../config/roles';
-
-const ADMIN_BAR_NEW_CONTENT = '#wp-admin-bar-new-content';
-
-// Core puts no bare `count` class on it.
-const ADMIN_BAR_COMMENTS_LABEL = '#wp-admin-bar-comments .ab-label';
 
 async function readCommentsBubbleCount( page: Page ): Promise< number > {
 	const text = await page.locator( ADMIN_BAR_COMMENTS_LABEL ).textContent();

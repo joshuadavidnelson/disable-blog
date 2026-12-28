@@ -1,6 +1,6 @@
 /**
- * PHP warnings, deprecations and notices only add a warning. A fatal error, or
- * a log that can't show one, fails the step.
+ * Fails on a fatal error, on a PHP diagnostic or database error from the plugin,
+ * and on a log that can't show one. Diagnostics from elsewhere are only listed.
  */
 import { readFileSync } from 'node:fs';
 
@@ -8,7 +8,10 @@ import { isMain } from './actions.ts';
 
 export const LOG_PATH = 'artifacts/debug.log';
 const DIAGNOSTIC = /PHP (Warning|Deprecated|Notice)/;
-const FATAL = 'PHP Fatal error';
+const PLUGIN_PATH = '/plugins/disable-blog/';
+const FATAL = /PHP (Fatal|Parse) error/;
+const DATABASE = /WordPress database error.*Disable_Blog/;
+const MAX_LINES = 40;
 /** The workflow writes this line before it collects the log. */
 export const LOGGING_ON = 'Debug log check';
 
@@ -30,10 +33,40 @@ export interface DebugLogResult {
 	failed: boolean;
 }
 
+/** A logged query can span several lines, so each entry is joined into one. */
+export function logEntries( lines: string[] ): string[] {
+	const entries: string[] = [];
+	for ( const line of lines ) {
+		if ( entries.length === 0 || line.startsWith( '[' ) ) {
+			entries.push( line );
+		} else {
+			entries.push( `${ entries.pop() } ${ line }` );
+		}
+	}
+	return entries;
+}
+
 /** Null when there is no log. */
 export function checkDebugLog( text: string | null, leg: string ): DebugLogResult {
 	const lines = logLines( text ?? '' );
 	const output: string[] = [];
+	const problems = [
+		{
+			title: 'PHP diagnostics',
+			message: 'The plugin logged PHP warnings, notices or deprecations.',
+			found: lines.filter( ( line ) => DIAGNOSTIC.test( line ) && line.includes( PLUGIN_PATH ) ),
+		},
+		{
+			title: 'PHP fatal',
+			message: 'A PHP fatal error was logged during the run.',
+			found: lines.filter( ( line ) => FATAL.test( line ) ),
+		},
+		{
+			title: 'Database errors',
+			message: 'The plugin logged database errors.',
+			found: logEntries( lines ).filter( ( entry ) => DATABASE.test( entry ) ),
+		},
+	].filter( ( { found } ) => found.length > 0 );
 
 	// Without the line, a clean log could mean that nothing was logged at all.
 	const logging = lines.some( ( line ) => line.includes( LOGGING_ON ) );
@@ -41,19 +74,18 @@ export function checkDebugLog( text: string | null, leg: string ): DebugLogResul
 		output.push( `::error title=Debug log::${ leg } has no usable debug.log, so PHP errors were not checked.` );
 	}
 
-	const diagnostics = lines.filter( ( line ) => DIAGNOSTIC.test( line ) );
-	if ( diagnostics.length > 0 ) {
-		output.push( `::warning title=PHP diagnostics::${ leg } logged PHP diagnostics; see the debug.log artifact.` );
-		output.push( ...uniqueSorted( diagnostics ).slice( 0, 40 ) );
+	const others = lines.filter( ( line ) => DIAGNOSTIC.test( line ) && ! line.includes( PLUGIN_PATH ) );
+	if ( others.length > 0 ) {
+		output.push( `${ leg } logged PHP diagnostics outside the plugin:` );
+		output.push( ...uniqueSorted( others ).slice( 0, MAX_LINES ) );
 	}
 
-	const fatals = lines.filter( ( line ) => line.includes( FATAL ) );
-	if ( fatals.length > 0 ) {
-		output.push( '::error title=PHP fatal::A PHP fatal error was logged during the run.' );
-		output.push( ...uniqueSorted( fatals ).slice( 0, 20 ) );
+	for ( const { title, message, found } of problems ) {
+		output.push( `::error title=${ title }::${ message }` );
+		output.push( ...uniqueSorted( found ).slice( 0, MAX_LINES ) );
 	}
 
-	return { output, failed: ! logging || fatals.length > 0 };
+	return { output, failed: ! logging || problems.length > 0 };
 }
 
 export function legName( env: NodeJS.ProcessEnv ): string {

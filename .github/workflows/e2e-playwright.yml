@@ -1,7 +1,8 @@
 name: "E2E Tests"
 
 on:
-  pull_request:
+  # On every pull request, because no other check shows that wp-env still starts.
+  pull_request: null
   workflow_dispatch: null
 
 permissions:
@@ -71,7 +72,7 @@ jobs:
     # check fails.
     - name: "Core surface snapshot"
       id: "snapshot"
-      if: "matrix.wp == 'latest' && matrix.php == '8.3'"
+      if: "matrix.wp == 'latest' && matrix.php == '8.4'"
       continue-on-error: true
       run: "npm run compat:check"
 
@@ -79,14 +80,15 @@ jobs:
       run: "npm run test:e2e"
 
     # A PHP notice or deprecation usually breaks no assertion, so the log is
-    # checked after every run. WordPress creates the log on its first entry, so a
+    # checked after every run. Notices from WordPress itself, such as the ones 5.9
+    # logs, don't fail the job. WordPress creates the log on its first entry, so a
     # line is written first to show that logging is on.
     - name: "Collect the WordPress debug log"
       if: "always() && steps.env.outcome == 'success'"
       run: |
         mkdir -p artifacts
-        npx wp-env run tests-cli -- wp eval 'error_log( "Debug log check" );' --skip-plugins --skip-themes
-        npx wp-env run tests-cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log
+        npx wp-env --config=.wp-env.test.json run cli -- wp eval 'error_log( "Debug log check" );' --skip-plugins --skip-themes
+        npx wp-env --config=.wp-env.test.json run cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log
 
     - name: "Check the debug log for PHP diagnostics"
       if: "always() && steps.env.outcome == 'success'"

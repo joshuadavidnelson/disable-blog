@@ -6,13 +6,10 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 import { adminUrl } from '../../config/admin';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: site health (default state)', () => {
 	test( 'the REST API check passes', async ( { admin, page } ) => {
-		// The loopback request this page makes can be slow.
-		test.setTimeout( 90_000 );
-
 		await admin.visitAdminPage( 'site-health.php' );
 
 		const restAvailabilitySelector =
@@ -38,15 +35,13 @@ test.describe( 'admin: site health (default state)', () => {
 		).toHaveCount( 0 );
 	} );
 
-	test( 'Press This is disabled', async ( { request, requestUtils } ) => {
-		const strings = await pluginStrings( requestUtils );
-
+	test( 'Press This is disabled', async ( { request } ) => {
 		const response = await request.get( adminUrl( 'press-this.php' ), { maxRedirects: 0 } );
 
 		// wp_die() sends a 500 unless told otherwise.
 		expect( response.status() ).toBe( 500 );
 
 		const body = await response.text();
-		expect( body ).toContain( strings.press_this_disabled );
+		expect( body ).toContain( STRINGS.press_this_disabled );
 	} );
 } );

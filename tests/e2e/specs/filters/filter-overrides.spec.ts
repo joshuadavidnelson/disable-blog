@@ -55,55 +55,6 @@ test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_date_a
 	} );
 } );
 
-test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_category_archive)', () => {
-	test.use( { storageState: { cookies: [], origins: [] } } );
-
-	let frontPageUrl: string;
-	let overrideUrl: string;
-	let categorySlug: string;
-	let categoryTermId: number;
-
-	const content = createContentTracker();
-
-	test.beforeAll( async ( { requestUtils } ) => {
-		const config = await siteConfig( requestUtils );
-		frontPageUrl = config.frontPageUrl;
-		overrideUrl = `${ config.homeUrl }${ OVERRIDE_PATH }category/`;
-
-		const term = await content.seedTerm( requestUtils, {
-			taxonomy: 'category',
-			name: uniqueTitle( 'filter override category archive term' ),
-		} );
-		categorySlug = term.slug;
-		categoryTermId = term.termId;
-
-		await setFilterOverrides( requestUtils, {
-			dwpb_redirect_category_archive: overrideUrl,
-		} );
-	} );
-
-	test.afterAll( async ( { requestUtils } ) => {
-		await resetFilterOverrides( requestUtils );
-		await content.cleanup( requestUtils );
-	} );
-
-	test( 'a category archive redirects to the overridden URL', async ( { request } ) => {
-		await expectRedirect( request, `/category/${ categorySlug }/`, overrideUrl );
-	} );
-
-	test( 'the blog page still redirects to the default front page', async ( { request } ) => {
-		await expectRedirect( request, '/blog/', frontPageUrl );
-	} );
-
-	test( 'the blog page still redirects to the default front page when the request carries an incidental cat query var', async ( {
-		request,
-	} ) => {
-		// WordPress sets the queried object from `cat` whatever it serves, so the
-		// plugin must not take this for a category archive.
-		await expectRedirect( request, `/blog/?cat=${ categoryTermId }`, frontPageUrl );
-	} );
-} );
-
 test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_post_tag_archive)', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -138,14 +89,49 @@ test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_post_t
 		await expectRedirect( request, `/tag/${ tagSlug }/`, overrideUrl );
 	} );
 
-	test( 'the blog page still redirects to the default front page', async ( { request } ) => {
-		await expectRedirect( request, '/blog/', frontPageUrl );
-	} );
-
 	test( 'the blog page still redirects to the default front page when the request carries an incidental tag query var', async ( {
 		request,
 	} ) => {
-		// The same for `tag`.
 		await expectRedirect( request, `/blog/?tag=${ tagSlug }`, frontPageUrl );
+	} );
+} );
+
+test.describe( 'filters: generic filter-override mechanism (dwpb_redirect_category_archive)', () => {
+	test.use( { storageState: { cookies: [], origins: [] } } );
+
+	let frontPageUrl: string;
+	let overrideUrl: string;
+	let category: { termId: number; slug: string };
+
+	const content = createContentTracker();
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		const config = await siteConfig( requestUtils );
+		frontPageUrl = config.frontPageUrl;
+		overrideUrl = `${ config.homeUrl }${ OVERRIDE_PATH }category/`;
+
+		category = await content.seedTerm( requestUtils, {
+			taxonomy: 'category',
+			name: uniqueTitle( 'filter override category archive term' ),
+		} );
+
+		await setFilterOverrides( requestUtils, {
+			dwpb_redirect_category_archive: overrideUrl,
+		} );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		await resetFilterOverrides( requestUtils );
+		await content.cleanup( requestUtils );
+	} );
+
+	test( 'a category archive redirects to the overridden URL', async ( { request } ) => {
+		await expectRedirect( request, `/category/${ category.slug }/`, overrideUrl );
+	} );
+
+	test( 'the blog page still redirects to the default front page when the request carries an incidental category query var', async ( {
+		request,
+	} ) => {
+		await expectRedirect( request, `/blog/?cat=${ category.termId }`, frontPageUrl );
 	} );
 } );

@@ -45,7 +45,7 @@ test( 'report writes the version and then prints PHP', () => {
 		assert.equal( code, 0 );
 		assert.deepEqual( logs, [ 'WordPress 7.1' ] );
 		assert.equal( readFileSync( file, 'utf8' ), 'version=7.1\n' );
-		assert.deepEqual( streamed, [ [ 'wp-env', 'run', 'tests-cli', '--', 'php', '-r', 'echo PHP_VERSION, PHP_EOL;' ] ] );
+		assert.deepEqual( streamed, [ [ 'wp-env', '--config=.wp-env.test.json', 'run', 'cli', '--', 'php', '-r', 'echo PHP_VERSION, PHP_EOL;' ] ] );
 	} );
 } );
 

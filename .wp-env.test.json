@@ -1,0 +1,24 @@
+{
+	"config": {
+		"WP_DEBUG": true,
+		"WP_DEBUG_LOG": true,
+		"WP_DEBUG_DISPLAY": false,
+		"WP_AUTO_UPDATE_CORE": false,
+		"SCRIPT_DEBUG": false,
+		"DWPB_TEST_FIXTURES": true
+	},
+	"core": "https://wordpress.org/wordpress-7.2.zip",
+	"phpVersion": "8.3",
+	"port": 8889,
+	"testsEnvironment": false,
+	"themes": [
+		"https://downloads.wordpress.org/theme/twentytwentytwo.zip"
+	],
+	"mappings": {
+		"wp-content/plugins/disable-blog": ".",
+		"wp-content/mu-plugins": "./tests/e2e/fixtures"
+	},
+	"lifecycleScripts": {
+		"afterStart": "npm run env:test -- run cli wp plugin activate disable-blog"
+	}
+}

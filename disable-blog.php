@@ -14,7 +14,7 @@
  * Plugin Name: Disable Blog
  * Plugin URI:  https://wordpress.org/plugins/disable-blog/
  * Description: Go blog-less with WordPress. This plugin disables all blog-related functionality (by hiding, removing, and redirecting).
- * Version:     0.5.6
+ * Version:     0.5.7
  * Requires at least: 5.9
  * Requires PHP:      7.4
  * Author:      Joshua David Nelson
@@ -60,12 +60,18 @@ register_deactivation_hook( __FILE__, 'deactivate_disable_blog' );
 define( 'DWPB_DIR', __DIR__ );
 define( 'DWPB_URL', plugins_url( '/', __FILE__ ) );
 define( 'DWPB_PLUGIN_NAME', 'disable-blog' );
-define( 'DWPB_VERSION', '0.5.6' );
+define( 'DWPB_VERSION', '0.5.7' );
 
 /**
  * The core plugin class that is used to define everything.
  */
 require plugin_dir_path( __FILE__ ) . 'includes/class-disable-blog.php';
+
+// Post type support changes with the active plugins and theme, so a persistent
+// object cache must not carry the list over to later requests.
+if ( function_exists( 'wp_cache_add_non_persistent_groups' ) ) {
+	wp_cache_add_non_persistent_groups( array( 'post-types-by-feature' ) );
+}
 
 /**
  * Begins execution of the plugin.

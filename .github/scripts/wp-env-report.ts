@@ -22,7 +22,7 @@ export interface Deps {
 
 export function report( deps: Deps ): number {
 	const version = parseCoreVersion(
-		deps.capture( 'npx', [ 'wp-env', 'run', 'tests-cli', '--', 'wp', 'core', 'version' ] )
+		deps.capture( 'npx', [ 'wp-env', '--config=.wp-env.test.json', 'run', 'cli', '--', 'wp', 'core', 'version' ] )
 	);
 	if ( ! isCoreVersion( version ) ) {
 		deps.log( `::error title=wp-env::Unexpected output from wp core version: ${ version }` );
@@ -30,7 +30,7 @@ export function report( deps: Deps ): number {
 	}
 	deps.log( `WordPress ${ version }` );
 	setOutput( 'version', version, deps.env );
-	deps.stream( 'npx', [ 'wp-env', 'run', 'tests-cli', '--', 'php', '-r', 'echo PHP_VERSION, PHP_EOL;' ] );
+	deps.stream( 'npx', [ 'wp-env', '--config=.wp-env.test.json', 'run', 'cli', '--', 'php', '-r', 'echo PHP_VERSION, PHP_EOL;' ] );
 	return 0;
 }
 

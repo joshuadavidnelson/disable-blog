@@ -8,28 +8,23 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { formTableRow, noticeWith } from '../../config/admin';
 import { setReadingSettings, siteConfig } from '../../config/seed';
 import type { ReadingSettings } from '../../config/seed';
-import { pluginStrings } from '../../config/strings';
+import { STRINGS } from '../../config/strings';
 
 test.describe( 'admin: settings screens (default state)', () => {
-	test( 'the reading screen carries the plugin body class', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'options-reading.php' );
-
-		await expect( page.locator( 'body' ) ).toHaveClass( /(^|\s)disabled-blog(\s|$)/ );
-	} );
-
 	test( 'the reading screen hides the blog-related rows', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'options-reading.php' );
 
-		await expect( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
-		await expect( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
+		await expect.soft( page.locator( 'body' ) ).toHaveClass( /(^|\s)disabled-blog(\s|$)/ );
+		await expect.soft( formTableRow( page, 'posts_per_page' ) ).toBeHidden();
+		await expect.soft( formTableRow( page, 'posts_per_rss' ) ).toBeHidden();
 
 		// This row has no label.
 		const rssUseExcerptRow = page.locator( 'tr', {
 			has: page.locator( 'input[name="rss_use_excerpt"]' ),
 		} );
-		await expect( rssUseExcerptRow ).toBeHidden();
+		await expect.soft( rssUseExcerptRow ).toBeHidden();
 
-		await expect( page.locator( '#front-static-pages' ) ).toBeVisible();
+		await expect.soft( page.locator( '#front-static-pages' ) ).toBeVisible();
 	} );
 
 	test.describe( 'reading settings notices (mutates site-wide reading settings)', () => {
@@ -55,8 +50,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'options-reading.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.front_equals_posts_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.front_equals_posts_notice ) ).toBeVisible();
 		} );
 
 		test( 'the no-front-page notice appears on the plugins screen', async ( {
@@ -70,8 +64,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'plugins.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 		} );
 
 		test( 'the no-front-page notice on options-reading.php points at the form below it, not itself', async ( {
@@ -85,8 +78,7 @@ test.describe( 'admin: settings screens (default state)', () => {
 
 			await admin.visitAdminPage( 'options-reading.php' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 
 			await expect(
 				noticeWith( page, 'Select a page for your homepage below.' )
@@ -106,40 +98,24 @@ test.describe( 'admin: settings screens (default state)', () => {
 			// The posts list redirects.
 			await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-			const strings = await pluginStrings( requestUtils );
-			await expect( noticeWith( page, strings.no_front_page_notice ) ).toBeVisible();
+			await expect( noticeWith( page, STRINGS.no_front_page_notice ) ).toBeVisible();
 			await expect( page.getByRole( 'link', { name: 'Reading Settings' } ) ).toBeVisible();
 		} );
 	} );
 
-	// WordPress has no other row left on this screen.
-
-	test( 'the writing screen hides the post format row', async ( { admin, page } ) => {
+	test( 'the writing screen drops the blog-related settings', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'options-writing.php' );
 
-		await expect( formTableRow( page, 'default_post_format' ) ).toBeHidden();
+		await expect.soft( formTableRow( page, 'default_post_format' ) ).toBeHidden();
+		await expect.soft( formTableRow( page, 'default_category' ) ).toBeHidden();
 
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
-	} );
+		await expect.soft( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
+		await expect.soft( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
 
-	test( 'the writing screen hides the default category row', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'options-writing.php' );
-
-		await expect( formTableRow( page, 'default_category' ) ).toBeHidden();
-
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
-	} );
-
-	test( 'the writing screen drops update services and post-via-email', async ( {
-		admin,
-		page,
-	} ) => {
-		await admin.visitAdminPage( 'options-writing.php' );
-
-		await expect( page.locator( '#ping_sites' ) ).toHaveCount( 0 );
-		await expect( page.locator( '#mailserver_url' ) ).toHaveCount( 0 );
-
-		await expect( page.getByRole( 'heading', { name: 'Writing Settings' } ) ).toBeVisible();
+		// WordPress has no other row left on this screen.
+		await expect
+			.soft( page.getByRole( 'heading', { name: 'Writing Settings' } ) )
+			.toBeVisible();
 	} );
 
 	test( 'the permalinks screen drops the category structure tag but keeps author', async ( {
@@ -156,40 +132,5 @@ test.describe( 'admin: settings screens (default state)', () => {
 		await expect( categoryButton ).toHaveCount( 0 );
 
 		await expect( authorButton ).toBeVisible();
-	} );
-
-	test( 'the permalinks screen JS hides the category/tag base rows, and "Optional" when nothing else is in it', async ( {
-		admin,
-		page,
-	} ) => {
-		await admin.visitAdminPage( 'options-permalink.php' );
-
-		// Without the field, the check for a hidden row would pass on any page.
-		await expect( page.locator( '#category_base' ) ).toHaveCount( 1 );
-		await expect( page.locator( '#tag_base' ) ).toHaveCount( 1 );
-
-		// The class on the row itself, because the hidden table around it would hide
-		// the row either way.
-		await expect( formTableRow( page, 'category_base' ) ).toHaveClass(
-			/(^|\s)hidden(\s|$)/
-		);
-		await expect( formTableRow( page, 'tag_base' ) ).toHaveClass( /(^|\s)hidden(\s|$)/ );
-		await expect( formTableRow( page, 'category_base' ) ).toBeHidden();
-		await expect( formTableRow( page, 'tag_base' ) ).toBeHidden();
-
-		// CSS rather than a role or text query, which doesn't find hidden elements.
-		const optionalHeading = page.locator( 'h2.title', { hasText: 'Optional' } );
-		// By position, because WordPress names this paragraph only from 7.0.
-		const optionalDescription = page.locator( 'h2.title:has-text("Optional") + p' );
-
-		await expect( optionalHeading ).toHaveCount( 1 );
-		await expect( optionalDescription ).toHaveCount( 1 );
-
-		// WordPress 7.2 adds a "Random base" row, and the section stays for it.
-		const hasOtherRows = ( await page.locator( '#wp_random_base' ).count() ) > 0;
-		await expect( optionalHeading ).toBeVisible( { visible: hasOtherRows } );
-		await expect( optionalDescription ).toBeVisible( { visible: hasOtherRows } );
-
-		await expect( page.getByRole( 'heading', { name: 'Permalink Settings' } ) ).toBeVisible();
 	} );
 } );

@@ -88,10 +88,10 @@ jobs:
       continue-on-error: true
       run: |
         mkdir -p artifacts
-        npx wp-env run tests-cli -- wp eval 'error_log( "Debug log check" );' --skip-plugins --skip-themes
-        npx wp-env run tests-cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log
+        npx wp-env --config=.wp-env.test.json run cli -- wp eval 'error_log( "Debug log check" );' --skip-plugins --skip-themes
+        npx wp-env --config=.wp-env.test.json run cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log
 
-    - name: "Check the debug log for PHP fatals"
+    - name: "Check the debug log for PHP diagnostics"
       id: "debuglog"
       if: "always() && steps.env.outcome == 'success'"
       continue-on-error: true
@@ -109,7 +109,7 @@ jobs:
 
     - name: "Upload artifacts"
       if: "always()"
-      uses: "actions/upload-artifact@v4"
+      uses: "actions/upload-artifact@v7"
       with:
         name: "core-compat-${{ matrix.name }}-${{ github.run_id }}"
         path: "artifacts/"

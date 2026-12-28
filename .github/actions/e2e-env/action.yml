@@ -3,7 +3,7 @@ description: "Install dependencies, pin WordPress core and PHP, and start wp-env
 
 inputs:
   wp:
-    description: "WordPress core: latest (the core zip pinned in .wp-env.json), a version, master, or an https:// zip URL."
+    description: "WordPress core: latest (the core zip pinned in .wp-env.test.json), a version, master, or an https:// zip URL."
     required: true
   php:
     description: "PHP version for wp-env."
@@ -36,7 +36,7 @@ runs:
 
   - name: "Cache the Playwright browser"
     id: "playwright-cache"
-    uses: "actions/cache@v4"
+    uses: "actions/cache@v6"
     with:
       path: "~/.cache/ms-playwright"
       key: "playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}"
@@ -67,11 +67,11 @@ runs:
       DWPB_WP_VERSION: "${{ inputs.wp }}"
     run: |
       npm run test:e2e:core-version -- "${DWPB_WP_VERSION}"
-      cat .wp-env.override.json || echo "No override written: the core pinned in .wp-env.json applies."
+      cat .wp-env.test.override.json || echo "No override written: the core pinned in .wp-env.test.json applies."
 
-  - name: "Start wp-env"
+  - name: "Start the test site"
     shell: "bash"
-    run: "timeout 30m npm run env:start"
+    run: "timeout 30m npm run env:test -- start"
 
   - name: "Report the environment under test"
     id: "report"

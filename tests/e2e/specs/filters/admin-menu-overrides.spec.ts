@@ -6,12 +6,15 @@
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
-import { MENU_MEDIA, MENU_PAGES, MENU_TOOLS, MENU_SETTINGS, menuLink } from '../../config/admin';
+import {
+	MENU_AVAILABLE_TOOLS,
+	MENU_MEDIA,
+	MENU_PAGES,
+	MENU_TOOLS,
+	MENU_SETTINGS,
+	menuLink,
+} from '../../config/admin';
 import { setFilterOverrides, resetFilterOverrides } from '../../config/filter-overrides';
-
-// Scoped to `.wp-submenu`, because the top-level Tools link points to tools.php
-// too.
-const TOOLS_AVAILABLE_TOOLS_LINK = '#menu-tools .wp-submenu a[href="tools.php"]';
 
 test.describe( 'filters: dwpb_menu_pages_to_remove (append)', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
@@ -61,7 +64,7 @@ test.describe( 'filters: dwpb_menu_subpages_to_remove (set)', () => {
 	test( 'omitting the default entry reinstates Available Tools', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'edit.php', 'post_type=page' );
 
-		await expect( page.locator( TOOLS_AVAILABLE_TOOLS_LINK ) ).toBeVisible();
+		await expect( page.locator( MENU_AVAILABLE_TOOLS ) ).toBeVisible();
 		await expect( page.locator( MENU_TOOLS ) ).toBeVisible();
 	} );
 } );
