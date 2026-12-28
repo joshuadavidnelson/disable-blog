@@ -37,8 +37,8 @@
 - Keep posts out of the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it: Recently Published, Publishing Soon, and on WordPress 7.2, Published On This Day.
 - Unregister the Latest Posts and Calendar blocks, which list posts by default and have no setting to change it, and remove them from the block inserter. A page that already contains one renders without it. **New filter:** `dwpb_unregister_blocks` (default `true`, passed the block name) keeps a block.
 - Keep the Categories and Tag Cloud widgets when a custom post type uses categories or tags, and remove the Recent Comments widget when no other post type supports comments.
-- Add core compatibility checks: a core surface snapshot and a post leak crawl that run in CI, plus a weekly run against released, beta and nightly WordPress that files an issue when a check fails.
-- Run PHPCS on `tests/`, and PHPStan on the browser test fixtures and compat scripts.
+- Add a browser test that looks for a post in REST routes, pages, feeds, sitemaps, XML-RPC, abilities and comment counts, as a visitor and as an admin.
+- Run PHPCS on `tests/`, and PHPStan on the browser test fixtures.
 
 ## 0.5.6
 
