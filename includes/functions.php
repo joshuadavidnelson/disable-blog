@@ -59,6 +59,7 @@ function dwpb_post_types_with_feature( $feature, $args = array() ) {
 			}
 		}
 
+		// Keep the array if there are any, otherwise make it return false.
 		$post_types_with_feature = empty( $post_types_with_feature ) ? false : $post_types_with_feature;
 
 		wp_cache_set( $cache_name, $post_types_with_feature, 'post-types-by-feature' );
@@ -108,35 +109,28 @@ function dwpb_post_types_with_tax( $taxonomy, $args = array(), $output = 'names'
 		$taxonomy = $taxonomy->name;
 	}
 
-	// Runs on a cache hit too, because the filter below receives the result.
+	// Get all the post types.
 	$post_types = get_post_types( $args, $output );
 
-	// Hashed separately, so different arguments can't produce the same key.
-	$cache_name          = 'post-types-with-tax-' . md5( esc_attr( $taxonomy ) ) . '-' . md5( $output ) . '-' . md5( maybe_serialize( $args ) );
-	$post_types_with_tax = wp_cache_get( $cache_name, 'post-types-by-tax' );
+	// setup the finished product.
+	$post_types_with_tax = array();
+	foreach ( $post_types as $post_type ) {
 
-	if ( false === $post_types_with_tax || ! is_array( $post_types_with_tax ) ) {
-
-		$post_types_with_tax = array();
-		foreach ( $post_types as $post_type ) {
-
-			if ( is_object( $post_type ) ) {
-				$type = $post_type->name;
-			} else {
-				$type = (string) $post_type;
-			}
-
-			if ( ! empty( $type ) && 'post' !== $type ) {
-				$taxonomies = get_object_taxonomies( $type, 'names' );
-				if ( in_array( $taxonomy, $taxonomies, true ) ) {
-					$post_types_with_tax[] = $post_type;
-				}
-			}
+		// If post types are objects.
+		if ( is_object( $post_type ) ) {
+			$type = $post_type->name;
+			// If post types are strings.
+		} else {
+			$type = (string) $post_type;
 		}
 
-		$post_types_with_tax = empty( $post_types_with_tax ) ? false : $post_types_with_tax;
-
-		wp_cache_set( $cache_name, $post_types_with_tax, 'post-types-by-tax' );
+		// is the post included in this post type, but not 'post' type.
+		if ( ! empty( $type ) && 'post' !== $type ) {
+			$taxonomies = get_object_taxonomies( $type, 'names' );
+			if ( in_array( $taxonomy, $taxonomies, true ) ) {
+				$post_types_with_tax[] = $post_type;
+			}
+		}
 	}
 
 	/**

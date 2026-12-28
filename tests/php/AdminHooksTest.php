@@ -60,16 +60,12 @@ class AdminHooksTest extends TestCase {
 
 	private function stub_tax_lookup_plumbing() {
 		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturn( false );
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturn( null );
-		WP_Mock::userFunction( 'maybe_serialize' )->with( array() )->andReturn( 'a:0:{}' );
 	}
 
 	/**
 	 * Needs stub_tax_lookup_plumbing() first.
 	 */
 	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::userFunction( 'esc_attr' )->with( $taxonomy )->andReturn( $taxonomy );
 		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
 			->with( null, $taxonomy, array(), array(), 'names' )
 			->reply( $return_value );
