@@ -1,12 +1,14 @@
 # Install & Activate
 
+Disable Blog needs WordPress 5.9 or later and PHP 7.4 or later.
+
 ### Install & Activate via WordPress Plugins Screen
 
 1. From the WordPress admin screen, navigate to "Plugins."
-2. Click on the "Add New Plugin" button.
+2. Click on the "Add Plugin" button ("Add New Plugin" or "Add New" in older versions of WordPress).
 3. In the Search bar enter `Disable Blog`.
 4. Find the plugin in the results and click "Install Now."
-5. After installation, activate the plugin by clicking "Activate now."
+5. After installation, activate the plugin by clicking "Activate."
 
 ### Install via FTP
 
@@ -67,4 +69,4 @@ If it is not, add it to your `composer.json` along with the plugin:
 
 ### Next step
 
-Activating Disable Blog is not enough on its own. The plugin needs a static front page to redirect visitors to, or its redirects will not work. See [Setting Up Your Site](setting-up.md) to finish the setup.
+Activating Disable Blog is not enough on its own. The plugin needs a static front page to redirect visitors to, or its page redirects will not work. See [Setting Up Your Site](setting-up.md) to finish the setup.

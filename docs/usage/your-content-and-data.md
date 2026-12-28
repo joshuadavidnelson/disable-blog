@@ -29,7 +29,7 @@ Deactivate the plugin and everything returns immediately. Posts reappear on the 
 If you want that content gone for good, the order matters:
 
 1. Deactivate the plugin.
-2. Delete the posts you no longer want. Deleting a post also deletes its comments.
+2. Move the posts you no longer want to the Trash, then empty the Trash. Permanently deleting a post also deletes its comments.
 3. Delete any categories and tags you no longer need.
 4. Reactivate the plugin.
 

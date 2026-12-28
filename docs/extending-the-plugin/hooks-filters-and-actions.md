@@ -1,12 +1,9 @@
 # Hooks, Filters, and Actions
 
-Disable Blog has no settings page. Every behavior it controls, from redirects to
-dashboard widgets to comments, is adjustable through a filter or action instead. This page is the
-complete reference: every filter and action the plugin fires, with its parameters,
-defaults, and a working example.
+Disable Blog has no settings page. Every behavior it controls, from redirects to dashboard widgets to comments, is adjustable through a filter or action instead. This page is the complete reference: every filter and action the plugin fires, with its parameters, defaults, and a working example.
 
 {% hint style="info" %}
-Add any of the examples below to your theme's `functions.php` file or as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/).
+Add any of the examples below to your theme's `functions.php` file or as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/). The exception is [`dwpb_init`](#dwpb_init), which only works from an MU plugin or another plugin.
 {% endhint %}
 
 ### Index
@@ -41,15 +38,11 @@ Add any of the examples below to your theme's `functions.php` file or as an [MU 
 
 ### Redirects
 
-Disable Blog redirects front-end pages and admin screens that no longer apply once the
-blog is disabled. These filters control where those redirects go, whether they happen at
-all, and how the destination URL is built.
+Disable Blog redirects front-end pages and admin screens that no longer apply once the blog is disabled. These filters control where those redirects go, whether they happen at all, and how the destination URL is built.
 
 #### **`dwpb_redirect_front_end`**
 
-Toggles all front-end redirects at once. Return `false` to stop the plugin from
-redirecting single posts, archives, and the other pages listed under
-[Front-end page redirects](#front-end-page-redirects).
+Toggles all front-end redirects at once. Return `false` to stop the plugin from redirecting single posts, archives, and the other pages listed under [Front-end page redirects](#front-end-page-redirects).
 
 **Since:** 0.2.0
 
@@ -70,10 +63,7 @@ add_filter( 'dwpb_redirect_front_end', '__return_false' );
 
 #### **`dwpb_front_end_redirect_url`**
 
-Overrides the destination URL for every front-end redirect at once. It fires after the
-page-specific filter (for example `dwpb_redirect_post`) has already run, and receives
-that filter's result, so whatever it returns is where the plugin actually sends the
-visitor.
+Overrides the destination URL for every front-end redirect at once. It fires after the page-specific filter (for example `dwpb_redirect_post`) has already run, and receives that filter's result, so whatever it returns is where the plugin actually sends the visitor.
 
 **Since:** 0.5.0
 
@@ -95,9 +85,7 @@ add_filter( 'dwpb_front_end_redirect_url', function( $redirect_url ) {
 
 #### Front-end page redirects
 
-Six filters share one pattern: each is named `dwpb_redirect_<page>`, takes the site's
-front page URL as its only parameter, and returns the URL to redirect to. Only the first
-matching page below fires on a given request.
+Six filters share one pattern: each is named `dwpb_redirect_<page>`, takes the site's front page URL as its only parameter, and returns the URL to redirect to. Only the first matching page below fires on a given request.
 
 | Filter | Page | Redirects when |
 | --- | --- | --- |
@@ -128,15 +116,12 @@ add_filter( 'dwpb_redirect_post', function( $url ) {
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** `dwpb_redirect_category_archive` now fires on category archives.
-Before, category archives ran through `dwpb_redirect_blog_page` instead.
+**Changed in 0.5.7.** `dwpb_redirect_category_archive` now fires on category archives. Before, category archives ran through `dwpb_redirect_blog_page` instead.
 {% endhint %}
 
 #### **`dwpb_redirect_admin`**
 
-Toggles all admin redirects at once. Return `false` to stop the plugin from redirecting
-`post.php`, `edit.php`, and the other screens listed under
-[Admin screen redirects](#admin-screen-redirects).
+Toggles all admin redirects at once. Return `false` to stop the plugin from redirecting `post.php`, `edit.php`, and the other screens listed under [Admin screen redirects](#admin-screen-redirects).
 
 **Since:** 0.4.0
 
@@ -158,10 +143,7 @@ add_filter( 'dwpb_redirect_admin', '__return_false' );
 
 #### **`dwpb_admin_redirect_url`**
 
-Overrides the destination URL for every admin redirect at once. It runs on every admin
-page load, not only the nine screens below, receiving whatever the page-specific filter
-produced, or `false` if none of them matched. A callback that unconditionally returns a
-URL redirects every admin screen, so check `$redirect_url` before replacing it.
+Overrides the destination URL for every admin redirect at once. It runs on every admin page load, not only the nine screens below, receiving whatever the page-specific filter produced, or `false` if none of them matched. A callback that unconditionally returns a URL redirects every admin screen, so check `$redirect_url` before replacing it.
 
 **Since:** 0.5.0
 
@@ -186,9 +168,7 @@ add_filter( 'dwpb_admin_redirect_url', function( $redirect_url ) {
 
 #### Admin screen redirects
 
-Nine filters share one pattern: each is named `dwpb_redirect_admin_<screen>`, takes a URL
-as its only parameter, and returns the URL to redirect to. These do not run on Network
-Admin screens.
+Nine filters share one pattern: each is named `dwpb_redirect_admin_<screen>`, takes a URL as its only parameter, and returns the URL to redirect to. These do not run on Network Admin screens.
 
 | Filter | Screen | Redirects when |
 | --- | --- | --- |
@@ -222,17 +202,12 @@ add_filter( 'dwpb_redirect_admin_tools', function( $url ) {
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** `dwpb_redirect_admin_term` and `dwpb_redirect_admin_tools` now
-fire. Every filter in this table now
-receives the dashboard URL as its default, except the three noted above.
-`dwpb_redirect_admin_tools` also fires the older `dwpb_redirect_admin_options_tools`
-name. See [Deprecated](#deprecated).
+**Changed in 0.5.7.** `dwpb_redirect_admin_term` and `dwpb_redirect_admin_tools` now fire. Every filter in this table now receives the dashboard URL as its default, except the three noted above. `dwpb_redirect_admin_tools` also fires the older `dwpb_redirect_admin_options_tools` name. See [Deprecated](#deprecated).
 {% endhint %}
 
 #### **`dwpb_redirect_status_code`**
 
-Filters the HTTP status code used for every redirect the plugin performs, front-end and
-admin alike.
+Filters the HTTP status code used for every redirect the plugin performs, front-end and admin alike.
 
 **Since:** 0.5.0
 
@@ -256,9 +231,7 @@ add_filter( 'dwpb_redirect_status_code', function( $status_code, $current_url, $
 
 #### **`dwpb_pass_query_string_on_redirect`**
 
-Toggles whether the current request's query string is carried over to the redirect
-destination. Works together with [`dwpb_allowed_query_vars`](#dwpb_allowed_query_vars),
-which decides which keys are actually kept.
+Toggles whether the current request's query string is carried over to the redirect destination. Works together with [`dwpb_allowed_query_vars`](#dwpb_allowed_query_vars), which decides which keys are actually kept.
 
 **Since:** 0.5.0
 
@@ -277,23 +250,18 @@ add_filter( 'dwpb_pass_query_string_on_redirect', '__return_true' );
 {% endcode %}
 
 {% hint style="warning" %}
-Both filters are needed together. This one only switches on the mechanism that looks at
-the query string, it does not decide what gets kept. With `dwpb_allowed_query_vars` left
-at its empty default, nothing is carried over even when this returns `true`.
+Both filters are needed together. This one only switches on the mechanism that looks at the query string, it does not decide what gets kept. With `dwpb_allowed_query_vars` left at its empty default, nothing is carried over even when this returns `true`.
 {% endhint %}
 
 #### **`dwpb_allowed_query_vars`**
 
-Filters the list of query string keys allowed to pass through to a redirect
-destination. Only takes effect when
-[`dwpb_pass_query_string_on_redirect`](#dwpb_pass_query_string_on_redirect) also returns
-`true`.
+Filters the list of query string keys allowed to pass through to a redirect destination. Only takes effect when [`dwpb_pass_query_string_on_redirect`](#dwpb_pass_query_string_on_redirect) also returns `true`.
 
 **Since:** 0.5.0
 
 **Parameters:**
 
-* `array $allowed_query_vars` - The allowed query variable keys (default: `array()`)
+* `array $allowed_query_vars` - The allowed query variable keys, which are lowercased (default: `array()`)
 
 **Returns:** `array`
 
@@ -309,13 +277,11 @@ add_filter( 'dwpb_allowed_query_vars', function( $allowed_query_vars ) {
 
 ### Front-End
 
-These filters control what changes for site visitors: feeds, the X-Pingback header,
-XML-RPC methods, and sitemap entries.
+These filters control what changes for site visitors: feeds, the X-Pingback header, XML-RPC methods, and sitemap entries.
 
 #### **`dwpb_disable_feed`**
 
-Toggles whether a given feed request is disabled. Runs for the main post feed and, when
-no post type other than `post` supports comments, the comment feed too.
+Toggles whether a given feed request is disabled. Runs for the main post feed and, when no post type other than `post` supports comments, the comment feed too.
 
 **Since:** 0.4.0
 
@@ -331,15 +297,14 @@ no post type other than `post` supports comments, the comment feed too.
 
 {% code overflow="wrap" %}
 ```php
-// Keep the main post feed available.
+// Keep every feed available.
 add_filter( 'dwpb_disable_feed', '__return_false' );
 ```
 {% endcode %}
 
 #### **`dwpb_redirect_feeds`**
 
-Filters the URL a disabled feed request redirects to. This includes feeds requested with
-a query string, like `/?feed=rss2`.
+Filters the URL a disabled feed request redirects to. This includes feeds requested with a query string, like `/?feed=rss2`.
 
 **Since:** 0.4.0
 
@@ -385,9 +350,7 @@ add_filter( 'dwpb_feed_message', '__return_true' );
 
 #### **`dwpb_feed_die_message`**
 
-Filters the message shown when
-[`dwpb_feed_message`](#dwpb_feed_message) is set to `true`. Only `<a>` tags survive in
-the returned string; everything else is stripped.
+Filters the message shown when [`dwpb_feed_message`](#dwpb_feed_message) is set to `true`. Only `<a>` tags survive in the returned string; everything else is stripped.
 
 **Since:** 0.4.0
 
@@ -409,16 +372,11 @@ add_filter( 'dwpb_feed_die_message', function( $message ) {
 
 #### **`dwpb_disabled_xmlrpc_methods`**
 
-Filters the list of XML-RPC methods the plugin removes: the core, Blogger, and
-MovableType/MetaWeblog posting methods, pingback support, and the category and tag
-management methods, the last two only when no other post type uses that taxonomy.
+Filters the list of XML-RPC methods the plugin removes: the core, Blogger, and MovableType/MetaWeblog posting methods, `wp.getUsersBlogs`, the `demo.*` test methods, pingback support, and the category and tag management methods, the last two only when no other post type uses that taxonomy.
 
-The `system.*` methods are not on the list, because WordPress registers them again after
-this filter runs. Removing them here has no effect.
+The `system.*` methods are not on the list, because WordPress registers them again after this filter runs. Removing them here has no effect.
 
-Separately from this list, `wp.getComment`, `wp.editComment`, and `wp.deleteComment`
-answer "Invalid comment ID." for a comment on a post, unless
-[`dwpb_filter_comment_queries`](#dwpb_filter_comment_queries) returns `false`.
+Separately from this list, `wp.getComment`, `wp.editComment`, and `wp.deleteComment` answer "Invalid comment ID." for a comment on a post, unless [`dwpb_filter_comment_queries`](#dwpb_filter_comment_queries) returns `false`.
 
 **Since:** 0.5.0
 
@@ -438,19 +396,16 @@ add_filter( 'dwpb_disabled_xmlrpc_methods', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** `wp.deleteCategory` is now removed along with the other category
-methods.
+**Changed in 0.5.7.** `wp.deleteCategory` is now removed along with the other category methods.
 {% endhint %}
 
 {% hint style="info" %}
-On WordPress 7.1 and later, core removes `pingback.ping` itself outside of a production
-environment. That method stays gone there no matter what this filter returns.
+On WordPress 7.1 and later, core removes `pingback.ping` itself outside of a production environment. That method stays gone there no matter what this filter returns.
 {% endhint %}
 
 #### **`dwpb_remove_pingback_header`**
 
-Toggles the `X-Pingback` HTTP header WordPress normally sends. Applies on every
-supported WordPress version.
+Toggles the `X-Pingback` HTTP header WordPress normally sends. Applies on every supported WordPress version.
 
 **Since:** 0.4.0
 
@@ -496,9 +451,7 @@ add_filter( 'dwpb_disable_user_sitemap', '__return_true' );
 
 #### **`dwpb_disable_removed_sitemaps`**
 
-Toggles whether a request for a removed user sitemap, such as
-`/wp-sitemap-users-1.xml`, returns a 404. WordPress 7.1.1 and later send this 404 on their own,
-so the filter only matters on earlier versions.
+Toggles whether a request for a removed user sitemap, such as `/wp-sitemap-users-1.xml`, returns a 404. WordPress 7.1.1 and later send this 404 on their own, so the filter only matters on earlier versions.
 
 **Since:** 0.5.7
 
@@ -519,8 +472,7 @@ add_filter( 'dwpb_disable_removed_sitemaps', '__return_false' );
 
 ### Admin
 
-These filters control what changes in wp-admin: menus, dashboard widgets, sidebar
-widgets, and the Users table.
+These filters control what changes in wp-admin: menus, dashboard widgets, sidebar widgets, and the Users table.
 
 #### **`dwpb_menu_pages_to_remove`**
 
@@ -538,17 +490,21 @@ Filters the top-level admin pages the plugin removes.
 
 {% code overflow="wrap" %}
 ```php
-// Keep the Posts menu visible.
+// Remove the Media menu too.
 add_filter( 'dwpb_menu_pages_to_remove', function( $remove_pages ) {
-    return array_diff( $remove_pages, array( 'edit.php' ) );
+    $remove_pages[] = 'upload.php';
+    return $remove_pages;
 } );
 ```
 {% endcode %}
 
+{% hint style="info" %}
+Taking `edit.php` off this list does not bring the Posts menu back. The `post` content type is disabled as long as the blog is, so WordPress has no Posts menu to show.
+{% endhint %}
+
 #### **`dwpb_menu_subpages_to_remove`**
 
-Filters the admin submenu pages the plugin removes. Each array key is a top-level page
-slug, its value an array of submenu page slugs to remove from under it.
+Filters the admin submenu pages the plugin removes. Each array key is a top-level page slug, its value an array of submenu page slugs to remove from under it.
 
 **Since:** 0.4.0
 
@@ -572,9 +528,7 @@ add_filter( 'dwpb_menu_subpages_to_remove', function( $remove_subpages ) {
 
 #### **`dwpb_remove_options_writing`**
 
-Toggles the Settings > Writing screen. Off by default because other plugins often add
-their own fields to that screen. Setting this to `true` removes it from the admin menu
-and redirects any direct visit to Settings > General.
+Toggles the Settings > Writing screen. Off by default because other plugins often add their own fields to that screen. Setting this to `true` removes it from the admin menu and redirects any direct visit to Settings > General.
 
 **Since:** 0.4.5
 
@@ -594,10 +548,7 @@ add_filter( 'dwpb_remove_options_writing', '__return_true' );
 
 #### **`dwpb_unregister_widgets`**
 
-Filters whether each blog related legacy widget gets unregistered. Runs once per widget:
-Recent Comments, Tag Cloud, Categories, Archives, Calendar, Links, Recent Posts, and RSS.
-Recent Comments stays when another post type supports comments, which pages do by
-default. Categories and Tag Cloud stay when another post type uses that taxonomy.
+Filters whether each blog related classic widget gets unregistered. Runs once per widget: Recent Comments, Tag Cloud, Categories, Archives, Calendar, Links, Recent Posts, and RSS. Recent Comments stays when another post type supports comments, which pages do by default. Categories and Tag Cloud stay when another post type uses that taxonomy.
 
 **Since:** 0.4.0
 
@@ -623,9 +574,7 @@ add_filter( 'dwpb_unregister_widgets', function( $bool, $widget ) {
 
 #### **`dwpb_unregister_blocks`**
 
-Filters whether each block that only lists posts gets unregistered. Runs once per block:
-Latest Posts (`core/latest-posts`) and Calendar (`core/calendar`). An unregistered block
-is hidden from the inserter, and a page that already contains it renders without it.
+Filters whether each block that only lists posts gets unregistered. Runs once per block: Latest Posts (`core/latest-posts`) and Calendar (`core/calendar`). An unregistered block is hidden from the inserter, and a page that already contains it renders without it.
 
 **Since:** 0.5.7
 
@@ -652,12 +601,9 @@ add_filter( 'dwpb_unregister_blocks', function( $unregister, $block ) {
 
 #### **`dwpb_disable_{$metabox_id}`**
 
-Toggles a single dashboard widget. `{$metabox_id}` is either `dashboard_quick_press` or
-`dashboard_activity`, the two dashboard widgets the plugin removes. That makes two
-filters: `dwpb_disable_dashboard_quick_press` and `dwpb_disable_dashboard_activity`.
+Toggles a single dashboard widget. `{$metabox_id}` is either `dashboard_quick_press` (Quick Draft) or `dashboard_activity` (Activity), the two dashboard widgets the plugin removes. That makes two filters: `dwpb_disable_dashboard_quick_press` and `dwpb_disable_dashboard_activity`.
 
-If you keep the Activity widget, its Recently Published, Publishing Soon, and, on
-WordPress 7.2, Published On This Day lists still leave out posts.
+If you keep the Activity widget, its Recently Published, Publishing Soon, and, on WordPress 7.2, Published On This Day lists still leave out posts.
 
 **Since:** 0.4.1
 
@@ -671,15 +617,13 @@ WordPress 7.2, Published On This Day lists still leave out posts.
 
 {% code overflow="wrap" %}
 ```php
-// Keep the Quick Press dashboard widget.
+// Keep the Quick Draft dashboard widget.
 add_filter( 'dwpb_disable_dashboard_quick_press', '__return_false' );
 ```
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** `dwpb_disable_dashboard_recent_drafts` and
-`dwpb_disable_dashboard_incoming_links` no longer fire. WordPress does not register
-either widget on its own, so there is nothing for them to remove.
+**Changed in 0.5.7.** `dwpb_disable_dashboard_recent_drafts` and `dwpb_disable_dashboard_incoming_links` no longer fire. WordPress does not register either widget on its own, so there is nothing for them to remove.
 {% endhint %}
 
 #### **`dwpb_admin_user_post_types`**
@@ -707,13 +651,17 @@ add_filter( 'dwpb_admin_user_post_types', function( $post_types ) {
 
 #### **`dwpb_disable_user_post_column`**
 
-Toggles the Posts column that the plugin removes from the Users screen.
+Filters whether the plugin takes the Posts column out of the Users screen's list of columns. Return `false` to leave it in the list, for example for other code that reads or changes those columns.
+
+{% hint style="info" %}
+This does not make the Posts column show up. The `post` content type is disabled as long as the blog is, so its column stays hidden whatever this filter returns.
+{% endhint %}
 
 **Since:** 0.5.7 (as `dpwb_disable_user_post_column` since 0.5.0)
 
 **Parameters:**
 
-* `bool $bool` - True to remove the column (default: `true`)
+* `bool $bool` - True to take the column out of the list, false to leave it in, hidden (default: `true`)
 
 **Returns:** `bool`
 
@@ -721,21 +669,18 @@ Toggles the Posts column that the plugin removes from the Users screen.
 
 {% code overflow="wrap" %}
 ```php
-// Keep the Posts column on the Users screen.
+// Leave the Posts column in the list of columns. It stays hidden.
 add_filter( 'dwpb_disable_user_post_column', '__return_false' );
 ```
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** The correct filter name is `dwpb_disable_user_post_column`. The
-misspelled `dpwb_disable_user_post_column` still works. See [Deprecated](#deprecated).
+**Changed in 0.5.7.** The correct filter name is `dwpb_disable_user_post_column`. The misspelled `dpwb_disable_user_post_column` still works. See [Deprecated](#deprecated).
 {% endhint %}
 
 #### **`dwpb_create_user_{$post_type}_column`**
 
-Toggles the column the plugin adds to the Users screen for each post type in
-[`dwpb_admin_user_post_types`](#dwpb_admin_user_post_types), for example `page` or a
-custom post type added to author archives.
+Toggles the column the plugin adds to the Users screen for each post type in [`dwpb_admin_user_post_types`](#dwpb_admin_user_post_types), for example `page` or a custom post type added to author archives.
 
 **Since:** 0.5.7 (as `dpwb_create_user_{$post_type}_column` since 0.5.0)
 
@@ -755,9 +700,7 @@ add_filter( 'dwpb_create_user_event_column', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** The correct filter name is `dwpb_create_user_{$post_type}_column`.
-The misspelled `dpwb_create_user_{$post_type}_column` still works. See
-[Deprecated](#deprecated).
+**Changed in 0.5.7.** The correct filter name is `dwpb_create_user_{$post_type}_column`. The misspelled `dpwb_create_user_{$post_type}_column` still works. See [Deprecated](#deprecated).
 {% endhint %}
 
 ### Comments
@@ -766,13 +709,9 @@ This filter controls how the plugin hides comments left on posts.
 
 #### **`dwpb_filter_comment_queries`**
 
-Toggles hiding comments on posts. When `true`, no comment of any type on a post is
-returned by a comment query, the comments feed, the REST API, XML-RPC, the admin comment
-screens, or `wp comment list`, and comment counts leave them out. Comments on every
-other post type are returned as usual. Return `false` to leave comments to WordPress.
+Toggles hiding comments on posts. When `true`, no comment of any type on a post is returned by a comment query, the comments feed, the REST API, XML-RPC, the admin comment screens, or `wp comment list`, and comment counts leave them out. Comments on every other post type are returned as usual. Return `false` to leave comments to WordPress.
 
-The plugin also skips this while the Disable Comments plugin is active, whatever this
-filter returns. Privacy exports and erasures always include comments on posts.
+The plugin also skips this while the Disable Comments plugin is active, whatever this filter returns. Privacy exports and erasures always include comments on posts.
 
 **Since:** 0.5.7
 
@@ -792,21 +731,16 @@ add_filter( 'dwpb_filter_comment_queries', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-WooCommerce keeps its own cached comment counts. After adding or removing this filter on
-a site that uses it, run [`dwpb_flush_comment_caches()`](functions.md) once.
+WooCommerce keeps its own cached comment counts. After adding or removing this filter on a site that uses it, run [`dwpb_flush_comment_caches()`](functions.md) once.
 {% endhint %}
 
 ### Post Types & Taxonomies
 
-These filters control how the plugin detects which post types, other than `post`,
-support a given feature or taxonomy. That detection decides what stays enabled
-throughout the plugin.
+These filters control how the plugin detects which post types, other than `post`, support a given feature or taxonomy. That detection decides what stays enabled throughout the plugin.
 
 #### **`dwpb_post_types_supporting_{$feature}`**
 
-Filters the list of post types, other than `post`, that support a given `$feature`. The
-plugin uses this internally, for example `dwpb_post_types_supporting_comments`, to decide
-whether related admin screens, menus, and widgets stay active.
+Filters the list of post types, other than `post`, that support a given `$feature`. The plugin uses this internally, for example `dwpb_post_types_supporting_comments`, to decide whether related admin screens, menus, and widgets stay active.
 
 **Since:** 0.4.0
 
@@ -828,9 +762,7 @@ add_filter( 'dwpb_post_types_supporting_comments', '__return_false' );
 
 #### **`dwpb_taxonomy_support`**
 
-Short-circuits `dwpb_post_types_with_tax()`, the function the plugin uses internally to
-find which post types, other than `post`, use a given taxonomy. Returning anything other
-than `null` replaces the result entirely, skipping the plugin's own detection.
+Short-circuits `dwpb_post_types_with_tax()`, the function the plugin uses internally to find which post types, other than `post`, use a given taxonomy. Returning anything other than `null` replaces the result entirely, skipping the plugin's own detection.
 
 **Since:** 0.4.0
 
@@ -859,8 +791,7 @@ add_filter( 'dwpb_taxonomy_support', function( $override, $taxonomy, $post_types
 
 #### **`dwpb_tag_post_types`**
 
-Filters the post types shown on a tag archive that stays public because another post
-type uses the `post_tag` taxonomy.
+Filters the post types shown on a tag archive that stays public because another post type uses the `post_tag` taxonomy.
 
 **Since:** 0.4.0
 
@@ -884,8 +815,7 @@ add_filter( 'dwpb_tag_post_types', function( $post_types, $query ) {
 
 #### **`dwpb_category_post_types`**
 
-Filters the post types shown on a category archive that stays public because another
-post type uses the `category` taxonomy.
+Filters the post types shown on a category archive that stays public because another post type uses the `category` taxonomy.
 
 **Since:** 0.4.0
 
@@ -909,8 +839,7 @@ add_filter( 'dwpb_category_post_types', function( $post_types, $query ) {
 
 #### **`dwpb_disable_author_archives`**
 
-Toggles author archives entirely. Off by default because themes and plugins commonly
-repurpose the author archive as a profile page.
+Toggles author archives entirely. Off by default because themes and plugins commonly repurpose the author archive as a profile page.
 
 **Since:** 0.5.0
 
@@ -934,8 +863,7 @@ Turning this on also removes the users sitemap.
 
 #### **`dwpb_author_archive_post_types`**
 
-Adds post types to author archive pages. The returned array replaces the list entirely,
-so include `post` yourself if you still want ordinary posts to keep appearing.
+Adds post types to author archive pages. The returned array replaces the list entirely, so include `post` yourself if you still want ordinary posts to keep appearing.
 
 **Since:** 0.5.0
 
@@ -956,9 +884,7 @@ add_filter( 'dwpb_author_archive_post_types', function( $post_types ) {
 {% endcode %}
 
 {% hint style="info" %}
-This filter also decides whether the users sitemap appears. Left at its empty default,
-the users sitemap stays off. Adding any post type here turns it back on, unless
-`dwpb_disable_user_sitemap` overrides that.
+This filter also decides whether the users sitemap appears. Left at its empty default, the users sitemap stays off. Adding any post type here turns it back on, unless `dwpb_disable_user_sitemap` overrides that.
 {% endhint %}
 
 ### Actions
@@ -967,9 +893,7 @@ Disable Blog fires one action of its own.
 
 #### **`dwpb_init`**
 
-Fires at the very start of the plugin's main class constructor, before Disable Blog
-checks for an upgrade, loads its dependencies, or registers any of its own hooks. Use it
-to run code that needs to happen before anything else in the plugin.
+Fires at the very start of the plugin's main class constructor, before Disable Blog checks for an upgrade, loads its dependencies, or registers any of its own hooks. Use it to run code that needs to happen before anything else in the plugin. Hook it from an MU plugin or another plugin. It fires before the theme loads, so it never runs from a theme's `functions.php` file.
 
 **Since:** 0.4.0
 
@@ -987,13 +911,9 @@ add_action( 'dwpb_init', function() {
 
 ### Deprecated
 
-These filter names were deprecated in 0.5.7 and still work. Each one runs through
-`apply_filters_deprecated()`, so hooking it also triggers a WordPress deprecation
-notice.
+These filter names were deprecated in 0.5.7 and still work. Each one runs through `apply_filters_deprecated()`, so hooking it also triggers a WordPress deprecation notice.
 
-The replacement filter runs first, and the deprecated one then receives its result. If
-you have callbacks on both names, the deprecated name gets the final say. Move your code
-to the replacement and drop the old callback.
+The replacement filter runs first, and the deprecated one then receives its result. If you have callbacks on both names, the deprecated name gets the final say. Move your code to the replacement and drop the old callback.
 
 | Deprecated | Use instead |
 | --- | --- |
@@ -1003,6 +923,4 @@ to the replacement and drop the old callback.
 
 ***
 
-See [PHP Functions](functions.md) for the plugin's callable functions, and [Common
-Customizations](common-customizations.md) for task-oriented recipes built on the filters
-above.
+See [PHP Functions](functions.md) for the plugin's callable functions, and [Common Customizations](common-customizations.md) for task-oriented recipes built on the filters above.

@@ -49,7 +49,7 @@ Use `core/calendar` to keep the Calendar block instead. To list pages or other c
 
 <summary>I want to delete my posts and comments.</summary>
 
-Deleting a post also deletes its comments, but you need to do this in a specific order since the plugin redirects the screens you would normally use to delete them. See [Your Content & Data](your-content-and-data.md) for the full steps.
+Permanently deleting a post also deletes its comments, but you need to do this in a specific order since the plugin redirects the screens you would normally use to delete them. See [Your Content & Data](your-content-and-data.md) for the full steps.
 
 </details>
 
@@ -63,7 +63,7 @@ Use the `dwpb_disable_author_archives` filter. It defaults to `false` because ma
 add_filter( 'dwpb_disable_author_archives', '__return_true' );
 ```
 
-If some custom post types should still appear on author archives, list them with the `dwpb_author_archive_post_types` filter.
+This redirects every author archive. To keep author archives and choose which post types they show, leave this filter off and use `dwpb_author_archive_post_types` instead.
 
 </details>
 
@@ -79,7 +79,7 @@ Disable Blog has no settings page. Every behavior, from redirects to feeds to si
 
 <summary>Why is my blog page still showing?</summary>
 
-Disable Blog only redirects the front end when your site has a static front page set. If Settings > Reading > "Your homepage displays" is set to "Your latest posts" instead of a static page, none of the plugin's front-end redirects run, including the blog page. See [Setting Up Your Site](setting-up.md) for the full requirement.
+Disable Blog only redirects the front end when your site has a static front page set. If Settings > Reading > "Your homepage displays" is set to "Your latest posts" instead of a static page, none of the plugin's page redirects run, including the one for the blog page. See [Setting Up Your Site](setting-up.md) for the full requirement.
 
 </details>
 

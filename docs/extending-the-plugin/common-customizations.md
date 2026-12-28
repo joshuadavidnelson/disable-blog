@@ -111,24 +111,26 @@ add_filter( 'dwpb_remove_options_writing', '__return_true' );
 
 Turning it on removes Settings > Writing from the admin menu and redirects any direct visit to it.
 
-### Keep a feed alive
-
-Add this to your theme's `functions.php` file or as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/):
+### Keep the main feed
 
 {% code overflow="wrap" %}
 ```php
-function my_dwpb_keep_comment_feed_alive( $disable, $post, $is_comment_feed ) {
-    if ( $is_comment_feed ) {
+function my_dwpb_keep_main_feed( $disable, $post, $is_comment_feed ) {
+    if ( ! $is_comment_feed ) {
         return false;
     }
 
     return $disable;
 }
-add_filter( 'dwpb_disable_feed', 'my_dwpb_keep_comment_feed_alive', 10, 3 );
+add_filter( 'dwpb_disable_feed', 'my_dwpb_keep_main_feed', 10, 3 );
 ```
 {% endcode %}
 
-`$disable` arrives as `true`, meaning the plugin is about to shut the feed off. Return `false` to let that one through. `$post` is the global post object, and `$is_comment_feed` tells you whether the request is a comment feed rather than the main content feed. The example above keeps comment feeds working and leaves everything else disabled. Flip the condition to keep the main feed instead and disable comment feeds.
+`$disable` arrives as `true`, meaning the plugin is about to shut the feed off. Return `false` to let it through. `$post` is the global post object, and `$is_comment_feed` tells you whether the request is a comment feed rather than the main content feed.
+
+The feed lists your posts again, but the links in it still redirect to your homepage.
+
+Comment feeds need no code. They keep working as long as a post type other than `post` supports comments, which pages do by default. Comments on posts are left out of them.
 
 ### Show a message instead of redirecting a feed
 
@@ -162,7 +164,7 @@ add_filter( 'dwpb_allowed_query_vars', 'my_dwpb_allowed_query_vars' );
 {% endcode %}
 
 {% hint style="warning" %}
-Both filters are needed together. `dwpb_pass_query_string_on_redirect` only switches on the mechanism that looks at the current query string, it does not decide what gets kept. `dwpb_allowed_query_vars` decides that, and it defaults to an empty array. With no keys on that list, turning on `dwpb_pass_query_string_on_redirect` by itself carries nothing over, because there is nothing allowed to copy yet.
+Both filters are needed together. `dwpb_pass_query_string_on_redirect` only switches on the mechanism that looks at the current query string, it does not decide what gets kept. `dwpb_allowed_query_vars` decides that, and it defaults to an empty array. With no keys on that list, turning on `dwpb_pass_query_string_on_redirect` by itself carries nothing over, because there is nothing allowed to copy yet. The keys are lowercased before they are compared, so a query string key with capital letters is never kept.
 {% endhint %}
 
 ### Add custom post types to author archives
@@ -189,7 +191,7 @@ This filter also decides whether the users sitemap appears. Left untouched, the 
 
 ### Keep a dashboard widget
 
-The plugin removes two dashboard widgets by default: Quick Press and Activity. Keep one by returning false from its own filter.
+The plugin removes two dashboard widgets by default: Quick Draft (`dashboard_quick_press`) and Activity (`dashboard_activity`). Keep one by returning false from its own filter.
 
 {% code overflow="wrap" %}
 ```php
