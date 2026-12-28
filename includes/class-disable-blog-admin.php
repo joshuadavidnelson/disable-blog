@@ -1455,7 +1455,8 @@ class Disable_Blog_Admin {
 	public function manage_users_columns( $columns ) {
 
 		/**
-		 * Disable the user post column.
+		 * Disable the user post column. It stays hidden either way while the `post`
+		 * type is disabled.
 		 *
 		 * @since 0.5.7
 		 * @param bool $bool True to remove the column, defaults to true.
@@ -1486,7 +1487,7 @@ class Disable_Blog_Admin {
 			 * Create a new column for 'pages' similar to the original 'post' column.
 			 *
 			 * @since 0.5.7
-			 * @param bool $bool True to remove the column, defaults to true.
+			 * @param bool $bool True to add the column, defaults to true.
 			 * @return bool
 			 */
 			$create_user_post_type_column = apply_filters( "dwpb_create_user_{$post_type}_column", true );
@@ -1495,7 +1496,7 @@ class Disable_Blog_Admin {
 			 * Create a new column for 'pages' similar to the original 'post' column.
 			 *
 			 * @deprecated 0.5.7 Use `dwpb_create_user_{$post_type}_column` instead.
-			 * @param bool $bool True to remove the column, defaults to true.
+			 * @param bool $bool True to add the column, defaults to true.
 			 * @return bool
 			 */
 			$create_user_post_type_column = apply_filters_deprecated( "dpwb_create_user_{$post_type}_column", array( $create_user_post_type_column ), '0.5.7', "dwpb_create_user_{$post_type}_column" );
