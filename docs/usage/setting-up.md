@@ -21,7 +21,7 @@ If you do set one, Disable Blog redirects it to your homepage, the same as it re
 
 Disable Blog works by redirecting posts, archives, and the blog index to your homepage. To send visitors anywhere, it needs to know which page that is.
 
-If "Your homepage displays" is still set to "Your latest posts," WordPress has no static front page, and the plugin has nothing to redirect to. None of its front-end redirects run in that case, so posts, archives, and the blog index all stay live and reachable.
+If "Your homepage displays" is still set to "Your latest posts," WordPress has no static front page, and the plugin has nothing to redirect to. None of its front-end redirects run in that case, so posts, archives, and the blog index all stay live and reachable. The same applies when the homepage is set to a post, or to a page that no longer exists.
 
 The rest of the plugin still works. Posts stay out of search results, the REST API, and the admin menu either way. It is only the redirects that need a homepage.
 

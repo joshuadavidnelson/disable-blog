@@ -15,7 +15,7 @@ Disable Blog leaves comments turned on, because pages and other post types can u
 Disable Blog hides comments left on posts, for every user, everywhere: the Comments screen, comment counts, the comments feed, the REST API, XML-RPC, and WP-CLI. Comments on pages and other post types are not affected. The comments are still in the database, and deactivating the plugin brings them back.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** Before, comments on posts were only hidden from the admin Comments screen.
+**Changed in 0.5.7.** Comments on posts are hidden across the whole site.
 {% endhint %}
 
 To show comments on posts again while the plugin is active, add this to your theme's `functions.php` file or as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/):

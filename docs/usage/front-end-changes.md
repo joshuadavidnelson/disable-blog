@@ -28,7 +28,7 @@ Redirects use a 301 (Moved Permanently) status by default. Change it with the
 
 Query strings are dropped from the destination URL by default. Allow specific ones
 through with the `dwpb_pass_query_string_on_redirect` and `dwpb_allowed_query_vars`
-filters.
+filters. Search results filtered by category or tag are not redirected.
 
 Turn off all front-end redirects at once with `dwpb_redirect_front_end`, or override the
 destination URL for all of them with `dwpb_front_end_redirect_url`. Each row in the table
@@ -36,9 +36,8 @@ above also has its own filter, named for the page it redirects, for example
 `dwpb_redirect_post` for single posts.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** A redirect now runs even when the page and its destination differ
-only by a query string, for example a request to your homepage with extra query
-variables.
+**Changed in 0.5.7.** A redirect is skipped only when the full current URL, including its
+query string, matches the destination. A trailing slash makes no difference.
 {% endhint %}
 
 ### Feeds
@@ -49,8 +48,8 @@ RSS2, RDF, and Atom. This includes requests made with a query string, like
 are not affected.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** Feeds requested with a query string, like `/?feed=rss2`, are now
-disabled too. Before, they still showed your posts.
+**Changed in 0.5.7.** Feeds requested by query string (`/?feed=rss2`) now follow the same
+feed settings as `/feed/`.
 {% endhint %}
 
 Visiting the feed redirects to your homepage by default, using the same redirect
@@ -81,6 +80,8 @@ the `dwpb_author_archive_post_types` filter. That filter replaces the list of po
 entirely, so include `post` yourself if you still want ordinary posts to appear alongside
 the others.
 
+The `author` query parameter is ignored when author archives are disabled.
+
 ### Sitemaps
 
 Disable Blog updates WordPress's built-in XML sitemaps to match the rest of the site.
@@ -92,13 +93,11 @@ Disable Blog updates WordPress's built-in XML sitemaps to match the rest of the 
   types to author archives with the `dwpb_author_archive_post_types` filter. Override
   this directly with `dwpb_disable_user_sitemap`.
 
-Requesting a sitemap the plugin has removed, such as `/wp-sitemap-users-1.xml`, returns
-a 404. WordPress 7.1.1 and later do this on their own. On earlier versions, turn it off
+Requesting a removed user sitemap, such as `/wp-sitemap-users-1.xml`, returns a 404. WordPress 7.1.1 and later do this on their own. On earlier versions, turn it off
 with `dwpb_disable_removed_sitemaps`.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** A removed sitemap now returns a 404. Before, it could show a live
-page instead.
+**Changed in 0.5.7.** Removed user sitemaps return a 404.
 {% endhint %}
 
 ### Comments
@@ -108,12 +107,11 @@ administrators included. They don't appear in comment lists, the Latest Comments
 the comments feed, the REST API, or XML-RPC. This covers
 every comment type, including pingbacks and trackbacks.
 
-Comments on pages, and on any other post type that supports comments, are not affected.
+Comments on pages, and on any other post type, are not affected.
 They show and work exactly as before.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** Comments on posts used to be hidden only on the admin Comments
-screen. They are now hidden across the whole site.
+**Changed in 0.5.7.** Comments on posts are hidden across the whole site.
 {% endhint %}
 
 The comments stay in the database. Deactivate the plugin and they come back. To show
@@ -139,7 +137,8 @@ The Query Loop block still works. Its default post type changes from `post` to `
 
 Posts are left out of features WordPress 7.2 adds for content:
 
-* The random content link, `/?random=1`, never sends a visitor to a post.
+* The random content link, `/?random=1`, never sends a visitor to a post. When no other
+  post type supports it, the link and its field in Settings > Permalinks are turned off.
 * Posts are not embeddable.
 * Posts are left out of the `core/content-query` ability.
 

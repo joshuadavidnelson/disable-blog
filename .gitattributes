@@ -26,3 +26,5 @@
 /CHANGELOG.md export-ignore
 /code-of-conduct.md export-ignore
 /contributing.md export-ignore
+/docs export-ignore
+/.gitbook.yaml export-ignore

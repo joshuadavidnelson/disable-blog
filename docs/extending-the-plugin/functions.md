@@ -118,10 +118,8 @@ counts WooCommerce keeps. Takes no parameters and returns nothing. Added in 0.5.
 
 The plugin calls this itself on activation, on deactivation, after the plugin is
 updated, and when Disable Comments is activated or deactivated. Call it yourself after
-you change which comments the plugin hides, for example after adding or removing a
-`dwpb_filter_comment_queries` callback on a site with a persistent object cache.
-Without it, cached comment lists and counts keep their old values until the comment
-cache next changes.
+you add or remove a `dwpb_filter_comment_queries` callback on a site with WooCommerce,
+which keeps its own cached comment counts.
 
 It only needs to run once after the change. With WP-CLI:
 

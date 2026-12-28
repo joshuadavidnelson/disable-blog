@@ -231,5 +231,5 @@ add_filter( 'dwpb_filter_comment_queries', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-On a site with a persistent object cache, run [`dwpb_flush_comment_caches()`](functions.md) once after adding or removing this filter, so cached comment lists and counts update right away.
+If you use WooCommerce, run [`dwpb_flush_comment_caches()`](functions.md) once after adding or removing this filter, so its cached comment counts update right away.
 {% endhint %}

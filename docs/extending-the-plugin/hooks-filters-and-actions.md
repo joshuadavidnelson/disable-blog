@@ -195,8 +195,8 @@ Admin screens.
 | `dwpb_redirect_admin_post` | `post.php` (edit a single post) | The post being edited is the `post` type |
 | `dwpb_redirect_admin_edit` | `edit.php` (Posts list) | No post type is specified, or it is explicitly `post` |
 | `dwpb_redirect_admin_post_new` | `post-new.php` (Add New Post) | No post type is specified, or it is explicitly `post` |
-| `dwpb_redirect_admin_term` | `term.php` (edit a single term) | The taxonomy is not used by another post type |
-| `dwpb_redirect_admin_edit_tags` | `edit-tags.php` (Categories/Tags list) | The taxonomy is not used by another post type |
+| `dwpb_redirect_admin_term` | `term.php` (edit a single term) | The taxonomy is Categories or Tags, and no other post type uses it |
+| `dwpb_redirect_admin_edit_tags` | `edit-tags.php` (Categories/Tags list) | The taxonomy is Categories or Tags, and no other post type uses it |
 | `dwpb_redirect_admin_edit_comments` | `edit-comments.php` (Comments) | No post type other than `post` supports comments |
 | `dwpb_redirect_admin_options_discussion` | `options-discussion.php` (Settings > Discussion) | No post type other than `post` supports comments |
 | `dwpb_redirect_admin_options_writing` | `options-writing.php` (Settings > Writing) | The `dwpb_remove_options_writing` filter is set to `true`. Off by default |
@@ -223,10 +223,10 @@ add_filter( 'dwpb_redirect_admin_tools', function( $url ) {
 
 {% hint style="info" %}
 **Changed in 0.5.7.** `dwpb_redirect_admin_term` and `dwpb_redirect_admin_tools` now
-fire. Before, `term.php` and `tools.php` never redirected. Every filter in this table now
+fire. Every filter in this table now
 receives the dashboard URL as its default, except the three noted above.
 `dwpb_redirect_admin_tools` also fires the older `dwpb_redirect_admin_options_tools`
-name, which had no effect before 0.5.7. See [Deprecated](#deprecated).
+name. See [Deprecated](#deprecated).
 {% endhint %}
 
 #### **`dwpb_redirect_status_code`**
@@ -496,9 +496,8 @@ add_filter( 'dwpb_disable_user_sitemap', '__return_true' );
 
 #### **`dwpb_disable_removed_sitemaps`**
 
-Toggles whether a request for a sitemap sub-file the plugin has removed entirely, such as
-`/wp-sitemap-users-1.xml` once the users provider is gone, returns a 404 instead of
-falling through to a normal page. WordPress 7.1.1 and later send this 404 on their own,
+Toggles whether a request for a removed user sitemap, such as
+`/wp-sitemap-users-1.xml`, returns a 404. WordPress 7.1.1 and later send this 404 on their own,
 so the filter only matters on earlier versions.
 
 **Since:** 0.5.7
@@ -513,7 +512,7 @@ so the filter only matters on earlier versions.
 
 {% code overflow="wrap" %}
 ```php
-// Let removed sitemap sub-files fall through instead of returning a 404.
+// Leave requests for removed user sitemaps to WordPress.
 add_filter( 'dwpb_disable_removed_sitemaps', '__return_false' );
 ```
 {% endcode %}
@@ -769,9 +768,8 @@ This filter controls how the plugin hides comments left on posts.
 
 Toggles hiding comments on posts. When `true`, no comment of any type on a post is
 returned by a comment query, the comments feed, the REST API, XML-RPC, the admin comment
-screens, or `wp comment list`, and comment counts leave them out. Comments, pingbacks,
-and trackbacks are only returned for post types that support comments. Return `false`
-to leave comments to WordPress.
+screens, or `wp comment list`, and comment counts leave them out. Comments on every
+other post type are returned as usual. Return `false` to leave comments to WordPress.
 
 The plugin also skips this while the Disable Comments plugin is active, whatever this
 filter returns. Privacy exports and erasures always include comments on posts.
@@ -794,9 +792,8 @@ add_filter( 'dwpb_filter_comment_queries', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-Comment queries are cached by their arguments. With a persistent object cache, a change
-made only through this filter takes effect the next time the comment cache changes, for
-example when a comment is added or edited.
+WooCommerce keeps its own cached comment counts. After adding or removing this filter on
+a site that uses it, run [`dwpb_flush_comment_caches()`](functions.md) once.
 {% endhint %}
 
 ### Post Types & Taxonomies
@@ -810,10 +807,6 @@ throughout the plugin.
 Filters the list of post types, other than `post`, that support a given `$feature`. The
 plugin uses this internally, for example `dwpb_post_types_supporting_comments`, to decide
 whether related admin screens, menus, and widgets stay active.
-
-`dwpb_post_types_supporting_comments` also decides which post types have their comments,
-pingbacks, and trackbacks returned by comment queries while
-[`dwpb_filter_comment_queries`](#dwpb_filter_comment_queries) is on.
 
 **Since:** 0.4.0
 

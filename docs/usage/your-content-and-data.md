@@ -18,6 +18,8 @@ Comments left on posts are hidden the same way, for every user, in every comment
 
 Privacy requests still cover comments on posts. When you export or erase a person's data under Tools, their comments on posts are included.
 
+Empty Spam and Empty Trash on the Comments screen delete every spam or trashed comment on the site, including those on posts, which the screen does not list.
+
 ### Getting your content back
 
 Deactivate the plugin and everything returns immediately. Posts reappear on the front end, comments come back, and the Posts menu returns in wp-admin. Nothing needs to be restored or re-imported, because nothing was ever removed.

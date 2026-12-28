@@ -30,8 +30,8 @@ and the rest go to the dashboard. These redirects don't run on Network Admin scr
 | `post.php` (edit a single post) | Dashboard | The post being edited is the `post` type |
 | `edit.php` (Posts list) | `edit.php?post_type=page` (Pages list) | No post type is specified, or it's explicitly `post` |
 | `post-new.php` (Add New Post) | `post-new.php?post_type=page` (Add New Page) | No post type is specified, or it's explicitly `post` |
-| `edit-tags.php` (Categories/Tags list) | Dashboard | The taxonomy isn't used by another post type |
-| `term.php` (edit a single term) | Dashboard | The taxonomy isn't used by another post type |
+| `edit-tags.php` (Categories/Tags list) | Dashboard | The taxonomy is Categories or Tags, and no other post type uses it |
+| `term.php` (edit a single term) | Dashboard | The taxonomy is Categories or Tags, and no other post type uses it |
 | `edit-comments.php` (Comments) | Dashboard | No post type other than `post` supports comments |
 | `options-discussion.php` (Settings > Discussion) | Dashboard | No post type other than `post` supports comments |
 | `options-writing.php` (Settings > Writing) | `options-general.php` (Settings > General) | The `dwpb_remove_options_writing` filter is set to `true`. Off by default |
@@ -44,7 +44,7 @@ them. Each row also has its own filter, named for the screen it redirects, for e
 
 {% hint style="info" %}
 **Changed in 0.5.7.** The Tools screen (`tools.php`) and the single term edit screen
-(`term.php`) now redirect as listed. Before, both stayed reachable.
+(`term.php`) now redirect as listed.
 {% endhint %}
 
 ### Comments
@@ -64,8 +64,7 @@ else on your site removes comment support from every post type except `post`.
 Comments left on posts are hidden for every user, administrators included, everywhere
 in the admin:
 
-* The Comments screen lists only comments on pages and other post types that support
-  comments.
+* The Comments screen lists only comments on pages and other post types.
 * Opening a comment on a post directly, at `comment.php`, shows WordPress's own
   "Invalid comment ID." message.
 * `wp comment list` in WP-CLI leaves them out.
@@ -74,9 +73,8 @@ Comment counts leave out comments on posts everywhere too: the Activity widget, 
 Comments screen's status links, the toolbar bubble, and the Comments menu badge.
 
 {% hint style="info" %}
-**Changed in 0.5.7.** Comments on posts used to be filtered from the Comments screen
-only. They are now hidden from every comment list, count, and comment screen, on the
-front end too. See [Front-End Changes](front-end-changes.md#comments).
+**Changed in 0.5.7.** Comments on posts are hidden from every comment list, count, and
+comment screen, on the front end too. See [Front-End Changes](front-end-changes.md#comments).
 {% endhint %}
 
 Comments on posts are not deleted. Privacy exports and erasures under Tools still
