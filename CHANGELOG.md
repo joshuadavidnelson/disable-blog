@@ -27,7 +27,7 @@
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
 - Add core compatibility checks: a core surface snapshot and a post leak crawl that run in CI, plus a weekly run against released, beta and nightly WordPress that files an issue when a check fails.
-- Run PHPCS and PHPStan on `tests/`.
+- Run PHPCS on `tests/`, and PHPStan on the browser test fixtures and compat scripts.
 
 ## 0.5.6
 

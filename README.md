@@ -155,4 +155,4 @@ npm run env:test -- reset
 npm run env:test -- start
 ```
 
-Keep that order. Without `--update`, wp-env keeps the version it already downloaded, and without `reset`, an older WordPress can crash on the newer version's database. `npm run test:e2e:core-version -- latest` goes back to the current release.
+Keep that order. Without `--update`, wp-env keeps the version it already downloaded, and without `reset`, an older WordPress can crash on the newer version's database. `npm run test:e2e:core-version -- latest` goes back to the version in `.wp-env.test.json`.
