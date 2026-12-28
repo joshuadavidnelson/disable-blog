@@ -343,17 +343,17 @@ class AdminCommentsTest extends TestCase {
 	 * An overload mock, so WP_Query exists only in the isolated process of the test
 	 * that uses it.
 	 */
-	private function stub_wp_query_returns_posts( array $posts, &$captured_args = null ) {
+	private function stub_wp_query_found_posts( $found_posts, &$captured_args = null ) {
 		$container = Mockery::getContainer();
 		$container->mock( 'overload:WP_Query' )
 			->shouldReceive( '__construct' )
 			->once()
 			->andReturnUsing(
-				function ( $args ) use ( $container, $posts, &$captured_args ) {
-					$captured_args    = $args;
-					$mocks            = $container->getMocks();
-					$instance         = end( $mocks );
-					$instance->posts  = $posts;
+				function ( $args ) use ( $container, $found_posts, &$captured_args ) {
+					$captured_args         = $args;
+					$mocks                 = $container->getMocks();
+					$instance              = end( $mocks );
+					$instance->found_posts = $found_posts;
 				}
 			);
 	}
@@ -364,12 +364,12 @@ class AdminCommentsTest extends TestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function test_get_term_post_count_by_type_returns_post_count_when_posts_found() {
-		$this->stub_wp_query_returns_posts( array( 101, 102, 103 ) );
+	public function test_get_term_post_count_by_type_returns_a_count_above_100() {
+		$this->stub_wp_query_found_posts( 250 );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
-		$this->assertSame( 3, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
+		$this->assertSame( 250, $admin->get_term_post_count_by_type( 5, 'category', 'page' ) );
 	}
 
 	/**
@@ -377,7 +377,7 @@ class AdminCommentsTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_get_term_post_count_by_type_returns_zero_when_no_posts_found() {
-		$this->stub_wp_query_returns_posts( array() );
+		$this->stub_wp_query_found_posts( 0 );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 
@@ -385,14 +385,12 @@ class AdminCommentsTest extends TestCase {
 	}
 
 	/**
-	 * The cap of 100 posts is also the highest count the term list can show.
-	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	public function test_get_term_post_count_by_type_builds_expected_query_args() {
 		$captured_args = null;
-		$this->stub_wp_query_returns_posts( array(), $captured_args );
+		$this->stub_wp_query_found_posts( 0, $captured_args );
 
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->get_term_post_count_by_type( 7, 'post_tag', 'page' );
@@ -400,9 +398,9 @@ class AdminCommentsTest extends TestCase {
 		$this->assertSame(
 			array(
 				'fields'                 => 'ids',
-				'posts_per_page'         => 100,
+				'posts_per_page'         => 1,
 				'post_type'              => 'page',
-				'no_found_rows'          => true,
+				'no_found_rows'          => false,
 				'update_post_meta_cache' => false,
 				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 					array(

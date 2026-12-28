@@ -8,6 +8,41 @@
 require_once __DIR__ . '/../../includes/class-disable-blog.php';
 
 /**
+ * Static, because upgrade_check() is static and has no instance to record on.
+ */
+class DisableBlogBootRecorder extends Disable_Blog {
+
+	/**
+	 * @var string[]
+	 */
+	public static $calls = array();
+
+	protected static function upgrade_check() {
+		self::$calls[] = 'upgrade_check';
+	}
+
+	protected function load_dependencies() {
+		self::$calls[] = 'load_dependencies';
+	}
+
+	protected function set_locale() {
+		self::$calls[] = 'set_locale';
+	}
+
+	public function plugin_integrations() {
+		self::$calls[] = 'plugin_integrations';
+	}
+
+	protected function define_admin_hooks() {
+		self::$calls[] = 'define_admin_hooks';
+	}
+
+	protected function define_public_hooks() {
+		self::$calls[] = 'define_public_hooks';
+	}
+}
+
+/**
  * @covers Disable_Blog
  */
 class DisableBlogTest extends TestCase {
@@ -72,6 +107,79 @@ class DisableBlogTest extends TestCase {
 				);
 			},
 			$hooks
+		);
+	}
+
+	public function test_constructor_sets_the_name_and_version_without_booting() {
+		DisableBlogBootRecorder::$calls = array();
+
+		$disable_blog = new DisableBlogBootRecorder( 'disable-blog', '9.9.9', false );
+
+		$this->assertSame( 'disable-blog', $disable_blog->get_plugin_name() );
+		$this->assertSame( '9.9.9', $disable_blog->get_version() );
+		$this->assertSame( array(), DisableBlogBootRecorder::$calls );
+	}
+
+	/**
+	 * Code that hooks dwpb_init relies on it running before everything else, and
+	 * the upgrade check needs a function from the files load_dependencies() loads.
+	 */
+	public function test_constructor_boots_in_order_by_default() {
+		DisableBlogBootRecorder::$calls = array();
+
+		// `null` matches a call without arguments.
+		WP_Mock::onAction( 'dwpb_init' )->with( null )->perform(
+			static function () {
+				DisableBlogBootRecorder::$calls[] = 'dwpb_init';
+			}
+		);
+
+		new DisableBlogBootRecorder( 'disable-blog', '9.9.9' );
+
+		$this->assertSame(
+			array(
+				'dwpb_init',
+				'load_dependencies',
+				'upgrade_check',
+				'set_locale',
+				'plugin_integrations',
+				'define_admin_hooks',
+				'define_public_hooks',
+			),
+			DisableBlogBootRecorder::$calls
+		);
+	}
+
+	/**
+	 * A wrong path would be fatal in require_once.
+	 */
+	public function test_load_dependencies_loads_the_classes_with_the_loader_already_set() {
+		$repo_root = dirname( __DIR__, 2 );
+
+		WP_Mock::userFunction( 'plugin_dir_path' )->once()->with( $repo_root . '/includes' )->andReturn( $repo_root . '/' );
+
+		$loader = new class() extends Disable_Blog_Loader {
+			/**
+			 * @var string[]
+			 */
+			public $autoloaded = array();
+
+			public function autoloader( $requested_class ) {
+				$this->autoloaded[] = $requested_class;
+			}
+		};
+
+		$this->invoke_private( $this->make_disable_blog( 'disable-blog', '9.9.9', $loader ), 'load_dependencies' );
+
+		$this->assertSame(
+			array(
+				'Disable_Blog_I18n',
+				'Disable_Blog_Functions',
+				'Disable_Blog_Admin',
+				'Disable_Blog_Public',
+				'Disable_Blog_Integrations',
+			),
+			$loader->autoloaded
 		);
 	}
 

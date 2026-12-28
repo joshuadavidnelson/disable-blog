@@ -208,6 +208,35 @@ class HelperFunctionsTest extends TestCase {
 		$this->assertSame( array( 'page' ), $result );
 	}
 
+	/**
+	 * Only null means no override.
+	 */
+	public function test_post_types_with_tax_filter_returning_false_is_honoured() {
+		WP_Mock::userFunction( 'get_post_types' )->once()->with( array(), 'names' )->andReturn( array( 'page' ) );
+		WP_Mock::userFunction( 'get_object_taxonomies' )->once()->with( 'page', 'names' )->andReturn( array( 'category' ) );
+		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
+			->with( null, 'category', array( 'page' ), array(), 'names' )
+			->reply( false );
+
+		$this->assertFalse( dwpb_post_types_with_tax( 'category' ) );
+	}
+
+	/**
+	 * Some callers run before every custom post type is registered.
+	 */
+	public function test_post_types_with_tax_finds_a_post_type_registered_between_two_calls() {
+		WP_Mock::userFunction( 'get_post_types' )
+			->twice()
+			->with( array(), 'names' )
+			->andReturn( array( 'post' ), array( 'post', 'book' ) );
+		WP_Mock::userFunction( 'get_object_taxonomies' )->once()->with( 'book', 'names' )->andReturn( array( 'category' ) );
+		WP_Mock::onFilter( 'dwpb_taxonomy_support' )->with( null, 'category', array( 'post' ), array(), 'names' )->reply( null );
+		WP_Mock::onFilter( 'dwpb_taxonomy_support' )->with( null, 'category', array( 'post', 'book' ), array(), 'names' )->reply( null );
+
+		$this->assertFalse( dwpb_post_types_with_tax( 'category' ) );
+		$this->assertSame( array( 'book' ), dwpb_post_types_with_tax( 'category' ) );
+	}
+
 	public function test_post_types_with_tax_no_matches_returns_false() {
 		WP_Mock::userFunction( 'get_post_types' )
 			->once()

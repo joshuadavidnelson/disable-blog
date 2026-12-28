@@ -15,6 +15,11 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 	abstract protected function target_class(): string;
 
+	/**
+	 * A child of target_class() that records terminate() in $terminated.
+	 */
+	abstract protected function terminate_spy_class(): string;
+
 	abstract protected function lifecycle_method(): string;
 
 	abstract protected function single_nonce_action_prefix(): string;
@@ -244,8 +249,8 @@ abstract class PluginLifecycleTestCase extends TestCase {
 	}
 
 	/**
-	 * check_admin_referer() is stubbed to throw, because the exit after it would
-	 * end the test process. The exit itself is therefore not covered.
+	 * check_admin_referer() throws, as it does in WordPress when wp_die() ends the
+	 * request.
 	 */
 	public function test_public_static_method_calls_check_admin_referer_with_correct_action_and_propagates_exception_when_single_plugin_validation_fails() {
 		$_REQUEST = array(
@@ -382,6 +387,71 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 
 		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
+
+		$this->invoke_lifecycle_method();
+	}
+
+	public function data_referer_checks() {
+		return array(
+			'single plugin, check fails'  => array( false, false, true ),
+			'single plugin, check passes' => array( false, 1, false ),
+			'bulk request, check fails'   => array( true, false, true ),
+			'bulk request, check passes'  => array( true, 1, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_referer_checks
+	 */
+	public function test_public_static_method_terminates_only_when_the_referer_check_fails( $bulk, $referer_check, $terminated ) {
+		$spy              = $this->terminate_spy_class();
+		$spy::$terminated = false;
+		$nonce_action     = $bulk ? 'bulk-plugins' : $this->single_nonce_action_prefix() . 'other-plugin';
+
+		$_REQUEST = array(
+			'_wpnonce' => 'nonce-value',
+			'action'   => $bulk ? $this->bulk_action_value() : $this->single_action_value(),
+		) + ( $bulk ? array( 'checked' => array( 'other-plugin' ) ) : array( 'plugin' => 'other-plugin' ) );
+
+		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'nonce-value', $nonce_action )->andReturn( 1 );
+		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( $nonce_action )->andReturn( $referer_check );
+
+		// The spy doesn't stop the method, so the cleanup runs either way.
+		$this->expect_comment_caches_flushed();
+		WP_Mock::userFunction( 'delete_transient' );
+		WP_Mock::userFunction( 'delete_option' );
+
+		$method = $this->lifecycle_method();
+		$spy::$method();
+
+		$this->assertSame( $terminated, $spy::$terminated );
+	}
+
+	/**
+	 * The request is kept in a static property, so an earlier valid one must not
+	 * stand in for a request that fails its nonce check.
+	 */
+	public function test_public_static_method_checks_the_referer_when_only_an_earlier_request_was_valid() {
+		$this->set_target_static_request(
+			array(
+				'plugin' => 'disable-blog',
+				'action' => $this->single_action_value(),
+			)
+		);
+
+		$_REQUEST = array(
+			'_wpnonce' => 'bad-nonce',
+			'action'   => $this->single_action_value(),
+			'plugin'   => 'disable-blog',
+		);
+
+		$nonce_action = $this->single_nonce_action_prefix() . 'disable-blog';
+		WP_Mock::userFunction( 'wp_verify_nonce' )->once()->with( 'bad-nonce', $nonce_action )->andReturn( false );
+		WP_Mock::userFunction( 'current_user_can' )->andReturn( true );
+		WP_Mock::userFunction( 'check_admin_referer' )->once()->with( $nonce_action )->andThrow( new Exception( 'halted' ) );
+
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'halted' );
 
 		$this->invoke_lifecycle_method();
 	}

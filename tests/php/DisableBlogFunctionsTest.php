@@ -197,6 +197,63 @@ class DisableBlogFunctionsTest extends TestCase {
 		$this->run_front_end_redirect( $home_url, $request_uri, $redirect_url, $with_query, $status_code );
 	}
 
+	public function test_redirect_ends_the_request_after_sending_the_escaped_url() {
+		$_SERVER['REQUEST_URI'] = '/current-page/';
+
+		$functions = new class() extends Disable_Blog_Functions {
+			/**
+			 * @var string[]
+			 */
+			public $calls = array();
+
+			protected function terminate() {
+				$this->calls[] = 'terminate';
+			}
+		};
+
+		WP_Mock::userFunction( 'is_admin' )->andReturn( false );
+		WP_Mock::userFunction( 'wp_unslash' )->andReturnArg( 0 );
+		WP_Mock::userFunction( 'esc_url_raw' )->andReturnUsing(
+			static function ( $url ) {
+				return str_replace( ' ', '%20', $url );
+			}
+		);
+		$this->stub_home_url( 'https://example.test' );
+		WP_Mock::expectFilterAdded( 'wp_safe_redirect_fallback', array( $functions, 'wp_safe_redirect_fallback' ), 9, 1 );
+		WP_Mock::onFilter( 'dwpb_pass_query_string_on_redirect' )->with( false )->reply( false );
+		WP_Mock::onFilter( 'dwpb_redirect_status_code' )
+			->with( 301, 'https://example.test/current-page/', 'https://example.test/a page/' )
+			->reply( 301 );
+		$this->stub_real_absint();
+		WP_Mock::userFunction( 'wp_safe_redirect' )->andReturnUsing(
+			static function ( $location, $status ) use ( $functions ) {
+				$functions->calls[] = "{$status} {$location}";
+			}
+		);
+
+		$functions->redirect( 'https://example.test/a page/' );
+
+		$this->assertSame( array( '301 https://example.test/a%20page/', 'terminate' ), $functions->calls );
+	}
+
+	/**
+	 * The current url is then the homepage, so there is nothing to redirect.
+	 */
+	public function test_redirect_works_without_a_request_uri() {
+		unset( $_SERVER['REQUEST_URI'] );
+
+		$functions = new Disable_Blog_Functions();
+
+		WP_Mock::userFunction( 'is_admin' )->andReturn( false );
+		WP_Mock::userFunction( 'esc_url_raw' )->andReturnArg( 0 );
+		$this->stub_home_url( 'https://example.test' );
+		WP_Mock::expectFilterAdded( 'wp_safe_redirect_fallback', array( $functions, 'wp_safe_redirect_fallback' ), 9, 1 );
+		WP_Mock::onFilter( 'dwpb_pass_query_string_on_redirect' )->with( false )->reply( false );
+		WP_Mock::userFunction( 'wp_safe_redirect' )->never();
+
+		$functions->redirect( 'https://example.test/' );
+	}
+
 	public function test_parse_query_string_returns_url_unchanged_when_query_string_not_set() {
 		unset( $_SERVER['QUERY_STRING'] );
 
@@ -327,6 +384,10 @@ class DisableBlogFunctionsTest extends TestCase {
 
 	public function test_get_redirect_status_code_clamps_non_numeric_value_to_301() {
 		$this->assert_redirect_status_code( 'not-a-number', 301 );
+	}
+
+	public function test_get_redirect_status_code_returns_an_integer_for_a_numeric_string() {
+		$this->assert_redirect_status_code( '350', 350 );
 	}
 
 	public function test_wp_safe_redirect_fallback_returns_original_url_when_in_admin() {

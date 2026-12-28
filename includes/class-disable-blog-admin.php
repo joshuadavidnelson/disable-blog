@@ -49,13 +49,14 @@ class Disable_Blog_Admin {
 	 * Initialize the class and set its properties.
 	 *
 	 * @since 0.4.0
-	 * @param string $plugin_name The name of this plugin.
-	 * @param string $version     The version of this plugin.
+	 * @param string                      $plugin_name The name of this plugin.
+	 * @param string                      $version     The version of this plugin.
+	 * @param Disable_Blog_Functions|null $functions   Optional. Defaults to a new instance.
 	 */
-	public function __construct( $plugin_name, $version ) {
+	public function __construct( $plugin_name, $version, $functions = null ) {
 		$this->plugin_name = $plugin_name;
 		$this->version     = $version;
-		$this->functions   = new Disable_Blog_Functions();
+		$this->functions   = $functions ? $functions : new Disable_Blog_Functions();
 	}
 
 	/**
@@ -118,9 +119,7 @@ class Disable_Blog_Admin {
 			// Arguments this WordPress version doesn't have are skipped.
 			foreach ( $arguments_to_remove as $arg ) {
 				if ( isset( $wp_post_types['post']->$arg ) ) {
-					// @codingStandardsIgnoreStart - phpcs doesn't like using variables like this.
 					$wp_post_types['post']->$arg = false;
-					// @codingStandardsIgnoreEnd
 				}
 			}
 
@@ -181,9 +180,7 @@ class Disable_Blog_Admin {
 
 					foreach ( $arguments_to_remove as $arg ) {
 						if ( isset( $wp_taxonomies[ $tax ]->$arg ) ) {
-							// @codingStandardsIgnoreStart - phpcs doesn't like using variables like this.
 							$wp_taxonomies[ $tax ]->$arg = false;
-							// @codingStandardsIgnoreEnd
 						}
 					}
 				}
@@ -314,9 +311,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_post() {
 
-		// @codingStandardsIgnoreStart - phpcs wants to sanitize this, but it's not necessary.
-		return ( isset( $_GET['post'] ) && 'post' == get_post_type( $_GET['post'] ) );
-		// @codingStandardsIgnoreEnd
+		return ( isset( $_GET['post'] ) && 'post' == get_post_type( $_GET['post'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and get_post_type() only looks the value up.
 	}
 
 	/**
@@ -327,9 +322,8 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_edit() {
 
-		// @codingStandardsIgnoreStart - phpcs wants to sanitize this, but it's not necessary.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 		if ( ! isset( $_GET['post_type'] ) || isset( $_GET['post_type'] ) && $_GET['post_type'] == 'post' ) {
-		// @codingStandardsIgnoreEnd
 
 			return admin_url( 'edit.php?post_type=page' );
 
@@ -346,9 +340,8 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_post_new() {
 
-		// @codingStandardsIgnoreStart - phpcs wants to sanitize this, but it's not necessary.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 		if ( ( ! isset( $_GET['post_type'] ) || isset( $_GET['post_type'] ) && $_GET['post_type'] == 'post' ) ) {
-		// @codingStandardsIgnoreEnd
 
 			return admin_url( 'post-new.php?post_type=page' );
 
@@ -367,9 +360,7 @@ class Disable_Blog_Admin {
 	 */
 	public function redirect_admin_term() {
 
-		// @codingStandardsIgnoreStart - phpcs wants to sanitize this, but it's not necessary.
-		return ( isset( $_GET['taxonomy'] ) && in_array( $_GET['taxonomy'], array( 'category', 'post_tag' ), true ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) );
-		// @codingStandardsIgnoreEnd
+		return ( isset( $_GET['taxonomy'] ) && in_array( $_GET['taxonomy'], array( 'category', 'post_tag' ), true ) && ! dwpb_post_types_with_tax( $_GET['taxonomy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only check, and only category and post_tag are used.
 	}
 
 	/**
@@ -441,9 +432,7 @@ class Disable_Blog_Admin {
 		 * The isset( $_GET['page'] ) check is to confirm the page
 		 * isn't a 3rd party plugin's option page built into the tools page.
 		 */
-		// @codingStandardsIgnoreStart - phpcs wants to nounce this, but that's not needed.
-		return ! isset( $_GET['page'] );
-		// @codingStandardsIgnoreEnd
+		return ! isset( $_GET['page'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check.
 	}
 
 	/**
@@ -1412,7 +1401,8 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Return the post count for a term based by post type.
+	 * Return the post count for a term based by post type. Uses found_posts, so
+	 * one row is enough.
 	 *
 	 * @since 0.5.0
 	 * @param int    $term_id   the current term id.
@@ -1424,11 +1414,11 @@ class Disable_Blog_Admin {
 
 		$args  = array(
 			'fields'                 => 'ids',
-			'posts_per_page'         => 100,
+			'posts_per_page'         => 1,
 			'post_type'              => $post_type,
-			'no_found_rows'          => true,
+			'no_found_rows'          => false,
 			'update_post_meta_cache' => false,
-			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- needed to count a term's posts.
 				array(
 					'taxonomy' => $taxonomy,
 					'field'    => 'id',
@@ -1438,11 +1428,7 @@ class Disable_Blog_Admin {
 		);
 		$query = new WP_Query( $args );
 
-		if ( count( $query->posts ) > 0 ) {
-			return count( $query->posts );
-		} else {
-			return 0;
-		}
+		return (int) $query->found_posts;
 	}
 
 	/**
@@ -1545,20 +1531,18 @@ class Disable_Blog_Admin {
 
 				// Note that we have to explicitly add the query variable for post type in order
 				// to avoid it being stripped by the admin redirect on the edit.php page.
-				// @codingStandardsIgnoreStart - phpcs doesn't like the mismatched placeholders, but it works.
 				$output = sprintf(
 					'<a href="%s" class="edit"><span aria-hidden="true">%s</span><span class="screen-reader-text">%s</span></a>',
 					"edit.php?post_type={$post_type}&author={$user_id}",
 					$page_count,
 					sprintf(
 						// translators: %1$s: Number of pieces of content by this author. %2$s and %3$s are the singular and plural names, respectively, for the content type. For example: "1 page by this author" and "2 pages by this author".
-						_n( '%1$s %2$s by this author', '%1$s %3$s by this author', $page_count, 'disable-blog' ),
+						_n( '%1$s %2$s by this author', '%1$s %3$s by this author', $page_count, 'disable-blog' ), // phpcs:ignore WordPress.WP.I18n.MismatchedPlaceholders -- the singular and plural forms name different labels.
 						number_format_i18n( $page_count ),
 						$post_type_obj->labels->singular_name,
 						$post_type_obj->labels->name
 					)
 				);
-				// @codingStandardsIgnoreEnd
 			}
 		}
 
@@ -1676,7 +1660,7 @@ class Disable_Blog_Admin {
 	public function posts_page_notice() {
 
 		// translators: this notice informs the user why the blog page editor is disabled and that it is redirected to the homepage.
-		echo '<div class="notice notice-warning inline"><p>' . __( 'You are currently editing the page that shows your latest posts, which is redirected to the homepage because the blog is disabled.', 'disable-blog' ) . '</p></div>'; // phpcs:ignore
+		echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'You are currently editing the page that shows your latest posts, which is redirected to the homepage because the blog is disabled.', 'disable-blog' ) . '</p></div>';
 	}
 
 	/**

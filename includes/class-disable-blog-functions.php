@@ -116,7 +116,17 @@ class Disable_Blog_Functions {
 			return;
 		}
 
-		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) );
+		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) ); // phpcs:ignore WordPressVIPMinimum.Security.ExitAfterRedirect.NoExit -- terminate() calls exit.
+		$this->terminate();
+	}
+
+	/**
+	 * A separate method, so tests can replace it.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	protected function terminate() {
 		exit;
 	}
 
@@ -135,7 +145,7 @@ class Disable_Blog_Functions {
 
 		// Setup an array of the current query string variables.
 		$query_vars = array();
-		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore
+		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only allowed keys are used below.
 
 		// Only allow specific query vars.
 		$allowed_query_vars = $this->get_allowed_query_vars();

@@ -54,11 +54,11 @@ class Disable_Blog_Deactivator {
 		) {
 			if ( isset( $_REQUEST['plugin'] ) ) {
 				if ( ! check_admin_referer( 'deactivate-plugin_' . self::$request['plugin'] ) ) {
-					exit;
+					static::terminate();
 				}
 			} elseif ( isset( $_REQUEST['checked'] ) ) {
 				if ( ! check_admin_referer( 'bulk-plugins' ) ) {
-					exit;
+					static::terminate();
 				}
 			}
 		}
@@ -75,6 +75,16 @@ class Disable_Blog_Deactivator {
 		// The plugin's hooks are still active in this request, so rules built now would keep
 		// its changes. WordPress rebuilds the rules when this option is missing.
 		delete_option( 'rewrite_rules' );
+	}
+
+	/**
+	 * A separate method, so tests can replace it.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	protected static function terminate() {
+		exit;
 	}
 
 	/**

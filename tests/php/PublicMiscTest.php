@@ -9,6 +9,7 @@ require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
  * @covers Disable_Blog_Public::xmlrpc_methods
  * @covers Disable_Blog_Public::get_disabled_xmlrpc_methods
  * @covers Disable_Blog_Public::filter_wp_headers
+ * @covers Disable_Blog_Public::remove_pingback_header_fallback
  * @covers Disable_Blog_Public::wp_sitemaps_post_types
  * @covers Disable_Blog_Public::wp_sitemaps_taxonomies
  * @covers Disable_Blog_Public::wp_author_sitemaps
@@ -392,5 +393,36 @@ class PublicMiscTest extends TestCase {
 		( new Disable_Blog_Public( 'disable-blog', '0.5.6' ) )->disable_removed_sitemaps();
 
 		$wp_query = $original_wp_query;
+	}
+
+	public function data_remove_pingback_header() {
+		return array(
+			'removed by default' => array( true, 1 ),
+			'kept by the filter' => array( false, 0 ),
+		);
+	}
+
+	/**
+	 * Counts the calls, because header_remove() has no effect in the tests.
+	 *
+	 * @dataProvider data_remove_pingback_header
+	 */
+	public function test_remove_pingback_header_fallback( $remove, $calls ) {
+		WP_Mock::onFilter( 'dwpb_remove_pingback_header' )->with( true )->reply( $remove );
+
+		$public = new class( 'disable-blog', '0.5.7' ) extends Disable_Blog_Public {
+			/**
+			 * @var int
+			 */
+			public $calls = 0;
+
+			protected function do_remove_pingback_header() {
+				++$this->calls;
+			}
+		};
+
+		$public->remove_pingback_header_fallback();
+
+		$this->assertSame( $calls, $public->calls );
 	}
 }

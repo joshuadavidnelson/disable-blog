@@ -54,11 +54,11 @@ class Disable_Blog_Activator {
 		) {
 			if ( isset( $_REQUEST['plugin'] ) ) {
 				if ( ! check_admin_referer( 'activate-plugin_' . self::$request['plugin'] ) ) {
-					exit;
+					static::terminate();
 				}
 			} elseif ( isset( $_REQUEST['checked'] ) ) {
 				if ( ! check_admin_referer( 'bulk-plugins' ) ) {
-					exit;
+					static::terminate();
 				}
 			}
 		}
@@ -75,6 +75,16 @@ class Disable_Blog_Activator {
 		// The plugin's init hooks have not run in this request, so rules built now would
 		// not match later requests. WordPress rebuilds the rules when this option is missing.
 		delete_option( 'rewrite_rules' );
+	}
+
+	/**
+	 * A separate method, so tests can replace it.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	protected static function terminate() {
+		exit;
 	}
 
 	/**

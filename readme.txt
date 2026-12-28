@@ -120,6 +120,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
 - Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
+- Fix the category and tag counts stopping at 100 on the terms screens.
 - Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
 - Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Comments on pages and other post types are not affected. **New filter:** return `false` from `dwpb_filter_comment_queries` to turn this off.
 - Privacy exports and erasures include a person's comments on posts.

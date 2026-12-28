@@ -57,13 +57,14 @@ class Disable_Blog_Public {
 	 * Initialize the class and set its properties.
 	 *
 	 * @since 0.2.0
-	 * @param string $plugin_name The name of the plugin.
-	 * @param string $version     The version of this plugin.
+	 * @param string                      $plugin_name The name of the plugin.
+	 * @param string                      $version     The version of this plugin.
+	 * @param Disable_Blog_Functions|null $functions   Optional. Defaults to a new instance.
 	 */
-	public function __construct( $plugin_name, $version ) {
+	public function __construct( $plugin_name, $version, $functions = null ) {
 		$this->plugin_name = $plugin_name;
 		$this->version     = $version;
-		$this->functions   = new Disable_Blog_Functions();
+		$this->functions   = $functions ? $functions : new Disable_Blog_Functions();
 	}
 
 	/**
@@ -715,7 +716,7 @@ class Disable_Blog_Public {
 		$methods_to_remove = apply_filters( 'dwpb_disabled_xmlrpc_methods', $methods_to_remove );
 
 		// filter any invalid entries out before returning the array.
-		return is_array( $methods_to_remove ) ? array_filter( $methods_to_remove, 'is_string' ) : false; // phpcs:ignore
+		return is_array( $methods_to_remove ) ? array_filter( $methods_to_remove, 'is_string' ) : false;
 	}
 
 	/**
@@ -762,6 +763,17 @@ class Disable_Blog_Public {
 		if ( ! apply_filters( 'dwpb_remove_pingback_header', true ) ) {
 			return;
 		}
+
+		$this->do_remove_pingback_header();
+	}
+
+	/**
+	 * A separate method, so tests can replace it.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	protected function do_remove_pingback_header() {
 
 		if ( ! headers_sent() ) {
 			header_remove( 'X-Pingback' );
