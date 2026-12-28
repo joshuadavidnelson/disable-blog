@@ -337,7 +337,7 @@ class Disable_Blog {
 		// Remove the X-Pingback HTTP header.
 		$this->loader->add_filter( 'wp_headers', $plugin_public, 'filter_wp_headers', 10, 1 );
 
-		// Before WordPress 6.2 the header is sent after 'wp_headers' has run.
+		// Before WordPress 6.1 the header is sent after 'wp_headers' has run.
 		$this->loader->add_action( 'wp', $plugin_public, 'remove_pingback_header_fallback' );
 
 		// Hide Feed links.

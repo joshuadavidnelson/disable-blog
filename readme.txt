@@ -88,18 +88,20 @@ There are numerous filters available to change the way this plugin works. Refer 
 == Changelog ==
 
 = 0.5.7 =
-- **New:** Disables RSS/Atom feeds requested via query string (e.g. `/?feed=rss2`), which previously returned live post content.
-- **New:** Removed user sitemaps (e.g. `/wp-sitemap-users-1.xml`) return a 404 instead of post content. On WordPress before 7.1.1 the plugin sends the 404; from 7.1.1 core does. **New filter:** `dwpb_disable_removed_sitemaps` (default `true`) toggles this behavior.
-- Fix `term.php` and `tools.php` never redirecting, caused by typos.
-- **Filter renamed:** the redirect url for this screen is now filtered via `dwpb_redirect_admin_tools` (previously documented as `dwpb_redirect_admin_options_tools`).
-- Fix the `dwpb_redirect_admin_*` filters receiving `"http://1"` instead of the dashboard url on screens whose check returns `true`. The destination was unaffected, but a custom redirect url built from the filtered value would not have worked.
-- Fix `wp.deleteCategory` never being removed from XML-RPC, caused by a misspelled method name (`wp.deleteeCategory`).
-- Remove `system.listMethods`, `system.multicall` and `system.getCapabilities` from the XML-RPC disabled-methods list; core re-registers them after the filter runs, so listing them never disabled anything. No behavior change.
-- Fix redirects being silently cancelled on requests that only differed from their target by a query string (e.g. a root request carrying query vars and targeting `home_url()`).
-- Fix a TypeError in `disable-blog-admin.js` on the Dashboard screen when comment support was unavailable, caused by a selector (`.welcome-icon.welcome-comments`) that WordPress 6.1 removed from the welcome panel markup.
-- Fix the `X-Pingback` header still being sent on older WordPress even with the "remove pingback header" feature enabled, caused by core (pre-6.2) sending that header via a direct `header()` call that runs after the `wp_headers` filter this plugin relies on has already fired.
-- Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`.
-- Fix `dwpb_redirect_category_archive` and `dwpb_redirect_post_tag_archive` never firing on a category/tag archive request. The request instead matched the `blog_page` branch, using the wrong filter, even though the redirect itself still worked as expected.
+- Feeds requested by query string (`/?feed=rss2`) now follow the same feed settings as `/feed/`.
+- Removed user sitemaps return a 404. **New filter:** `dwpb_disable_removed_sitemaps` (default `true`) toggles this.
+- Available Tools (`tools.php`) now redirects to the dashboard, and so do the edit screens of single categories and tags (`term.php`) when only posts use them.
+- The edit screens of other taxonomies, such as link categories, are not redirected.
+- **Filter renamed:** the redirect url for Available Tools is now filtered via `dwpb_redirect_admin_tools`. The old name, `dwpb_redirect_admin_options_tools`, still works but is deprecated.
+- Fix the `dwpb_redirect_admin_*` filters receiving `"http://1"` instead of the dashboard url on screens whose check returns `true`.
+- Add `wp.deleteCategory` to the disabled XML-RPC methods.
+- Remove `system.listMethods`, `system.multicall` and `system.getCapabilities` from the disabled XML-RPC methods, because WordPress always adds them back. No behavior change.
+- Redirects are now skipped only when the full current url, including its query string, matches the target. A trailing slash makes no difference.
+- Search results filtered by category or tag are not redirected.
+- Fix a JavaScript error on the Dashboard screen when no post type supports comments.
+- The `X-Pingback` header is now also removed on WordPress before 6.1.
+- Fix two misspelled filters on the Users list table (`dpwb_` instead of `dwpb_`): `dwpb_disable_user_post_column` and `dwpb_create_user_{$post_type}_column`. The old names still work but are deprecated.
+- Fix `dwpb_redirect_category_archive` not being used for category archives, which used `dwpb_redirect_blog_page` instead.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
 - Fix the category and tag counts stopping at 100 on the terms screens.
 
@@ -334,8 +336,7 @@ A bunch of stuff:
 == Upgrade Notice ==
 
 = 0.5.7 =
-- Several other bugfixes, view the plugin's `changelog.md` for specifics.
-- Added end-to-end tests via Playwright.
+Feeds requested by query string now follow the same feed settings as `/feed/`, and Available Tools now redirects to the dashboard. View the changelog for the other changes.
 
 = 0.5.6 =
 Tested up to WordPress 7.1 and PHP 8.5, with the minimum WordPress and PHP versions now declared in the plugin header. No other change to plugin behavior.

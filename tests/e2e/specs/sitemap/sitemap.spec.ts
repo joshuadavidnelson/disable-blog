@@ -88,7 +88,13 @@ test.describe( 'sitemap: default state', () => {
 		expect( response.headers()[ 'content-type' ] ).toContain( 'xml' );
 	} );
 
-	test( 'regression guard: a removed users sitemap sub-file never leaks post content', async ( {
+	test( "another plugin's sitemap is left alone", async ( { request } ) => {
+		const response = await expectStatus( request, '/wp-sitemap-dwpb-1.xml', 200 );
+
+		expect( await response.text() ).toContain( '<urlset>' );
+	} );
+
+	test( 'regression guard: a removed users sitemap sub-file has no post content', async ( {
 		request,
 	} ) => {
 		const response = await request.get( '/wp-sitemap-users-1.xml' );

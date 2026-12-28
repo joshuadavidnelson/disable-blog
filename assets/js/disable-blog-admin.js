@@ -34,16 +34,6 @@
 		if ( typeof dwpb.page !== 'undefined' ) {
 			switch( dwpb.page ) {
 
-				case 'index': // Dashboard.
-
-					// If we don't support comments, the dashboard welcome panel shouldn't show the
-					// comment toggle. WordPress 6.1 and later doesn't have it.
-					if ( typeof dwpb.commentsSupported !== 'undefined' && ! dwpb.commentsSupported ) {
-						hideRow( '.welcome-icon.welcome-comments', 1 );
-					}
-
-					break;
-
 				case 'options-writing':
 
 					hideRow( "label[for='default_post_format']", 2 );

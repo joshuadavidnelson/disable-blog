@@ -7,6 +7,7 @@ import type { SeededPost } from '../../config/seed';
 import { createContentTracker } from '../../config/content-tracker';
 import { adminUrl, editPhp, postNewPhp, postPhp, editTagsPhp, termPhp } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';
+import { wpCliOk } from '../../config/wp-cli';
 
 test.describe( 'admin: redirects (default state)', () => {
 	let editPageTarget: string;
@@ -139,5 +140,26 @@ test.describe( 'admin: redirects (default state)', () => {
 		request,
 	} ) => {
 		await expectRedirect( request, editTagsPhp( 'post_tag' ), dashboardTarget );
+	} );
+
+	test( 'link categories stay editable', async ( { request, requestUtils } ) => {
+		const linkCategory = await content.seedTerm( requestUtils, {
+			taxonomy: 'link_category',
+			name: uniqueTitle( 'admin redirects link category' ),
+		} );
+
+		// WordPress blocks both screens while the link manager is off.
+		await wpCliOk( [ 'option', 'update', 'link_manager_enabled', '1' ] );
+
+		try {
+			await expectStatus( request, editTagsPhp( 'link_category' ), 200 );
+			await expectStatus(
+				request,
+				termPhp( 'link_category', linkCategory.termId ),
+				200
+			);
+		} finally {
+			await wpCliOk( [ 'option', 'update', 'link_manager_enabled', '0' ] );
+		}
 	} );
 } );
