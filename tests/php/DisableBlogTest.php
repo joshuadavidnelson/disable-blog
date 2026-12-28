@@ -146,6 +146,7 @@ class DisableBlogTest extends TestCase {
 			array( 'post_tag_row_actions', $admin, 'filter_taxonomy_count', 10, 2 ),
 			array( 'category_row_actions', $admin, 'filter_taxonomy_count', 10, 2 ),
 			array( 'available_permalink_structure_tags', $admin, 'available_permalink_structure_tags', 10, 1 ),
+			array( 'wp_enable_random_content_redirect', $admin, 'random_content_redirect', 10, 1 ),
 			array( 'block_type_metadata', $admin, 'filter_block_type_metadata', 10, 1 ),
 			array( 'views_edit-comments', $admin, 'filter_admin_table_comment_count', 20, 1 ),
 			array( 'wp_count_comments', $admin, 'filter_wp_count_comments', 10, 2 ),
@@ -161,7 +162,7 @@ class DisableBlogTest extends TestCase {
 
 		$this->assertSame( $expected_actions, $actions );
 		$this->assertSame( $expected_filters, $filters );
-		$this->assertCount( 47, array_merge( $actions, $filters ) );
+		$this->assertCount( 48, array_merge( $actions, $filters ) );
 	}
 
 	public function test_define_admin_hooks_skips_comment_related_hooks_when_no_post_type_supports_comments() {
@@ -184,7 +185,7 @@ class DisableBlogTest extends TestCase {
 		$filters = $this->reduce_hooks( $this->get_loader_hooks( $loader, 'filters' ) );
 
 		$this->assertCount( 16, $actions );
-		$this->assertCount( 11, $filters );
+		$this->assertCount( 12, $filters );
 
 		foreach ( array( 'comments_open', 'pre_get_comments' ) as $hook ) {
 			$this->assertNotContains( $hook, array_column( $actions, 0 ) );
@@ -270,6 +271,8 @@ class DisableBlogTest extends TestCase {
 
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( false );
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
+		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
@@ -284,6 +287,8 @@ class DisableBlogTest extends TestCase {
 
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( '0.5.6' );
+		WP_Mock::userFunction( 'delete_option' )->never();
+		WP_Mock::userFunction( 'wp_cache_delete' )->never();
 		WP_Mock::userFunction( 'update_option' )->never();
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );
@@ -300,6 +305,8 @@ class DisableBlogTest extends TestCase {
 		WP_Mock::userFunction( 'get_option' )->once()->with( 'dwpb_version', false )->andReturn( '0.5.4' );
 
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_previous_version', '0.5.4', false );
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
+		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'update_option' )->once()->with( 'dwpb_version', '0.5.6', false );
 
 		$this->assertNull( $this->invoke_private_static( 'upgrade_check' ) );

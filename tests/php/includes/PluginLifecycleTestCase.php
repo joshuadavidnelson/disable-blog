@@ -267,7 +267,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_delete' )->never();
 		WP_Mock::userFunction( 'delete_transient' )->never();
-		WP_Mock::userFunction( 'flush_rewrite_rules' )->never();
+		WP_Mock::userFunction( 'delete_option' )->never();
 
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( 'halted' );
@@ -294,7 +294,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_delete' )->never();
 		WP_Mock::userFunction( 'delete_transient' )->never();
-		WP_Mock::userFunction( 'flush_rewrite_rules' )->never();
+		WP_Mock::userFunction( 'delete_option' )->never();
 
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( 'halted' );
@@ -314,18 +314,9 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 
-		$flush_called = false;
-		WP_Mock::userFunction( 'flush_rewrite_rules' )
-			->once()
-			->andReturnUsing(
-				function () use ( &$flush_called ) {
-					$flush_called = true;
-				}
-			);
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
 		$this->invoke_lifecycle_method();
-
-		$this->assertTrue( $flush_called );
 	}
 
 	/**
@@ -346,7 +337,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
-		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
 		$this->invoke_lifecycle_method();
 	}
@@ -363,7 +354,7 @@ abstract class PluginLifecycleTestCase extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
-		WP_Mock::userFunction( 'flush_rewrite_rules' )->once();
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
 		$this->invoke_lifecycle_method();
 	}
@@ -390,17 +381,8 @@ abstract class PluginLifecycleTestCase extends TestCase {
 		WP_Mock::userFunction( 'wp_cache_delete' )->once()->with( 'comments-0', 'counts' );
 		WP_Mock::userFunction( 'delete_transient' )->once()->with( 'wc_count_comments' );
 
-		$flush_called = false;
-		WP_Mock::userFunction( 'flush_rewrite_rules' )
-			->once()
-			->andReturnUsing(
-				function () use ( &$flush_called ) {
-					$flush_called = true;
-				}
-			);
+		WP_Mock::userFunction( 'delete_option' )->once()->with( 'rewrite_rules' );
 
 		$this->invoke_lifecycle_method();
-
-		$this->assertTrue( $flush_called );
 	}
 }

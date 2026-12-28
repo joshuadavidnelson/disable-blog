@@ -4,8 +4,8 @@ Disable Blog
 [![WordPress Plugin Version](https://img.shields.io/wordpress/plugin/v/disable-blog)](https://wordpress.org/plugins/disable-blog/) ![Downloads](https://img.shields.io/wordpress/plugin/dt/disable-blog.svg) ![Rating](https://img.shields.io/wordpress/plugin/r/disable-blog.svg)
 
 **Requires at least WordPress:** 5.9  
-**Tested up to WordPress:** 7.1.4  
-**Stable version:** 0.5.6  
+**Tested up to WordPress:** 7.2  
+**Stable version:** 0.5.7  
 **License:** GPLv2 or later  
 **Requires PHP:** 7.4  
 **Tested up to PHP:** 8.5  

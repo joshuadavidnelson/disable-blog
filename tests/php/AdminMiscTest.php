@@ -11,6 +11,7 @@
  * @covers Disable_Blog_Admin::posts_page_notice
  * @covers Disable_Blog_Admin::page_post_states
  * @covers Disable_Blog_Admin::available_permalink_structure_tags
+ * @covers Disable_Blog_Admin::random_content_redirect
  * @covers Disable_Blog_Admin::filter_block_type_metadata
  * @covers Disable_Blog_Admin::site_status_tests
  * @covers Disable_Blog_Admin::get_test_rest_availability
@@ -69,7 +70,7 @@ class AdminMiscTest extends TestCase {
 		global $wp_post_types;
 
 		$post_type = new stdClass();
-		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest' ) as $arg ) {
+		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'show_in_abilities', 'randomable' ) as $arg ) {
 			$post_type->$arg = true;
 		}
 		$post_type->label = 'Posts';
@@ -79,7 +80,7 @@ class AdminMiscTest extends TestCase {
 		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
 		$admin->modify_post_type_arguments();
 
-		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest' ) as $arg ) {
+		foreach ( array( 'has_archive', 'public', 'publicly_queryable', 'rewrite', 'query_var', 'show_ui', 'show_in_admin_bar', 'show_in_nav_menus', 'show_in_menu', 'show_in_rest', 'show_in_abilities', 'randomable' ) as $arg ) {
 			$this->assertFalse( $post_type->$arg, $arg );
 		}
 		$this->assertTrue( $post_type->exclude_from_search );
@@ -386,6 +387,25 @@ class AdminMiscTest extends TestCase {
 		$post_states = array( 'existing' => 'Existing' );
 
 		$this->assertSame( $post_states, $admin->page_post_states( $post_states, $post ) );
+	}
+
+	public function data_random_content_redirect() {
+		return array(
+			'a post type supports it'    => array( true, array( 'page' ), true ),
+			'no post type supports it'   => array( true, array(), false ),
+			'already off on this site'   => array( false, array( 'page' ), false ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_random_content_redirect
+	 */
+	public function test_random_content_redirect_needs_a_randomable_post_type( $enabled, $post_types, $expected ) {
+		WP_Mock::userFunction( 'get_post_types' )->with( array( 'randomable' => true ) )->andReturn( $post_types );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+
+		$this->assertSame( $expected, $admin->random_content_redirect( $enabled ) );
 	}
 
 	public function test_available_permalink_structure_tags_removes_category_when_unsupported() {

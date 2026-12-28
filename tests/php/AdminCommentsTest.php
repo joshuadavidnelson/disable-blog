@@ -51,13 +51,18 @@ class AdminCommentsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	private function stub_wpdb_get_results( array $rows ) {
+	private function stub_wpdb_get_results( array $rows, $wp_version = '7.2' ) {
 		global $wpdb;
 		$wpdb = new Disable_Blog_Admin_Wpdb_Double( $rows );
 
 		WP_Mock::userFunction( 'esc_sql' )->andReturnUsing(
 			function ( $value ) {
 				return addslashes( $value );
+			}
+		);
+		WP_Mock::userFunction( 'is_wp_version_compatible' )->andReturnUsing(
+			function ( $required ) use ( $wp_version ) {
+				return version_compare( $wp_version, $required, '>=' );
 			}
 		);
 	}
@@ -114,6 +119,29 @@ class AdminCommentsTest extends TestCase {
 		$this->assertStringContainsString( "post_type in ('page','bo\\'ok')", $query );
 		$this->assertStringContainsString( "AND post_status = 'publish'", $query );
 		$this->assertStringContainsString( 'GROUP BY comment_approved', $query );
+	}
+
+	public function data_excluded_comment_types() {
+		return array(
+			'before notes'     => array( '6.8', '' ),
+			'with notes'       => array( '6.9', "AND comment_type NOT IN ('note') " ),
+			'with reactions'   => array( '7.2', "AND comment_type NOT IN ('note','reaction') " ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_excluded_comment_types
+	 */
+	public function test_get_comment_counts_leaves_out_the_types_core_leaves_out( $wp_version, $expected ) {
+		$this->stub_feature_cache_hit( 'comments', array( 'page' ) );
+		$this->stub_wpdb_get_results( array(), $wp_version );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.7' );
+		$admin->get_comment_counts();
+
+		global $wpdb;
+		$query = preg_replace( '/\s+/', ' ', $wpdb->last_query );
+		$this->assertStringContainsString( "post_status = 'publish') {$expected}GROUP BY comment_approved", $query );
 	}
 
 	public function test_get_comment_counts_trash_row_only() {

@@ -105,6 +105,12 @@ class Disable_Blog {
 		if ( false === $current_version || DWPB_VERSION !== $current_version ) {
 			// do things on update.
 
+			// WordPress rebuilds its rewrite rules when this option is missing.
+			delete_option( 'rewrite_rules' );
+
+			// Cached comment counts may predate the current counting rules.
+			wp_cache_delete( 'comments-0', 'counts' );
+
 			// Save current version.
 			update_option( 'dwpb_version', DWPB_VERSION, false );
 		}
@@ -265,6 +271,8 @@ class Disable_Blog {
 
 		// Remove and update available permalink structure tags.
 		$this->loader->add_filter( 'available_permalink_structure_tags', $plugin_admin, 'available_permalink_structure_tags', 10, 1 );
+
+		$this->loader->add_filter( 'wp_enable_random_content_redirect', $plugin_admin, 'random_content_redirect', 10, 1 );
 
 		// Remove the "post" post type from the query block in the metadata settings.
 		$this->loader->add_filter( 'block_type_metadata', $plugin_admin, 'filter_block_type_metadata', 10, 1 );
