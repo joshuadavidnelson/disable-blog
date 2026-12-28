@@ -1,7 +1,7 @@
 /**
  * Which comments the plugin returns, for the cases that the post leak crawl
- * doesn't reach. Privacy requests, and the replies and reactions that core
- * removes with a note, still reach comments on posts.
+ * doesn't reach. Privacy requests, and queries for the replies and reactions of
+ * one note, still reach comments on posts.
  */
 
 import { request as playwrightRequest } from '@playwright/test';
@@ -229,21 +229,19 @@ test.describe( 'compat: comment scope', () => {
 		await anon?.dispose();
 	} );
 
-	test( 'with no post type supporting comments, non-discussion types on a page are still returned', async ( {
-		requestUtils,
-	} ) => {
-		// Returned while pages support comments.
-		expect( await visible( { post: page.id }, pageMarker ) ).toBe( true );
+	test( 'comments on a page are returned whether or not a post type supports comments', async ( { requestUtils } ) => {
+		const types = [ undefined, CUSTOM_COMMENT_TYPE, ...( notes ? [ 'note' ] : [] ) ];
 
-		await setFilterOverrides( requestUtils, { dwpb_post_types_supporting_comments: false } );
+		for ( const supported of [ true, false ] ) {
+			if ( ! supported ) {
+				await setFilterOverrides( requestUtils, { dwpb_post_types_supporting_comments: false } );
+			}
 
-		expect( await visible( { post: page.id, type: CUSTOM_COMMENT_TYPE }, pageMarker ) ).toBe( true );
-
-		if ( notes ) {
-			expect( await visible( { post: page.id, type: 'note' }, pageMarker ) ).toBe( true );
+			for ( const type of types ) {
+				expect( await visible( { post: page.id, type }, pageMarker ), `${ type } ${ supported }` ).toBe( true );
+				expect( await visible( { type }, postMarker ), `${ type } ${ supported }` ).toBe( false );
+			}
 		}
-
-		expect( await visible( { post: page.id }, pageMarker ) ).toBe( false );
 	} );
 
 	test( 'no comment type on a post is returned, by list, by ID, or by parent', async ( { request } ) => {
@@ -378,18 +376,61 @@ test.describe( 'compat: comment scope', () => {
 		expect( ( await singleComment( postCommentIds[ 0 ], 'PUT' ) ).status ).toBe( 200 );
 	} );
 
-	test( 'a post type registered after the supported list is cached still gets its discussion comments', async () => {
+	test( 'switching the rule on and off never serves the other results from the cache', async () => {
 		const result = await evalJson( [
-			"dwpb_post_types_with_feature( 'comments' );",
-			"register_post_type( 'dwpb_late', array( 'public' => true, 'supports' => array( 'title', 'comments' ) ) );",
-			"$parent = wp_insert_post( array( 'post_type' => 'dwpb_late', 'post_status' => 'publish', 'post_title' => 'late' ) );",
-			"$id = (int) wp_insert_comment( array( 'comment_post_ID' => $parent, 'comment_content' => 'late', 'comment_approved' => 1 ) );",
-			"$found = get_comments( array( 'post_id' => $parent, 'fields' => 'ids' ) );",
-			'wp_delete_post( $parent, true );',
-			'echo wp_json_encode( array_map( function ( $found ) use ( $id ) { return (int) $found === $id; }, $found ) );',
+			`$ids = array( ${ postCommentIds[ 0 ] }, ${ pageCommentIds[ 0 ] } );`,
+			'$measure = function ( $on, $order ) use ( $ids ) {',
+			"	add_filter( 'dwpb_filter_comment_queries', $on ? '__return_true' : '__return_false', 99 );",
+			'	$found = array(',
+			"		count( get_comments( array( 'comment__in' => $ids, 'order' => $order ) ) ),",
+			"		(int) get_comments( array( 'comment__in' => $ids, 'order' => $order, 'count' => true ) ),",
+			'		(int) wp_count_comments()->approved,',
+			'	);',
+			"	remove_filter( 'dwpb_filter_comment_queries', $on ? '__return_true' : '__return_false', 99 );",
+			'	return $found;',
+			'};',
+			"wp_cache_delete( 'comments-0', 'counts' );",
+			// Each state goes first once, with arguments of its own.
+			"$on_first = array( $measure( true, 'ASC' ), $measure( false, 'ASC' ), $measure( true, 'ASC' ) );",
+			"$off_first = array( $measure( false, 'DESC' ), $measure( true, 'DESC' ) );",
+			'echo wp_json_encode( array_merge( $on_first, $off_first ) );',
 		] );
+		const [ on, off, onAgain, offFirst, onAfter ] = result as number[][];
 
-		expect( result ).toEqual( [ true ] );
+		expect( on.slice( 0, 2 ) ).toEqual( [ 1, 1 ] );
+		expect( off.slice( 0, 2 ) ).toEqual( [ 2, 2 ] );
+		expect( off[ 2 ] ).toBeGreaterThan( on[ 2 ] );
+		expect( onAgain ).toEqual( on );
+		expect( offFirst ).toEqual( off );
+		expect( onAfter ).toEqual( on );
+	} );
+
+	test( 'comments on a post type without comment support, or not registered, are returned and counted', async () => {
+		const result = await evalJson( [
+			"register_post_type( 'dwpb_plain', array( 'public' => true, 'supports' => array( 'title' ) ) );",
+			"register_post_type( 'dwpb_gone', array( 'public' => true ) );",
+			'$parents = array();',
+			"foreach ( array( 'dwpb_plain', 'dwpb_gone' ) as $type ) {",
+			"	$parents[ $type ] = wp_insert_post( array( 'post_type' => $type, 'post_status' => 'publish', 'post_title' => $type ) );",
+			'}',
+			"unregister_post_type( 'dwpb_gone' );",
+			'$result = array();',
+			'foreach ( $parents as $type => $parent ) {',
+			'	$before = (int) wp_count_comments()->approved;',
+			"	$id = (int) wp_insert_comment( array( 'comment_post_ID' => $parent, 'comment_content' => $type, 'comment_approved' => 1 ) );",
+			'	$result[ $type ] = array(',
+			"		'found' => array( $id ) === array_map( 'intval', get_comments( array( 'post_id' => $parent, 'fields' => 'ids' ) ) ),",
+			"		'site count' => (int) wp_count_comments()->approved - $before,",
+			"		'own count' => (int) wp_count_comments( $parent )->approved,",
+			"		'comment_count' => (int) get_post( $parent )->comment_count,",
+			'	);',
+			'}',
+			"array_map( function ( $parent ) { wp_delete_post( $parent, true ); }, $parents );",
+			'echo wp_json_encode( $result );',
+		] );
+		const expected = { found: true, 'site count': 1, 'own count': 1, comment_count: 1 };
+
+		expect( result ).toEqual( { dwpb_plain: expected, dwpb_gone: expected } );
 	} );
 
 	test( 'privacy export and erasure still include comments on posts', async () => {
@@ -434,9 +475,16 @@ test.describe( 'compat: comment scope', () => {
 			"$reply = $add( 'note', $note );",
 			"$reaction = $add( 'reaction', $note );",
 			"$other = $add( 'note' );",
+			// Runs core's queries before core does.
+			"add_action( 'trashed_comment', function ( $id ) {",
+			"	foreach ( array( 'note', 'reaction' ) as $type ) {",
+			"		get_comments( array( 'parent' => $id, 'type' => $type, 'status' => 'all', 'fields' => 'ids' ) );",
+			"		get_comments( array( 'parent' => $id, 'type' => $type, 'status' => 'approve', 'fields' => 'ids' ) );",
+			'	}',
+			'} );',
 			"$add( 'note', $other );",
 			'wp_trash_comment( $note );',
-			// Only the children of a comment being trashed or deleted are exempt.
+			// Only a query for the children of one note is exempt.
 			"$others = count( get_comments( array( 'parent__in' => array( $note, $other ), 'type' => 'note', 'status' => 'all', 'fields' => 'ids' ) ) );",
 			"$doomed = $add( 'note' );",
 			"$doomed_reaction = $add( 'reaction', $doomed );",
@@ -458,7 +506,7 @@ test.describe( 'compat: comment scope', () => {
 		}
 	} );
 
-	test( 'the replies of a trashed comment on a post stay hidden once core has trashed them', async () => {
+	test( 'the replies of a trashed comment on a post stay hidden', async () => {
 		const result = await evalJson( [
 			'$add = function ( $type, $parent = 0 ) {',
 			`	return (int) wp_insert_comment( array( 'comment_post_ID' => ${ post.id }, 'comment_type' => $type, 'comment_parent' => $parent, 'comment_content' => $type, 'comment_approved' => 1 ) );`,
@@ -470,26 +518,10 @@ test.describe( 'compat: comment scope', () => {
 			"	'parent' => count( get_comments( array( 'parent' => $comment ) ) ),",
 			"	'parent__in' => count( get_comments( array( 'parent__in' => array( $comment ), 'status' => 'all' ) ) ),",
 			');',
-			...( notes
-				? [
-						"$note = $add( 'note' );",
-						"$add( 'note', $note );",
-						"$add( 'reaction', $note );",
-						'wp_trash_comment( $note );',
-						// The same queries core runs for a note's replies and reactions.
-						"foreach ( array( 'note', 'reaction' ) as $type ) {",
-						"	$found[ $type ] = count( get_comments( array( 'parent' => $note, 'type' => $type, 'status' => 'any', 'fields' => 'ids' ) ) );",
-						'}',
-				  ]
-				: [] ),
 			'echo wp_json_encode( $found );',
 		] );
 
-		expect( result ).toEqual( {
-			parent: 0,
-			parent__in: 0,
-			...( notes ? { note: 0, reaction: 0 } : {} ),
-		} );
+		expect( result ).toEqual( { parent: 0, parent__in: 0 } );
 	} );
 
 	test( 'an empty comment ID is not a comment on a post, whatever the global comment', async () => {
@@ -688,7 +720,7 @@ test.describe( 'compat: comment scope', () => {
 		expect( result ).toEqual( [ 0, 0, 0 ] );
 	} );
 
-	test( 'with no post type supporting comments, counts keep other comment types on a page and drop its discussion comments', async ( {
+	test( 'with no post type supporting comments, counts still include every comment type on a page', async ( {
 		requestUtils,
 	} ) => {
 		await setFilterOverrides( requestUtils, { dwpb_post_types_supporting_comments: false } );
@@ -705,7 +737,7 @@ test.describe( 'compat: comment scope', () => {
 			`echo wp_json_encode( array( 'custom' => $moved( ${ pageCommentIds[ 1 ] } ), 'discussion' => $moved( ${ pageCommentIds[ 0 ] } ) ) );`,
 		] );
 
-		expect( result ).toEqual( { custom: 1, discussion: 0 } );
+		expect( result ).toEqual( { custom: 1, discussion: 1 } );
 	} );
 
 	test( 'with Disable Comments active, comment counts are left to core', async ( { requestUtils } ) => {

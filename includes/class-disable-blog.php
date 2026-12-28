@@ -278,15 +278,12 @@ class Disable_Blog {
 
 		$this->loader->add_filter( 'comments_clauses', $plugin_admin, 'filter_comment_clauses', 10, 2 );
 		$this->loader->add_filter( 'rest_request_before_callbacks', $plugin_admin, 'rest_block_post_comment', 10, 3 );
-		$this->loader->add_action( 'pre_get_comments', $plugin_admin, 'separate_exempt_comment_cache', 10, 1 );
+		$this->loader->add_action( 'pre_get_comments', $plugin_admin, 'separate_comment_query_cache', 10, 1 );
 		$this->loader->add_action( 'load-comment.php', $plugin_admin, 'hide_post_comment_from_comment_screen' );
 
-		// Privacy exports and erasures, and the replies and reactions trashed or
-		// deleted with a note, include comments on posts.
+		// Privacy exports and erasures include comments on posts.
 		$this->loader->add_filter( 'wp_privacy_personal_data_exporters', $plugin_admin, 'include_post_comments_in_privacy_requests', 20, 1 );
 		$this->loader->add_filter( 'wp_privacy_personal_data_erasers', $plugin_admin, 'include_post_comments_in_privacy_requests', 20, 1 );
-		$this->loader->add_action( 'trash_comment', $plugin_admin, 'track_comment_cascade', 10, 1 );
-		$this->loader->add_action( 'delete_comment', $plugin_admin, 'track_comment_cascade', 10, 1 );
 
 		$this->loader->add_filter( 'wp_count_comments', $plugin_admin, 'filter_wp_count_comments', 10, 2 );
 

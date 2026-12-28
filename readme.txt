@@ -66,6 +66,14 @@ This section describes how to install the plugin and get it working.
 
 Other post types (like Pages) may have comment support and other great plugins exist that can disable comments, so this feature was not part of the initial development of this plugin. A future release will include options to disable comments, but until then if you would like to disable comments, try the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin.
 
+= Where are the comments on my posts? =
+
+They stay in your database, but they do not appear in comment lists, counts, feeds and WP-CLI while the plugin is active. Comments on pages and other post types are not affected. To show them, add the following to your theme `functions.php` file or a custom plugin file:
+
+`add_filter( 'dwpb_filter_comment_queries', '__return_false' );`
+
+Empty Spam and Empty Trash on the Comments screen delete every spam or trashed comment on the site, including those on posts, which the screen does not list.
+
 = I want to delete my posts and comments. =
 
 Deactivate the plugin, delete your posts (which will delete related comments), and delete any tags or categories you might want to remove as well. Then reactivate the Disable Blog to hide everything again.
@@ -102,16 +110,11 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Fix `dwpb_redirect_category_archive` and `dwpb_redirect_post_tag_archive` never firing on a category/tag archive request. The request instead matched the `blog_page` branch, using the wrong filter, even though the redirect itself still worked as expected.
 - Fix uninstalling via WP-CLI (`wp plugin uninstall disable-blog`) leaving the `dwpb_version` and `dwpb_previous_version` options in the database. The uninstall routine only recognized the admin Delete request and stopped silently in any other context.
 - Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
-- Turn off the `embeddable`, `randomable` and `show_in_abilities` post type arguments for posts. On WordPress 7.2 this stops the random content redirect (`/?random=1`) from sending visitors to a post and keeps posts out of the `core/content-query` ability.
-- Hide comments on posts, for every comment type (comments, pingbacks, trackbacks, notes, and other plugins' types), including from administrators: in comment lists and counts, the comments feed, the REST API, XML-RPC, the admin comment edit and moderation screens, and WP-CLI's `wp comment list`. A request for a single comment on a post gets WordPress's own "Invalid comment ID." error. This rule leaves comments on pages, other post types, and comments with no parent post alone. `dwpb_filter_comment_queries` switches it off.
-- Privacy exports and erasures still include a person's comments on posts, and trashing or deleting a note on a post still takes its replies and reactions with it.
-- Return discussion comments (comments, pingbacks and trackbacks) only for post types that support comments. Other comment types, such as notes, stay available on every post type except posts.
-- **New filter:** `dwpb_filter_comment_queries` (default `true`). Return `false` to leave comment queries, the comments feed and single comment requests to WordPress. The plugin also leaves them alone while Disable Comments is active.
-- **Removed:** `Disable_Blog_Admin::comment_filter()` and its `pre_get_comments` hook, which only covered the admin Comments screen. `filter_comment_clauses()` on `comments_clauses` covers every comment query.
-- **Removed:** `Disable_Blog_Admin::filter_admin_table_comment_count()` and its `views_edit-comments` hook. The Comments screen reads its status counts from `wp_count_comments()`, which already leaves out comments on posts.
-- Leave comments on posts out of every comment count: At a Glance, the Activity widget, the Comments screen, the admin bar and menu, and XML-RPC `wp.getCommentCount`, which reports zero for a post. Counts match the comment lists, including comments on unpublished pages, and other comment types on pages when no post type supports comments.
-- Keep posts out of the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it: Recently Published, Publishing Soon, and on WordPress 7.2, Published On This Day.
-- Unregister the Latest Posts and Calendar blocks, which list posts by default and have no setting to change it, and remove them from the block inserter. A page that already contains one renders without it. **New filter:** `dwpb_unregister_blocks` (default `true`, passed the block name) keeps a block.
+- Posts opt out of `embeddable`, `randomable` and `show_in_abilities`.
+- Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Comments on pages and other post types are not affected. **New filter:** return `false` from `dwpb_filter_comment_queries` to turn this off.
+- Privacy exports and erasures include a person's comments on posts.
+- Posts no longer appear in the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it.
+- The Latest Posts and Calendar blocks render nothing when posts are the only post type they can show, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4
@@ -344,6 +347,8 @@ A bunch of stuff:
 == Upgrade Notice ==
 
 = 0.5.7 =
+- Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Return `false` from the `dwpb_filter_comment_queries` filter to turn this off.
+- The Latest Posts and Calendar blocks render nothing when posts are the only post type they can show. Return `false` from the `dwpb_unregister_blocks` filter to turn this off.
 - Several other bugfixes, view the plugin's `changelog.md` for specifics.
 - Added end-to-end tests via Playwright.
 

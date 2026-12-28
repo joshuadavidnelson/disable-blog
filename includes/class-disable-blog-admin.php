@@ -598,7 +598,7 @@ class Disable_Blog_Admin {
 	 */
 	public function filter_comment_clauses( $clauses, $query ) {
 
-		if ( ! $this->should_filter_comments() || $this->functions->is_cascade_query( $query ) ) {
+		if ( ! $this->should_filter_comments() || $this->functions->is_note_children_query( $query ) ) {
 			return $clauses;
 		}
 
@@ -611,28 +611,22 @@ class Disable_Blog_Admin {
 	}
 
 	/**
-	 * Give a comment query that runs without the rule its own cache entry, so a
-	 * filtered query with the same arguments doesn't read it.
+	 * Give comment queries that run under the comment rule cache entries of their
+	 * own, so that no other query reads them.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Comment_Query $query The comment query.
 	 * @return void
 	 */
-	public function separate_exempt_comment_cache( $query ) {
+	public function separate_comment_query_cache( $query ) {
 
-		if ( ! $query instanceof WP_Comment_Query ) {
-			return;
-		}
-
-		$this->functions->claim_cascade_query( $query );
-
-		if ( ! $this->functions->is_exempt_comment_query( $query ) ) {
+		if ( ! $query instanceof WP_Comment_Query || ! $this->should_filter_comments() ) {
 			return;
 		}
 
 		$domain = isset( $query->query_vars['cache_domain'] ) ? (string) $query->query_vars['cache_domain'] : 'core';
 
-		$query->query_vars['cache_domain'] = $domain . '-dwpb-unfiltered';
+		$query->query_vars['cache_domain'] = $domain . '-dwpb';
 	}
 
 	/**
@@ -656,16 +650,6 @@ class Disable_Blog_Admin {
 		};
 
 		return $entries;
-	}
-
-	/**
-	 * @since 0.5.7
-	 * @see Disable_Blog_Functions::track_comment_cascade()
-	 * @param int|string $comment_id Comment ID.
-	 * @return void
-	 */
-	public function track_comment_cascade( $comment_id ) {
-		$this->functions->track_comment_cascade( $comment_id, current_action() );
 	}
 
 	/**
@@ -1123,9 +1107,8 @@ class Disable_Blog_Admin {
 	 * Filter the comment counts to leave out comments on posts.
 	 *
 	 * From 6.0 WordPress counts through `get_comments()`, which the comment rule
-	 * already narrows. Earlier versions use SQL the rule doesn't reach. A post's
-	 * own counts are always zero, because core caches them per post and an entry
-	 * from before the rule applied would outlive it.
+	 * already narrows. Earlier versions use SQL the rule doesn't reach. The counts
+	 * have cache keys of their own, so that core's never hold a narrowed count.
 	 *
 	 * @since 0.4.0
 	 * @since 0.4.3 Moved everything into the post id check and updated caching functions to match wp_get_comments.
@@ -1147,8 +1130,11 @@ class Disable_Blog_Admin {
 			return $this->count_object( $this->empty_comment_counts() );
 		}
 
-		// A 6.0 prerelease counts here too, which is still correct.
-		if ( version_compare( get_bloginfo( 'version' ), '6.0', '>=' ) ) {
+		// A 6.0 prerelease uses the plugin's own SQL, which is still correct.
+		$core_counts = version_compare( get_bloginfo( 'version' ), '6.0', '>=' );
+
+		// Another plugin has already counted, through the same narrowed queries.
+		if ( $core_counts && ! empty( $comments ) ) {
 			return $comments;
 		}
 
@@ -1160,7 +1146,7 @@ class Disable_Blog_Admin {
 			return $count;
 		}
 
-		$count = $this->count_object( $this->get_comment_counts( $post_id ) );
+		$count = $this->count_object( $core_counts ? get_comment_count( $post_id ) : $this->get_comment_counts( $post_id ) );
 		wp_cache_set( $cache_key, $count, 'counts' );
 
 		return $count;
@@ -1248,7 +1234,7 @@ class Disable_Blog_Admin {
 
 	/**
 	 * @since 0.5.7
-	 * @param array<string, int> $counts Counts from get_comment_counts().
+	 * @param array<string, int> $counts Counts from get_comment_counts() or core's get_comment_count().
 	 * @return object
 	 */
 	private function count_object( $counts ) {

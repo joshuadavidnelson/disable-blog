@@ -58,7 +58,7 @@ Activating Disable Blog does the following:
 	- Redirects post related screens (`post.php`, `post-new.php`, etc) to the `page` version of the same page.
 	- If comments are not supported by other post types (by default comments are supported by pages and attachments), it will hide the menu links for and redirect discussion options page and 'Comments' admin page to the dashboard.
 	- Filters out the 'post' post type from 'Comments' admin page.
-	- Alters the comment count to remove any comments associated with 'post' post type.
+	- Removes comments on posts from comment lists, counts and feeds.
 	- Optionally remove/redirect the Settings > Writing page via `dwpb_remove_options_writing` filter (default is false).
 	- Removes Available Tools from admin menu and redirects page to the dashboard (this admin page contains Press This and Category/Tag converter, both are no longer neededd without a blog).
 	- Removes Post from '+New' admin bar menu.

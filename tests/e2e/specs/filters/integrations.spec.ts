@@ -1,8 +1,3 @@
-/**
- * The cast to an array for an old WooCommerce shows nowhere else. From
- * WordPress 6.0 the plugin leaves the site-wide count to core, which returns an
- * object.
- */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
@@ -11,7 +6,6 @@ import { MENU_COMMENTS, MENU_PAGES, adminUrl } from '../../config/admin';
 import { expectRedirect, expectStatus } from '../../config/redirects';
 import { setFixtures, resetFixtures, FIXTURE_TOGGLES } from '../../config/fixtures';
 import { wpCountCommentsType } from '../../config/integrations';
-import { versionAtLeast, wpVersion } from '../../config/leak';
 
 test.describe( 'filters: Disable Comments integration (is_disable_comments_active)', () => {
 	let dashboardTarget: string;
@@ -59,10 +53,8 @@ test.describe( 'filters: WooCommerce integration (filter_woocommerce_comment_cou
 		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.integrationsWoocommerce ] );
 	} );
 
-	test( 'wp_count_comments( 0 ) is cast back into an array where the plugin counts', async ( { requestUtils } ) => {
-		const coreCounts = versionAtLeast( await wpVersion(), '6.0' );
-
-		expect( await wpCountCommentsType( requestUtils ) ).toBe( coreCounts ? 'object' : 'array' );
+	test( 'wp_count_comments( 0 ) is cast back into an array', async ( { requestUtils } ) => {
+		expect( await wpCountCommentsType( requestUtils ) ).toBe( 'array' );
 	} );
 
 	test( 'toggling the stub off returns the type WordPress core itself always produces', async ( {

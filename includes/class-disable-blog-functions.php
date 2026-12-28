@@ -25,18 +25,6 @@ class Disable_Blog_Functions {
 	private static $unfiltered = 0;
 
 	/**
-	 * The queries core is still to run for the replies and reactions of notes on
-	 * posts being trashed or deleted.
-	 *
-	 * Core runs some of them after the last hook it fires for the note, so each
-	 * entry is removed by the query it expects rather than by a hook.
-	 *
-	 * @since 0.5.7
-	 * @var array<int, string[]>
-	 */
-	private static $cascade_queries = array();
-
-	/**
 	 * Run a callback with the comment rule switched off.
 	 *
 	 * @since 0.5.7
@@ -56,116 +44,25 @@ class Disable_Blog_Functions {
 	}
 
 	/**
-	 * Expect the queries core runs for the replies and reactions it trashes or
-	 * deletes with a note on a post.
+	 * Whether a comment query asks for the replies or reactions of one note.
 	 *
-	 * When core deletes a note without trashing it first, it moves the replies up a
-	 * level before it queries for them, so that query finds nothing either way and
-	 * isn't expected.
+	 * Core runs these queries to trash or delete them with their note.
 	 *
-	 * @since 0.5.7
-	 * @param int|string $comment_id Comment ID.
-	 * @param string     $hook       `trash_comment` or `delete_comment`.
-	 * @return void
-	 */
-	public function track_comment_cascade( $comment_id, $hook ) {
-
-		$comment_id = (int) $comment_id;
-
-		if ( ! $this->is_post_comment( $comment_id ) ) {
-			return;
-		}
-
-		$comment = get_comment( $comment_id );
-
-		if ( ! $comment instanceof WP_Comment || 'note' !== $comment->comment_type ) {
-			return;
-		}
-
-		$types = array();
-
-		// A 7.2 prerelease has reactions too.
-		if ( version_compare( get_bloginfo( 'version' ), '7.2-alpha', '>=' ) ) {
-			$types[] = 'reaction';
-		}
-
-		if ( 'trash_comment' === $hook && 0 === (int) $comment->comment_parent ) {
-			$types[] = 'note';
-		}
-
-		if ( ! empty( $types ) ) {
-			self::$cascade_queries[ $comment_id ] = array_merge( self::$cascade_queries[ $comment_id ] ?? array(), $types );
-		}
-	}
-
-	/**
-	 * Mark a comment query as one core runs for a note's replies or reactions, and
-	 * stop expecting it.
+	 * Reads only query vars that are part of the query's cache key, so equal keys
+	 * always give the same answer.
 	 *
 	 * @since 0.5.7
 	 * @param WP_Comment_Query $query Comment query.
-	 * @return bool Whether the query was expected.
+	 * @return bool
 	 */
-	public function claim_cascade_query( $query ) {
-
-		if ( empty( self::$cascade_queries ) || ! $query instanceof WP_Comment_Query ) {
-			return false;
-		}
+	public function is_note_children_query( $query ) {
 
 		$vars = $query->query_vars;
 
-		if ( ! isset( $vars['fields'], $vars['parent'], $vars['type'] )
-			|| 'ids' !== $vars['fields']
-			|| ! is_numeric( $vars['parent'] )
-			|| ! is_string( $vars['type'] )
-			|| ! empty( $vars['parent__in'] )
-		) {
-			return false;
-		}
-
-		$parent = (int) $vars['parent'];
-		$key    = isset( self::$cascade_queries[ $parent ] ) ? array_search( $vars['type'], self::$cascade_queries[ $parent ], true ) : false;
-
-		if ( false === $key ) {
-			return false;
-		}
-
-		unset( self::$cascade_queries[ $parent ][ $key ] );
-
-		if ( empty( self::$cascade_queries[ $parent ] ) ) {
-			unset( self::$cascade_queries[ $parent ] );
-		}
-
-		$query->query_vars['dwpb_cascade'] = true;
-
-		return true;
-	}
-
-	/**
-	 * Whether a comment query is one core runs for a note's replies or
-	 * reactions.
-	 *
-	 * @since 0.5.7
-	 * @see Disable_Blog_Functions::claim_cascade_query()
-	 * @param WP_Comment_Query $query Comment query.
-	 * @return bool
-	 */
-	public function is_cascade_query( $query ) {
-
-		return $query instanceof WP_Comment_Query && ! empty( $query->query_vars['dwpb_cascade'] );
-	}
-
-	/**
-	 * Whether a comment query runs without the comment rule while the rule is
-	 * otherwise on.
-	 *
-	 * @since 0.5.7
-	 * @param WP_Comment_Query $query Comment query.
-	 * @return bool
-	 */
-	public function is_exempt_comment_query( $query ) {
-
-		return self::$unfiltered > 0 || $this->is_cascade_query( $query );
+		return isset( $vars['parent'], $vars['type'] )
+			&& is_numeric( $vars['parent'] )
+			&& (int) $vars['parent'] > 0
+			&& in_array( $vars['type'], array( 'note', 'reaction' ), true );
 	}
 
 	/**
@@ -415,17 +312,11 @@ class Disable_Blog_Functions {
 		/**
 		 * Filter whether the plugin hides comments.
 		 *
-		 * When true, comments on posts are never returned, and discussion comments
-		 * (comments, pingbacks and trackbacks) only for post types that support
-		 * comments. Return false to leave comments to core.
-		 *
-		 * Cached comment queries don't notice this filter. With a persistent object
-		 * cache, a change made through it or `dwpb_post_types_supporting_comments`
-		 * applies once the comment cache next changes, for example when a comment is
-		 * added.
+		 * When true, comments on posts are left out. Return false to leave comments to
+		 * core.
 		 *
 		 * @since 0.5.7
-		 * @param bool $filter True to narrow comments, false to leave them alone.
+		 * @param bool $filter True to hide comments on posts, false to leave them alone.
 		 */
 		return (bool) apply_filters( 'dwpb_filter_comment_queries', true );
 	}
@@ -443,39 +334,10 @@ class Disable_Blog_Functions {
 
 		global $wpdb;
 
-		$post_types = $this->post_types_supporting_comments();
-
-		$supported = '';
-		if ( ! empty( $post_types ) ) {
-			$supported = " OR {$wpdb->comments}.comment_post_ID IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( "
-				. implode( ', ', array_fill( 0, count( $post_types ), '%s' ) ) . ' ) )';
-		}
-
 		return $wpdb->prepare(
-			"{$wpdb->comments}.comment_post_ID NOT IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type = %s )
-			AND ( {$wpdb->comments}.comment_type NOT IN ( '', 'comment', 'pingback', 'trackback' )
-				OR {$wpdb->comments}.comment_post_ID NOT IN ( SELECT ID FROM {$wpdb->posts} ){$supported} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $supported holds table names and one %s per post type, bound below.
-			array_merge( array( 'post' ), $post_types )
+			"{$wpdb->comments}.comment_post_ID NOT IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type = %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names.
+			'post'
 		);
-	}
-
-	/**
-	 * Post types other than `post` whose discussion comments are returned.
-	 *
-	 * Doesn't use `dwpb_post_types_with_feature()`, because a persistent object
-	 * cache would keep its result after the registered post types change.
-	 *
-	 * @since 0.5.7
-	 * @return string[]
-	 */
-	private function post_types_supporting_comments() {
-
-		$post_types = array_values( array_diff( get_post_types_by_support( 'comments' ), array( 'post' ) ) );
-
-		/** This filter is documented in includes/functions.php */
-		$post_types = apply_filters( 'dwpb_post_types_supporting_comments', empty( $post_types ) ? false : $post_types, array() );
-
-		return is_array( $post_types ) ? array_values( array_filter( $post_types, 'is_string' ) ) : array();
 	}
 
 	/**
