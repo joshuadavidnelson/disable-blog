@@ -26,6 +26,13 @@ function dwpb_compat_fixture_off() {
 	return '';
 }
 
+/**
+ * The Tools page is always registered, whatever the options say.
+ */
+function dwpb_compat_remove_fixture_menu() {
+	remove_action( 'admin_menu', 'dwpb_test_integrations_add_tools_page' );
+}
+
 define( 'DWPB_COMPAT_FIXTURE_OPTIONS', dwpb_compat_fixture_options() );
 
 foreach ( DWPB_COMPAT_FIXTURE_OPTIONS as $dwpb_compat_option ) {
@@ -36,3 +43,9 @@ foreach ( DWPB_COMPAT_FIXTURE_OPTIONS as $dwpb_compat_option ) {
 	);
 }
 unset( $dwpb_compat_option );
+
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- as above.
+$GLOBALS['wp_filter']['admin_menu'][0]['dwpb_compat_remove_fixture_menu'] = array(
+	'function'      => 'dwpb_compat_remove_fixture_menu',
+	'accepted_args' => 0,
+);
