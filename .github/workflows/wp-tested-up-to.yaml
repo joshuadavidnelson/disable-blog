@@ -20,12 +20,12 @@ jobs:
     runs-on: "ubuntu-latest"
     steps:
     - name: "Checkout repository"
-      uses: "actions/checkout@v4"
+      uses: "actions/checkout@v7"
       with:
         ref: "stable"
 
     - name: "Set up Node"
-      uses: "actions/setup-node@v6"
+      uses: "actions/setup-node@v7"
       with:
         node-version: "24"
 
@@ -44,7 +44,7 @@ jobs:
       run: "node .github/scripts/tested-up-to/main.ts verify"
 
     - name: "Create pull request"
-      uses: "peter-evans/create-pull-request@v7"
+      uses: "peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03" # 8.1.4
       with:
         # On a pull request opened with GITHUB_TOKEN, the checks wait until someone
         # with write access approves them. Set a WORKFLOW_PAT secret to skip that.
