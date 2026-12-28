@@ -126,6 +126,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Privacy exports and erasures include a person's comments on posts.
 - Posts no longer appear in the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it.
 - The Latest Posts and Calendar blocks, which only list posts, render nothing, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.
+- Keep the Categories and Tag Cloud widgets when a custom post type uses categories or tags, and remove the Recent Comments widget when no other post type supports comments.
 
 = 0.5.6 =
 - Tested up to WordPress 7.1.4

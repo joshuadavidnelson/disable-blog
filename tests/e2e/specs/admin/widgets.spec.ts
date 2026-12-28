@@ -1,7 +1,6 @@
 /**
  * The Widgets screen doesn't load with the pinned theme, so the registry is
- * checked instead. The custom post type fixture can't be used here: WordPress
- * registers widgets on `init` priority 1, before that post type exists.
+ * checked instead.
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
