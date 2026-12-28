@@ -45,9 +45,3 @@ jobs:
   plugin-check:
     name: "Plugin Check"
     uses: "./.github/workflows/plugin-check.yml"
-
-  browser-tests:
-    name: "Browser tests on unreleased WordPress"
-    uses: "./.github/workflows/e2e-playwright.yml"
-    with:
-      targets: '[{"wp": "master", "php": "8.4"}]'

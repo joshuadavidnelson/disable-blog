@@ -3,6 +3,7 @@
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,
 		"WP_DEBUG_DISPLAY": false,
+		"WP_AUTO_UPDATE_CORE": false,
 		"SCRIPT_DEBUG": false,
 		"DWPB_TEST_FIXTURES": true
 	},
