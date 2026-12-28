@@ -470,7 +470,7 @@ add_filter( 'dwpb_remove_pingback_header', '__return_false' );
 {% endcode %}
 
 {% hint style="info" %}
-**Changed in 0.5.7.** The header is now also removed on WordPress versions before 6.2.
+**Changed in 0.5.7.** The header is now also removed on WordPress versions before 6.1.
 {% endhint %}
 
 #### **`dwpb_disable_user_sitemap`**

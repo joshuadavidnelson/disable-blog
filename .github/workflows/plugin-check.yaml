@@ -41,12 +41,16 @@ jobs:
           /.distignore
           /.editorconfig
           /.wp-env.json
+          /.wp-env.test.json
           /composer.json
           /composer.lock
           /package.json
           /package-lock.json
           /phpcs.xml
           /phpstan.neon.dist
+          /phpunit.xml.dist
+          /playwright.config.ts
+          /tsconfig.json
           /README.md
           /CHANGELOG.md
           /code-of-conduct.md

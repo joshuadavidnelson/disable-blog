@@ -93,8 +93,9 @@ Disable Blog updates WordPress's built-in XML sitemaps to match the rest of the 
   types to author archives with the `dwpb_author_archive_post_types` filter. Override
   this directly with `dwpb_disable_user_sitemap`.
 
-Requesting a removed user sitemap, such as `/wp-sitemap-users-1.xml`, returns a 404. WordPress 7.1.1 and later do this on their own. On earlier versions, turn it off
-with `dwpb_disable_removed_sitemaps`.
+Requesting a removed user sitemap, such as `/wp-sitemap-users-1.xml`, returns a 404. WordPress
+7.1.1 and later do this on their own. On earlier versions, turn it off with
+`dwpb_disable_removed_sitemaps`.
 
 {% hint style="info" %}
 **Changed in 0.5.7.** Removed user sitemaps return a 404.

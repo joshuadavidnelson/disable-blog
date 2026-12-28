@@ -35,7 +35,8 @@ This returns `false`, not an empty array, when nothing matches. Check the result
 Results are cached per `$feature`, in the `post-types-by-feature` cache group, under
 the key `post-types-supporting-{$feature}`. The `$args` you pass are not part of the
 cache key, so two calls with the same `$feature` but different `$args` share whichever
-result was cached first.
+result was cached first. The cache lasts for the current request, and it starts once
+WordPress has loaded (`wp_loaded`), so post types registered on `init` are always found.
 
 Before returning, the result passes through
 [`dwpb_post_types_supporting_{$feature}`](hooks-filters-and-actions.md), with

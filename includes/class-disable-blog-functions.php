@@ -16,6 +16,56 @@
 class Disable_Blog_Functions {
 
 	/**
+	 * A count rather than a flag, so a nested call doesn't switch the rule back on
+	 * early.
+	 *
+	 * @since 0.5.7
+	 * @var int
+	 */
+	private static $unfiltered = 0;
+
+	/**
+	 * Run a callback with the comment rule switched off.
+	 *
+	 * @since 0.5.7
+	 * @param callable     $callback Callback to run.
+	 * @param array<mixed> $args     Arguments to pass it.
+	 * @return mixed What the callback returns.
+	 */
+	public static function run_unfiltered( $callback, $args = array() ) {
+
+		++self::$unfiltered;
+
+		try {
+			return call_user_func_array( $callback, $args );
+		} finally {
+			--self::$unfiltered;
+		}
+	}
+
+	/**
+	 * Whether a comment query asks for the replies or reactions of one note.
+	 *
+	 * Core runs these queries to trash or delete them with their note.
+	 *
+	 * Reads only query vars that are part of the query's cache key, so equal keys
+	 * always give the same answer.
+	 *
+	 * @since 0.5.7
+	 * @param WP_Comment_Query $query Comment query.
+	 * @return bool
+	 */
+	public function is_note_children_query( $query ) {
+
+		$vars = $query->query_vars;
+
+		return isset( $vars['parent'], $vars['type'] )
+			&& is_numeric( $vars['parent'] )
+			&& (int) $vars['parent'] > 0
+			&& in_array( $vars['type'], array( 'note', 'reaction' ), true );
+	}
+
+	/**
 	 * Redirect function, checks that a redirect looks safe and then runs it.
 	 *
 	 * @since 0.5.0
@@ -29,16 +79,20 @@ class Disable_Blog_Functions {
 		if ( is_admin() ) {
 			$current_url = admin_url( add_query_arg( array(), $wp->request ) );
 		} else {
-			$current_url = home_url( add_query_arg( array(), $wp->request ) );
 
-			// Filter the safe redirect to avoid redirectin non-admin urls to the dashboard
+			// Only the origin of home_url() is used, because REQUEST_URI already holds
+			// the path of a subdirectory install.
+			$home        = wp_parse_url( home_url() );
+			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			$current_url = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' ) . $request_uri;
+
+			// Filter the safe redirect to avoid redirecting non-admin urls to the dashboard
 			// if the fallback is used by the core wp_redirect.
 			add_filter( 'wp_safe_redirect_fallback', array( $this, 'wp_safe_redirect_fallback' ), 9, 1 );
 		}
 
-		// Compare the current url to the redirect url, if they are the same, bail to avoid a loop.
-		// If there is no valid redirect url, then also bail.
-		if ( $redirect_url === $current_url || ! esc_url_raw( $redirect_url ) ) {
+		// Bail if there's no valid redirect url.
+		if ( ! esc_url_raw( $redirect_url ) ) {
 			return;
 		}
 
@@ -55,7 +109,24 @@ class Disable_Blog_Functions {
 			$redirect_url = $this->parse_query_string( $redirect_url );
 		}
 
-		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) );
+		// Bail to avoid a loop if the urls match. The query string is included, and a
+		// trailing slash on the path or a difference in encoding doesn't count.
+		$trailing_slash = '#/(?=\?|$)#';
+		if ( preg_replace( $trailing_slash, '', urldecode( $redirect_url ) ) === preg_replace( $trailing_slash, '', urldecode( $current_url ) ) ) {
+			return;
+		}
+
+		wp_safe_redirect( esc_url_raw( $redirect_url ), $this->get_redirect_status_code( $current_url, $redirect_url ) ); // phpcs:ignore WordPressVIPMinimum.Security.ExitAfterRedirect.NoExit -- terminate() calls exit.
+		$this->terminate();
+	}
+
+	/**
+	 * A separate method, so tests can replace it.
+	 *
+	 * @since 0.5.7
+	 * @return void
+	 */
+	protected function terminate() {
 		exit;
 	}
 
@@ -74,7 +145,7 @@ class Disable_Blog_Functions {
 
 		// Setup an array of the current query string variables.
 		$query_vars = array();
-		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore
+		wp_parse_str( $_SERVER['QUERY_STRING'], $query_vars ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only allowed keys are used below.
 
 		// Only allow specific query vars.
 		$allowed_query_vars = $this->get_allowed_query_vars();
@@ -233,5 +304,81 @@ class Disable_Blog_Functions {
 		 * @param bool $is_comment_feed True if the feed is a comment feed.
 		 */
 		return (bool) apply_filters( 'dwpb_disable_feed', true, $post, $is_comment_feed );
+	}
+
+	/**
+	 * Whether the plugin narrows comment queries, counts and comment requests.
+	 *
+	 * Checked inside each callback rather than when hooks are registered, because
+	 * Disable Comments can load after this plugin.
+	 *
+	 * @since 0.5.7
+	 * @return bool
+	 */
+	public function should_filter_comments() {
+
+		if ( self::$unfiltered > 0 ) {
+			return false;
+		}
+
+		$integrations = new Disable_Blog_Integrations();
+
+		if ( $integrations->is_disable_comments_active() ) {
+			return false;
+		}
+
+		/**
+		 * Filter whether the plugin hides comments.
+		 *
+		 * When true, comments on posts are left out. Return false to leave comments to
+		 * core.
+		 *
+		 * @since 0.5.7
+		 * @param bool $filter True to hide comments on posts, false to leave them alone.
+		 */
+		return (bool) apply_filters( 'dwpb_filter_comment_queries', true );
+	}
+
+	/**
+	 * The SQL condition a comment must meet to be returned.
+	 *
+	 * A comment without a parent post passes. Columns are qualified with the table
+	 * names, because the query may already join the posts table without an alias.
+	 *
+	 * @since 0.5.7
+	 * @return string
+	 */
+	public function comment_rule_sql() {
+
+		global $wpdb;
+
+		return $wpdb->prepare(
+			"{$wpdb->comments}.comment_post_ID NOT IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type = %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names.
+			'post'
+		);
+	}
+
+	/**
+	 * Whether a comment's parent is a post.
+	 *
+	 * @since 0.5.7
+	 * @param int $comment_id Comment ID.
+	 * @return bool
+	 */
+	public function is_post_comment( $comment_id ) {
+
+		// get_comment() falls back to the global comment for an empty ID.
+		if ( (int) $comment_id <= 0 ) {
+			return false;
+		}
+
+		$comment = get_comment( (int) $comment_id );
+
+		// get_post_type() falls back to the global post for an empty ID.
+		if ( ! $comment instanceof WP_Comment || (int) $comment->comment_post_ID <= 0 ) {
+			return false;
+		}
+
+		return 'post' === get_post_type( (int) $comment->comment_post_ID );
 	}
 }

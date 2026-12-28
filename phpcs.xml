@@ -9,7 +9,6 @@
 	<exclude-pattern>/.github/</exclude-pattern>
 	<exclude-pattern>/.wordpress-org/</exclude-pattern>
 	<exclude-pattern>/languages/</exclude-pattern>
-	<exclude-pattern>/tests/</exclude-pattern>
 	<exclude-pattern>/bin/</exclude-pattern>
 	<exclude-pattern>/assets/</exclude-pattern>
 
@@ -30,7 +29,6 @@
 	<config name="minimum_supported_wp_version" value="5.9"/>
 	<rule ref="WordPress-VIP-Go">
 		<!-- Exclude overly strict prefix rules that don't recognize -->
-		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed"/>
 		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound"/>
 		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound"/>
 		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound"/>
@@ -55,6 +53,13 @@
 				<element value="DWPB"/>
 			</property>
 		</properties>
+		<!-- Never loaded on a real site, so names can't clash. -->
+		<exclude-pattern>/tests/php/</exclude-pattern>
+	</rule>
+
+	<!-- The unit tests fill $_REQUEST themselves, so there is no real request to verify. -->
+	<rule ref="WordPress.Security.NonceVerification">
+		<exclude-pattern>/tests/php/</exclude-pattern>
 	</rule>
 
 	<!-- Text domain -->

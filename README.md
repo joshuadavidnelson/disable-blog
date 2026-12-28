@@ -4,8 +4,8 @@ Disable Blog
 [![WordPress Plugin Version](https://img.shields.io/wordpress/plugin/v/disable-blog)](https://wordpress.org/plugins/disable-blog/) ![Downloads](https://img.shields.io/wordpress/plugin/dt/disable-blog.svg) ![Rating](https://img.shields.io/wordpress/plugin/r/disable-blog.svg)
 
 **Requires at least WordPress:** 5.9  
-**Tested up to WordPress:** 7.1.4  
-**Stable version:** 0.5.6  
+**Tested up to WordPress:** 7.2  
+**Stable version:** 0.5.7  
 **License:** GPLv2 or later  
 **Requires PHP:** 7.4  
 **Tested up to PHP:** 8.5  
@@ -85,3 +85,33 @@ The `develop` branch is the most current working branch. _Please direct all pull
 This repo contains the files needed to boot up a local development environment using [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/).
 
 Run `npm install` and the `npm run env:start` to boot up a local environment. 
+
+### Tests
+
+**Unit tests** run without WordPress: `composer install`, then `composer test`. `composer test:coverage` also prints a coverage report and needs Xdebug.
+
+**Browser tests** use [Playwright](https://playwright.dev/) against a real WordPress site and need Docker and Node 24:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run env:test -- start
+npm run test:e2e
+```
+
+- The test site is separate from the development site above. It has its own config, `.wp-env.test.json`, its own database and port 8889, so both can run at once. Put `npm run env:test --` in front of any `wp-env` command to use it there, such as `npm run env:test -- stop`.
+- Specs run one at a time because they share that site. They reset what they change, but an interrupted run can leave a `dwpb_test_*` option or some content behind; the next run clears both when it starts.
+- `npm run test:e2e:ui` steps through specs, `npm run env:test:debuglog` follows the PHP log, and failures leave screenshots in `artifacts/`. Add `-- --trace on` to `npm run test:e2e` to record a trace as well.
+- The mu-plugins in `tests/e2e/fixtures/` let specs switch filters on and create posts, which the plugin blocks in the core REST API. They do nothing unless `DWPB_TEST_FIXTURES` is defined.
+- The theme is pinned to Twenty Twenty-Two, which runs on every WordPress version the plugin supports, so the markup under test stays the same.
+
+CI runs the browser tests on current WordPress with PHP 8.4, WordPress 5.9 with PHP 7.4 (the oldest supported versions), and WordPress `master`, which may fail without blocking a pull request. To test another version locally:
+
+```bash
+npm run test:e2e:core-version -- 5.9
+npm run env:test -- start --update
+npm run env:test -- reset
+npm run env:test -- start
+```
+
+Keep that order. Without `--update`, wp-env keeps the version it already downloaded, and without `reset`, an older WordPress can crash on the newer version's database. `npm run test:e2e:core-version -- latest` goes back to the version in `.wp-env.test.json`.
