@@ -1,0 +1,39 @@
+name: "Release check"
+
+on:
+  pull_request:
+    # "edited" covers a change of base branch.
+    types: ["opened", "synchronize", "reopened", "edited"]
+
+permissions:
+  contents: "read"
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  release-check:
+    name: "Check if a release is needed"
+    runs-on: "ubuntu-latest"
+    steps:
+    # The merge commit and its parents.
+    - name: "Checkout"
+      uses: "actions/checkout@v7"
+      with:
+        fetch-depth: 2
+        persist-credentials: false
+
+    - name: "Compare what ships to WordPress.org"
+      uses: "actions/github-script@v9"
+      with:
+        script: |
+          const { releaseCheck } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release-check.ts`);
+          const base = context.payload.pull_request.base.ref;
+          const { pass, title, body } = releaseCheck('HEAD', base, base === context.payload.repository.default_branch);
+
+          await core.summary.addRaw(`### ${title}\n\n${body}\n`).write();
+          core.info(`${title}\n\n${body}`);
+          if (!pass) {
+            core.setFailed(title);
+          }

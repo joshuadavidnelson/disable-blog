@@ -16,6 +16,56 @@
 class Disable_Blog_Functions {
 
 	/**
+	 * A count rather than a flag, so a nested call doesn't switch the rule back on
+	 * early.
+	 *
+	 * @since 0.5.7
+	 * @var int
+	 */
+	private static $unfiltered = 0;
+
+	/**
+	 * Run a callback with the comment rule switched off.
+	 *
+	 * @since 0.5.7
+	 * @param callable     $callback Callback to run.
+	 * @param array<mixed> $args     Arguments to pass it.
+	 * @return mixed What the callback returns.
+	 */
+	public static function run_unfiltered( $callback, $args = array() ) {
+
+		++self::$unfiltered;
+
+		try {
+			return call_user_func_array( $callback, $args );
+		} finally {
+			--self::$unfiltered;
+		}
+	}
+
+	/**
+	 * Whether a comment query asks for the replies or reactions of one note.
+	 *
+	 * Core runs these queries to trash or delete them with their note.
+	 *
+	 * Reads only query vars that are part of the query's cache key, so equal keys
+	 * always give the same answer.
+	 *
+	 * @since 0.5.7
+	 * @param WP_Comment_Query $query Comment query.
+	 * @return bool
+	 */
+	public function is_note_children_query( $query ) {
+
+		$vars = $query->query_vars;
+
+		return isset( $vars['parent'], $vars['type'] )
+			&& is_numeric( $vars['parent'] )
+			&& (int) $vars['parent'] > 0
+			&& in_array( $vars['type'], array( 'note', 'reaction' ), true );
+	}
+
+	/**
 	 * Redirect function, checks that a redirect looks safe and then runs it.
 	 *
 	 * @since 0.5.0
@@ -254,5 +304,81 @@ class Disable_Blog_Functions {
 		 * @param bool $is_comment_feed True if the feed is a comment feed.
 		 */
 		return (bool) apply_filters( 'dwpb_disable_feed', true, $post, $is_comment_feed );
+	}
+
+	/**
+	 * Whether the plugin narrows comment queries, counts and comment requests.
+	 *
+	 * Checked inside each callback rather than when hooks are registered, because
+	 * Disable Comments can load after this plugin.
+	 *
+	 * @since 0.5.7
+	 * @return bool
+	 */
+	public function should_filter_comments() {
+
+		if ( self::$unfiltered > 0 ) {
+			return false;
+		}
+
+		$integrations = new Disable_Blog_Integrations();
+
+		if ( $integrations->is_disable_comments_active() ) {
+			return false;
+		}
+
+		/**
+		 * Filter whether the plugin hides comments.
+		 *
+		 * When true, comments on posts are left out. Return false to leave comments to
+		 * core.
+		 *
+		 * @since 0.5.7
+		 * @param bool $filter True to hide comments on posts, false to leave them alone.
+		 */
+		return (bool) apply_filters( 'dwpb_filter_comment_queries', true );
+	}
+
+	/**
+	 * The SQL condition a comment must meet to be returned.
+	 *
+	 * A comment without a parent post passes. Columns are qualified with the table
+	 * names, because the query may already join the posts table without an alias.
+	 *
+	 * @since 0.5.7
+	 * @return string
+	 */
+	public function comment_rule_sql() {
+
+		global $wpdb;
+
+		return $wpdb->prepare(
+			"{$wpdb->comments}.comment_post_ID NOT IN ( SELECT ID FROM {$wpdb->posts} WHERE post_type = %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names.
+			'post'
+		);
+	}
+
+	/**
+	 * Whether a comment's parent is a post.
+	 *
+	 * @since 0.5.7
+	 * @param int $comment_id Comment ID.
+	 * @return bool
+	 */
+	public function is_post_comment( $comment_id ) {
+
+		// get_comment() falls back to the global comment for an empty ID.
+		if ( (int) $comment_id <= 0 ) {
+			return false;
+		}
+
+		$comment = get_comment( (int) $comment_id );
+
+		// get_post_type() falls back to the global post for an empty ID.
+		if ( ! $comment instanceof WP_Comment || (int) $comment->comment_post_ID <= 0 ) {
+			return false;
+		}
+
+		return 'post' === get_post_type( (int) $comment->comment_post_ID );
 	}
 }

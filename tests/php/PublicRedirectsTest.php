@@ -3,14 +3,13 @@
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
-// it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
  * @covers Disable_Blog_Public::redirect_public_pages
  * @covers Disable_Blog_Public::is_category_archive_request
+ * @covers Disable_Blog_Public::ignore_author_parameter
+ * @covers Disable_Blog_Public::ignore_post_as_front_page
  * @covers Disable_Blog_Public::modify_query
  * @covers Disable_Blog_Public::set_post_types_in_query
  */
@@ -36,13 +35,6 @@ class PublicRedirectsTest extends TestCase {
 		parent::tear_down();
 	}
 
-	private function invoke_private( Disable_Blog_Public $public, $method, array $args = array() ) {
-		$reflection = new ReflectionMethod( $public, $method );
-		$this->make_accessible( $reflection );
-
-		return $reflection->invokeArgs( $public, $args );
-	}
-
 	private function stub_guards_pass( $page_on_front_id = 5, $homepage_url = 'https://example.test/' ) {
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
 		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
@@ -52,21 +44,21 @@ class PublicRedirectsTest extends TestCase {
 	}
 
 	/**
-	 * All six conditions are evaluated on every request, whichever one matches, so
-	 * each needs a stub.
+	 * The plugin evaluates every condition before it acts on a match, so each
+	 * needs a stub. is_singular() is only called when there is a global post.
 	 */
 	private function stub_redirect_conditions( array $overrides = array() ) {
 		$c = array_merge(
 			array(
-				'is_singular_post'        => false,
-				'is_tag'                  => false,
-				'is_category'             => false,
-				'is_search'               => false,
-				'queried_object'          => null,
-				'query_var_category_name' => '',
-				'is_home'                 => false,
-				'is_date'                 => false,
-				'is_author'               => false,
+				'is_singular_post' => false,
+				'is_tag'           => false,
+				'is_category'      => false,
+				'is_search'        => false,
+				'queried_object'   => null,
+				'category_name'    => '',
+				'is_home'          => false,
+				'is_date'          => false,
+				'is_author'        => false,
 			),
 			$overrides
 		);
@@ -76,23 +68,10 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::userFunction( 'is_category' )->andReturn( $c['is_category'] );
 		WP_Mock::userFunction( 'is_search' )->andReturn( $c['is_search'] );
 		WP_Mock::userFunction( 'get_queried_object' )->andReturn( $c['queried_object'] );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->andReturn( $c['query_var_category_name'] );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'category_name' )->andReturn( $c['category_name'] );
 		WP_Mock::userFunction( 'is_home' )->andReturn( $c['is_home'] );
 		WP_Mock::userFunction( 'is_date' )->andReturn( $c['is_date'] );
 		WP_Mock::userFunction( 'is_author' )->andReturn( $c['is_author'] );
-	}
-
-	private function stub_tax_lookup_plumbing() {
-		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
-	}
-
-	/**
-	 * Needs stub_tax_lookup_plumbing() first.
-	 */
-	private function stub_post_types_with_tax_result( $taxonomy, $return_value ) {
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array(), array(), 'names' )
-			->reply( $return_value );
 	}
 
 	private function stub_front_end_redirect_passthrough( $redirect_url ) {
@@ -100,321 +79,237 @@ class PublicRedirectsTest extends TestCase {
 		WP_Mock::onFilter( 'dwpb_front_end_redirect_url' )->with( $redirect_url )->reply( $redirect_url );
 	}
 
-	/**
-	 * Nothing else is stubbed, so any later check would fail.
-	 */
-	public function test_redirect_public_pages_returns_early_when_is_admin() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( true );
+	private function redirected_to( $disable_author_archives = false ) {
+		$functions                                 = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_author_archives_return = $disable_author_archives;
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions )->redirect_public_pages();
 
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_returns_early_when_no_page_on_front() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		WP_Mock::userFunction( 'get_option' )->with( 'page_on_front' )->andReturn( 0 );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+		return $functions->redirect_calls;
 	}
 
 	/**
-	 * These checks run first, so they must pass for the sitemap check to be
-	 * reached.
+	 * Each row fails one guard only. Nothing past the guards is stubbed, so going
+	 * further fails the test.
 	 */
-	public function test_redirect_public_pages_returns_early_when_sitemap_query_var_present() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( 'posts' );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( false );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		WP_Mock::userFunction( 'get_option' )->with( 'page_on_front' )->andReturn( 5 );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+	public function data_guards() {
+		return array(
+			'admin request'      => array( true, 5, false, false ),
+			'no static homepage' => array( false, 0, false, false ),
+			'sitemap'            => array( false, 5, 'posts', false ),
+			'sitemap stylesheet' => array( false, 5, false, 'xsl' ),
+		);
 	}
 
 	/**
-	 * These checks run first, so they must pass for the sitemap check to be
-	 * reached.
+	 * @dataProvider data_guards
 	 */
-	public function test_redirect_public_pages_returns_early_when_sitemap_stylesheet_query_var_present() {
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( false );
-		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( 'xsl' );
-		WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		WP_Mock::userFunction( 'get_option' )->with( 'page_on_front' )->andReturn( 5 );
+	public function test_redirect_public_pages_returns_early( $is_admin, $page_on_front, $sitemap, $stylesheet ) {
+		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( $is_admin );
+		WP_Mock::userFunction( 'get_option' )->with( 'page_on_front' )->andReturn( $page_on_front );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap', false )->andReturn( $sitemap );
+		WP_Mock::userFunction( 'get_query_var' )->with( 'sitemap-stylesheet', false )->andReturn( $stylesheet );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+		$this->assertSame( array(), $this->redirected_to() );
 	}
 
-	public function test_redirect_public_pages_redirects_singular_post_with_default_url() {
+	/**
+	 * Each row: the condition that matches the page, the filter for its url, and
+	 * the taxonomy that no other post type may use.
+	 */
+	public function data_pages() {
+		return array(
+			'single post'      => array( 'is_singular_post', 'dwpb_redirect_post', null ),
+			'tag archive'      => array( 'is_tag', 'dwpb_redirect_post_tag_archive', 'post_tag' ),
+			'category archive' => array( 'is_category', 'dwpb_redirect_category_archive', 'category' ),
+			'blog page'        => array( 'is_home', 'dwpb_redirect_blog_page', null ),
+			'date archive'     => array( 'is_date', 'dwpb_redirect_date_archive', null ),
+			'author archive'   => array( 'is_author', 'dwpb_redirect_author_archive', null ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_pages
+	 */
+	public function test_redirect_public_pages_redirects_to_the_homepage_or_filtered_url( $condition, $filter, $taxonomy ) {
 		global $post;
-		$post = new WP_Post();
 
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_singular_post' => true ) );
+		foreach ( array( 'https://example.test/', 'https://example.test/custom/' ) as $url ) {
+			$post = new WP_Post();
+			$this->stub_guards_pass();
+			$this->stub_redirect_conditions( array( $condition => true ) );
+			if ( $taxonomy ) {
+				$this->stub_tax_lookup_plumbing();
+				$this->stub_post_types_with_tax_result( $taxonomy, false );
+			}
+			WP_Mock::onFilter( $filter )->with( 'https://example.test/' )->reply( $url );
+			$this->stub_front_end_redirect_passthrough( $url );
 
-		WP_Mock::onFilter( 'dwpb_redirect_post' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
+			$this->assertSame( array( $url ), $this->redirected_to( 'is_author' === $condition ) );
+		}
 	}
 
-	public function test_redirect_public_pages_dwpb_redirect_post_filter_overrides_url() {
-		global $post;
-		$post = new WP_Post();
-
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_singular_post' => true ) );
-
-		WP_Mock::onFilter( 'dwpb_redirect_post' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-post/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-post/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-post/' ), $functions->redirect_calls );
+	/**
+	 * When only posts use categories, a category's address is also the posts page.
+	 */
+	public function data_category_requests() {
+		return array(
+			'category name on the posts page'   => array(
+				array(
+					'is_home'       => true,
+					'category_name' => 'news',
+				),
+				'https://example.test/category/',
+			),
+			'the posts page itself'             => array( array( 'is_home' => true ), 'https://example.test/blog/' ),
+			'category name on a page for posts' => array(
+				array(
+					'is_home'        => true,
+					'category_name'  => 'news',
+					'queried_object' => new stdClass(),
+				),
+				'https://example.test/blog/',
+			),
+			'category name anywhere else'       => array( array( 'category_name' => 'news' ), null ),
+			'search in a category'              => array(
+				array(
+					'is_category' => true,
+					'is_search'   => true,
+				),
+				null,
+			),
+			'search in a tag'                   => array(
+				array(
+					'is_tag'    => true,
+					'is_search' => true,
+				),
+				null,
+			),
+		);
 	}
 
-	public function test_redirect_public_pages_no_post_redirect_when_post_global_is_not_a_wp_post_instance() {
-		global $post;
-		$post = null;
-
+	/**
+	 * @dataProvider data_category_requests
+	 */
+	public function test_redirect_public_pages_tells_term_archives_from_other_pages( array $conditions, $expected ) {
 		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_singular_post' => true ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_redirects_tag_archive_when_no_other_post_types_use_post_tag() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_tag' => true ) );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-
-		WP_Mock::onFilter( 'dwpb_redirect_post_tag_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_dwpb_redirect_post_tag_archive_filter_overrides_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_tag' => true ) );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-
-		WP_Mock::onFilter( 'dwpb_redirect_post_tag_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-tag/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-tag/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-tag/' ), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_no_tag_redirect_when_other_post_types_use_post_tag() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_tag' => true ) );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_redirects_category_archive_when_no_other_post_types_use_category() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_category' => true ) );
+		$this->stub_redirect_conditions( $conditions );
 		$this->stub_tax_lookup_plumbing();
 		$this->stub_post_types_with_tax_result( 'category', false );
+		$this->stub_post_types_with_tax_result( 'post_tag', false );
+		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/category/' );
+		WP_Mock::onFilter( 'dwpb_redirect_post_tag_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/tag/' );
+		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog/' );
+		foreach ( array( 'category', 'tag', 'blog' ) as $page ) {
+			$this->stub_front_end_redirect_passthrough( "https://example.test/{$page}/" );
+		}
 
-		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
+		$this->assertSame( $expected ? array( $expected ) : array(), $this->redirected_to() );
 	}
 
-	public function test_redirect_public_pages_dwpb_redirect_category_archive_filter_overrides_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_category' => true ) );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-category/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-category/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-category/' ), $functions->redirect_calls );
+	public function data_pages_left_alone() {
+		return array(
+			'no global post'               => array( 'is_singular_post', null ),
+			'tag used by another type'      => array( 'is_tag', 'post_tag' ),
+			'category used by another type' => array( 'is_category', 'category' ),
+			'author archives enabled'       => array( 'is_author', null ),
+		);
 	}
 
-	public function test_redirect_public_pages_no_category_redirect_when_other_post_types_use_category() {
+	/**
+	 * @dataProvider data_pages_left_alone
+	 */
+	public function test_redirect_public_pages_leaves_page_alone( $condition, $taxonomy ) {
 		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_category' => true ) );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'category', array( 'page' ) );
+		$this->stub_redirect_conditions( array( $condition => true ) );
+		if ( $taxonomy ) {
+			$this->stub_tax_lookup_plumbing();
+			$this->stub_post_types_with_tax_result( $taxonomy, array( 'book' ) );
+		}
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+		$this->assertSame( array(), $this->redirected_to() );
 	}
 
-	public function test_redirect_public_pages_redirects_blog_home_with_default_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_home' => true ) );
-
-		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
+	/**
+	 * Each row: the permalink structure, whether author archives are disabled, whether
+	 * this is an admin request, and the expected query variables.
+	 */
+	public function data_author_parameter() {
+		return array(
+			'pretty permalinks'       => array( '/%postname%/', true, false, array() ),
+			'plain permalinks'        => array( '', true, false, array() ),
+			'author archives enabled' => array( '/%postname%/', false, false, array( 'author' => '1' ) ),
+			'admin list table'        => array( '/%postname%/', true, true, array( 'author' => '1' ) ),
+		);
 	}
 
-	public function test_redirect_public_pages_dwpb_redirect_blog_page_filter_overrides_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_home' => true ) );
+	/**
+	 * @dataProvider data_author_parameter
+	 */
+	public function test_ignore_author_parameter( $permalinks, $disabled, $is_admin, $expected ) {
+		WP_Mock::userFunction( 'is_admin' )->andReturn( $is_admin );
+		WP_Mock::userFunction( 'get_option' )->with( 'permalink_structure' )->andReturn( $permalinks );
+		$functions                                 = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_author_archives_return = $disabled;
+		$public                                    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.7' ), $functions );
 
-		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-blog/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-blog/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-blog/' ), $functions->redirect_calls );
+		$this->assertSame( $expected, $public->ignore_author_parameter( array( 'author' => '1' ) ) );
+		$this->assertSame( array( 'p' => '1' ), $public->ignore_author_parameter( array( 'p' => '1' ) ) );
 	}
 
-	public function test_redirect_public_pages_redirects_date_archive_with_default_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_date' => true ) );
-
-		WP_Mock::onFilter( 'dwpb_redirect_date_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
+	/**
+	 * Each row: the permalink structure, whether the main query is the homepage, whether
+	 * it is a single page, and whether the request redirects.
+	 */
+	public function data_author_parameter_redirects() {
+		return array(
+			'plain permalinks, homepage'  => array( '', true, true, true ),
+			'plain permalinks, archive'   => array( '', false, false, true ),
+			'plain permalinks, page'      => array( '', false, true, false ),
+			'pretty permalinks, homepage' => array( '/%postname%/', true, true, false ),
+		);
 	}
 
-	public function test_redirect_public_pages_dwpb_redirect_date_archive_filter_overrides_url() {
+	/**
+	 * @dataProvider data_author_parameter_redirects
+	 */
+	public function test_author_parameter_redirects_on_plain_permalinks( $permalinks, $is_front_page, $is_singular, $redirects ) {
+		WP_Mock::userFunction( 'get_option' )->with( 'permalink_structure' )->andReturn( $permalinks );
+		WP_Mock::userFunction( 'is_front_page' )->andReturn( $is_front_page );
+		WP_Mock::userFunction( 'is_singular' )->withNoArgs()->andReturn( $is_singular );
 		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_date' => true ) );
-
-		WP_Mock::onFilter( 'dwpb_redirect_date_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-date/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-date/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-date/' ), $functions->redirect_calls );
-	}
-
-	public function test_redirect_public_pages_redirects_author_archive_when_disable_author_archives_true() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_author' => true ) );
-
+		$this->stub_redirect_conditions();
 		WP_Mock::onFilter( 'dwpb_redirect_author_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
 		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
 
-		$functions                                   = new Disable_Blog_Public_Functions_Double();
+		$functions                                 = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_author_archives_return = true;
-		$public                                       = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
+		$public                                    = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.7' ), $functions );
+		$public->ignore_author_parameter( array( 'author' => '1' ) );
 		$public->redirect_public_pages();
 
-		$this->assertSame( array( 'https://example.test/' ), $functions->redirect_calls );
+		$this->assertSame( $redirects ? array( 'https://example.test/' ) : array(), $functions->redirect_calls );
 	}
 
-	public function test_redirect_public_pages_dwpb_redirect_author_archive_filter_overrides_url() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_author' => true ) );
-
-		WP_Mock::onFilter( 'dwpb_redirect_author_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/custom-author/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/custom-author/' );
-
-		$functions                                   = new Disable_Blog_Public_Functions_Double();
-		$functions->disable_author_archives_return = true;
-		$public                                       = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/custom-author/' ), $functions->redirect_calls );
+	public function data_front_page_setting() {
+		return array(
+			'page'         => array( '5', 'page', '5' ),
+			'custom type'  => array( '5', 'book', '5' ),
+			'post'         => array( '5', 'post', 0 ),
+			'nothing left' => array( '5', false, 0 ),
+			'not set'      => array( '0', false, '0' ),
+		);
 	}
 
-	public function test_redirect_public_pages_no_author_redirect_when_disable_author_archives_false() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions( array( 'is_author' => true ) );
+	/**
+	 * @dataProvider data_front_page_setting
+	 */
+	public function test_ignore_post_as_front_page( $page_id, $post_type, $expected ) {
+		WP_Mock::userFunction( 'get_post_type' )->with( 5 )->andReturn( $post_type );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public = new Disable_Blog_Public( 'disable-blog', '0.5.7' );
 
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+		$this->assertSame( $expected, $public->ignore_post_as_front_page( $page_id ) );
 	}
 
 	public function test_redirect_public_pages_only_first_matching_row_wins() {
@@ -425,137 +320,29 @@ class PublicRedirectsTest extends TestCase {
 				'is_date' => true,
 			)
 		);
-
 		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog-page-wins/' );
-		// Not stubbed, so the test fails if the loop goes on after the first match.
 		$this->stub_front_end_redirect_passthrough( 'https://example.test/blog-page-wins/' );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/blog-page-wins/' ), $functions->redirect_calls );
+		$this->assertSame( array( 'https://example.test/blog-page-wins/' ), $this->redirected_to() );
 	}
 
 	public function test_redirect_public_pages_dwpb_redirect_front_end_false_skips_redirect_entirely() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_home' => true ) );
-
 		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_front_end' )->with( true )->reply( false );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
+		$this->assertSame( array(), $this->redirected_to() );
 	}
 
-	/**
-	 * This filter runs last, so it wins over the filter for the page.
-	 */
 	public function test_redirect_public_pages_dwpb_front_end_redirect_url_overrides_final_url() {
 		$this->stub_guards_pass();
 		$this->stub_redirect_conditions( array( 'is_home' => true ) );
-
 		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_front_end' )->with( true )->reply( true );
 		WP_Mock::onFilter( 'dwpb_front_end_redirect_url' )->with( 'https://example.test/' )->reply( 'https://example.test/global-override/' );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/global-override/' ), $functions->redirect_calls );
-	}
-	/**
-	 * When only posts use categories, a category's address is also the posts page.
-	 */
-	public function test_redirect_public_pages_uses_the_category_filter_for_a_category_without_a_query_var() {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions(
-			array(
-				'is_home'                 => true,
-				'query_var_category_name' => 'news',
-			)
-		);
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		WP_Mock::onFilter( 'dwpb_redirect_category_archive' )->with( 'https://example.test/' )->reply( 'https://example.test/category-wins/' );
-		WP_Mock::onFilter( 'dwpb_redirect_blog_page' )->with( 'https://example.test/' )->reply( 'https://example.test/blog-page/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/category-wins/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array( 'https://example.test/category-wins/' ), $functions->redirect_calls );
-	}
-
-	/**
-	 * The lookup and the redirect filters are stubbed too, so that a redirect would
-	 * show up as a call.
-	 *
-	 * @testWith ["is_tag", "post_tag"]
-	 *           ["is_category", "category"]
-	 */
-	public function test_redirect_public_pages_does_not_redirect_a_search_filtered_by_term( $condition, $taxonomy ) {
-		$this->stub_guards_pass();
-		$this->stub_redirect_conditions(
-			array(
-				$condition  => true,
-				'is_search' => true,
-			)
-		);
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( $taxonomy, false );
-		WP_Mock::onFilter( "dwpb_redirect_{$taxonomy}_archive" )->with( 'https://example.test/' )->reply( 'https://example.test/' );
-		$this->stub_front_end_redirect_passthrough( 'https://example.test/' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$public->redirect_public_pages();
-
-		$this->assertSame( array(), $functions->redirect_calls );
-	}
-
-	public function data_category_archive_requests() {
-		$posts_page = array(
-			'is_home'                 => true,
-			'query_var_category_name' => 'news',
-		);
-
-		return array(
-			'category'                         => array( true, array( 'is_category' => true ) ),
-			'category name on posts page'      => array( true, $posts_page ),
-			'search in a category'             => array(
-				false,
-				array(
-					'is_category' => true,
-					'is_search'   => true,
-				),
-			),
-			'posts page'                       => array( false, array( 'is_home' => true ) ),
-			'category name on another page'    => array( false, array( 'query_var_category_name' => 'news' ) ),
-			'category name on a page of posts' => array( false, array_merge( $posts_page, array( 'queried_object' => new stdClass() ) ) ),
-		);
-	}
-
-	/**
-	 * @dataProvider data_category_archive_requests
-	 */
-	public function test_is_category_archive_request( $expected, array $conditions ) {
-		$this->stub_redirect_conditions( $conditions );
-
-		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
-
-		$this->assertSame( $expected, $this->invoke_private( $public, 'is_category_archive_request' ) );
+		$this->assertSame( array( 'https://example.test/global-override/' ), $this->redirected_to() );
 	}
 
 	public function test_modify_query_returns_early_when_is_admin() {
@@ -578,140 +365,58 @@ class PublicRedirectsTest extends TestCase {
 		$this->assertNull( $public->modify_query( $query ) );
 	}
 
-	public function test_modify_query_sets_tag_post_types_when_tag_archive_and_other_post_types_use_post_tag() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( true );
-		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'book' ) );
-
-		WP_Mock::onFilter( 'dwpb_tag_post_types' )->with( array( 'book' ), $query )->reply( array( 'book' ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
+	/**
+	 * Each row: the archive, the post types its lookup reports, the filter on them,
+	 * what that filter returns, and the post types the query should get (null for
+	 * no change).
+	 */
+	public function data_archives() {
+		return array(
+			'tag archive'                 => array( 'is_tag', array( 'book' ), 'dwpb_tag_post_types', array( 'book' ), array( 'book' ) ),
+			'tag archive, filtered'       => array( 'is_tag', array( 'book' ), 'dwpb_tag_post_types', array( 'custom_cpt' ), array( 'custom_cpt' ) ),
+			'tag archive, only posts'     => array( 'is_tag', false, null, null, null ),
+			'category archive'            => array( 'is_category', array( 'book' ), 'dwpb_category_post_types', array( 'book' ), array( 'book' ) ),
+			'category archive, filtered'  => array( 'is_category', array( 'book' ), 'dwpb_category_post_types', array( 'custom_cpt' ), array( 'custom_cpt' ) ),
+			'category archive, only posts' => array( 'is_category', false, null, null, null ),
+			'author archive'              => array( 'is_author', array( 'book' ), null, null, array( 'book' ) ),
+			'author archive, only posts'  => array( 'is_author', false, null, null, null ),
+			'any other page'              => array( null, false, null, null, null ),
+		);
 	}
 
-	public function test_modify_query_tag_branch_dwpb_tag_post_types_filter_overrides_post_types() {
+	/**
+	 * @dataProvider data_archives
+	 */
+	public function test_modify_query_sets_the_post_types_of_an_archive( $archive, $post_types, $filter, $filtered, $expected ) {
+		// The other lookups report a type of their own, so using the wrong one shows.
+		$lookups = array_merge(
+			array_fill_keys( array( 'is_tag', 'is_category', 'is_author' ), array( 'unrelated' ) ),
+			$archive ? array( $archive => $post_types ) : array()
+		);
+
 		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
 		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', array( 'book' ) );
-		$this->stub_post_types_with_tax_result( 'category', false );
+		$this->stub_post_types_with_tax_result( 'post_tag', $lookups['is_tag'] );
+		$this->stub_post_types_with_tax_result( 'category', $lookups['is_category'] );
+
+		$functions                                   = new Disable_Blog_Public_Functions_Double();
+		$functions->author_archive_post_types_return = $lookups['is_author'];
 
 		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
 		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( true );
-		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'custom_cpt' ) );
+		foreach ( array_keys( $lookups ) as $condition ) {
+			$query->shouldReceive( $condition )->andReturn( $condition === $archive );
+		}
+		if ( null === $expected ) {
+			$query->shouldNotReceive( 'set' );
+		} else {
+			$query->shouldReceive( 'set' )->once()->with( 'post_type', $expected );
+		}
+		if ( $filter ) {
+			WP_Mock::onFilter( $filter )->with( $post_types, $query )->reply( $filtered );
+		}
 
-		WP_Mock::onFilter( 'dwpb_tag_post_types' )->with( array( 'book' ), $query )->reply( array( 'custom_cpt' ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
-	}
-
-	public function test_modify_query_sets_category_post_types_when_category_archive_and_other_post_types_use_category() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', array( 'page' ) );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_category' )->once()->andReturn( true );
-		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'page' ) );
-
-		WP_Mock::onFilter( 'dwpb_category_post_types' )->with( array( 'page' ), $query )->reply( array( 'page' ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
-	}
-
-	public function test_modify_query_category_branch_dwpb_category_post_types_filter_overrides_post_types() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', array( 'page' ) );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_category' )->once()->andReturn( true );
-		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'custom_cpt' ) );
-
-		WP_Mock::onFilter( 'dwpb_category_post_types' )->with( array( 'page' ), $query )->reply( array( 'custom_cpt' ) );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
-	}
-
-	public function test_modify_query_sets_author_post_types_when_author_archive_and_functions_reports_post_types() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_category' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_author' )->once()->andReturn( true );
-		$query->shouldReceive( 'set' )->once()->with( 'post_type', array( 'book' ) );
-
-		$functions                                     = new Disable_Blog_Public_Functions_Double();
-		$functions->author_archive_post_types_return = array( 'book' );
-		$public                                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
-	}
-
-	public function test_modify_query_does_nothing_when_no_condition_matches() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_category' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_author' )->once()->andReturn( false );
-		$query->shouldNotReceive( 'set' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
-	}
-
-	public function test_modify_query_author_branch_skipped_when_author_post_types_empty() {
-		WP_Mock::userFunction( 'is_admin' )->once()->andReturn( false );
-		$this->stub_tax_lookup_plumbing();
-		$this->stub_post_types_with_tax_result( 'post_tag', false );
-		$this->stub_post_types_with_tax_result( 'category', false );
-
-		$query = Mockery::mock( 'Disable_Blog_Public_Query_Double' );
-		$query->shouldReceive( 'is_main_query' )->once()->andReturn( true );
-		$query->shouldReceive( 'is_tag' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_category' )->once()->andReturn( false );
-		$query->shouldReceive( 'is_author' )->once()->andReturn( true );
-		$query->shouldNotReceive( 'set' );
-
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
-
-		$this->assertNull( $public->modify_query( $query ) );
+		$this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions )->modify_query( $query );
 	}
 
 	public function test_set_post_types_in_query_without_filter_sets_query_and_returns_true() {

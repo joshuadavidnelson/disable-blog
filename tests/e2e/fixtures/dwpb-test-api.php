@@ -7,8 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// This directory is also mounted on the development site, which doesn't define
-// the constant.
+// Inert outside the test site: only .wp-env.test.json defines DWPB_TEST_FIXTURES.
 if ( ! defined( 'DWPB_TEST_FIXTURES' ) ) {
 	return;
 }
@@ -24,7 +23,9 @@ function dwpb_test_api_default_category_id() {
 	return (int) get_option( 'default_category' );
 }
 
-function dwpb_test_api_describe_post_state( $post_id ) {
+function dwpb_test_api_describe_post_state( WP_REST_Request $request ) {
+
+	$post_id = (int) $request['id'];
 	$post = get_post( $post_id );
 
 	if ( ! $post ) {
@@ -42,82 +43,30 @@ function dwpb_test_api_describe_post_state( $post_id ) {
 	);
 }
 
+function dwpb_test_api_ensure_page( $title, $slug ) {
+	$page = get_page_by_path( $slug, OBJECT, 'page' );
+
+	return wp_insert_post(
+		array(
+			'ID'          => $page ? $page->ID : 0,
+			'post_title'  => $title,
+			'post_name'   => $slug,
+			'post_type'   => 'page',
+			'post_status' => 'publish',
+		)
+	);
+}
+
 function dwpb_test_api_setup() {
 
-	$home_page = get_page_by_path( 'home', OBJECT, 'page' );
-
-	if ( ! $home_page ) {
-		$home_id = wp_insert_post(
-			array(
-				'post_title'  => 'Home',
-				'post_name'   => 'home',
-				'post_type'   => 'page',
-				'post_status' => 'publish',
-			),
-			true
-		);
-
-		if ( is_wp_error( $home_id ) ) {
-			return $home_id;
-		}
-	} else {
-		$home_id = $home_page->ID;
-
-		if ( 'publish' !== $home_page->post_status || 'Home' !== $home_page->post_title ) {
-			$updated = wp_update_post(
-				array(
-					'ID'          => $home_id,
-					'post_title'  => 'Home',
-					'post_status' => 'publish',
-				),
-				true
-			);
-
-			if ( is_wp_error( $updated ) ) {
-				return $updated;
-			}
-		}
-	}
-
-	$blog_page = get_page_by_path( 'blog', OBJECT, 'page' );
-
-	if ( ! $blog_page ) {
-		$blog_id = wp_insert_post(
-			array(
-				'post_title'  => 'Blog',
-				'post_name'   => 'blog',
-				'post_type'   => 'page',
-				'post_status' => 'publish',
-			),
-			true
-		);
-
-		if ( is_wp_error( $blog_id ) ) {
-			return $blog_id;
-		}
-	} else {
-		$blog_id = $blog_page->ID;
-
-		if ( 'publish' !== $blog_page->post_status || 'Blog' !== $blog_page->post_title ) {
-			$updated = wp_update_post(
-				array(
-					'ID'          => $blog_id,
-					'post_title'  => 'Blog',
-					'post_status' => 'publish',
-				),
-				true
-			);
-
-			if ( is_wp_error( $updated ) ) {
-				return $updated;
-			}
-		}
-	}
+	$home_id = dwpb_test_api_ensure_page( 'Home', 'home' );
+	$blog_id = dwpb_test_api_ensure_page( 'Blog', 'blog' );
 
 	update_option( 'show_on_front', 'page' );
 	update_option( 'page_on_front', $home_id );
 	update_option( 'page_for_posts', $blog_id );
 	update_option( 'permalink_structure', '/%postname%/' );
+	update_option( 'posts_per_page', 10 );
 	flush_rewrite_rules( false );
 
 	// Not normalized: home_url() has no trailing slash, get_permalink() does, and
@@ -173,8 +122,12 @@ function dwpb_test_api_reset_content() {
 
 	$deleted_posts = 0;
 	// Not 'any', which would delete the block theme's templates and styles.
-	$content_types = array_values(
-		array_diff( get_post_types( array( 'public' => true ), 'names' ), array( 'page', 'attachment' ) )
+	// 'post' is named because the plugin makes it non-public.
+	$content_types = array_unique(
+		array_merge(
+			array( 'post' ),
+			array_diff( get_post_types( array( 'public' => true ), 'names' ), array( 'page', 'attachment' ) )
+		)
 	);
 	$post_ids      = get_posts(
 		array(
@@ -259,33 +212,12 @@ function dwpb_test_api_reset_content() {
 	);
 }
 
-function dwpb_test_api_delete_all_posts() {
-
-	$post_ids = get_posts(
-		array(
-			'post_type'   => 'post',
-			'post_status' => 'any',
-			'numberposts' => -1, // phpcs:ignore WordPressVIPMinimum.Performance.NoPaging.posts_per_page_numberposts -- cleanup must reach every row on a fixed-size test site.
-			'fields'      => 'ids',
-		)
-	);
-
-	$deleted = 0;
-
-	foreach ( $post_ids as $post_id ) {
-		if ( wp_delete_post( $post_id, true ) ) {
-			++$deleted;
-		}
-	}
-
-	return array( 'deleted' => $deleted );
-}
-
 /**
  * A missing id is not an error, since cleanup may run twice.
  */
-function dwpb_test_api_delete_post( $post_id ) {
+function dwpb_test_api_delete_post( WP_REST_Request $request ) {
 
+	$post_id = (int) $request['id'];
 	if ( ! get_post( $post_id ) ) {
 		return array(
 			'deleted' => false,
@@ -304,8 +236,9 @@ function dwpb_test_api_delete_post( $post_id ) {
 /**
  * A missing id is not an error, since cleanup may run twice.
  */
-function dwpb_test_api_delete_term( $term_id ) {
+function dwpb_test_api_delete_term( WP_REST_Request $request ) {
 
+	$term_id = (int) $request['id'];
 	$term = get_term( $term_id );
 
 	if ( ! $term instanceof WP_Term ) {
@@ -328,8 +261,8 @@ function dwpb_test_api_create_post( WP_REST_Request $request ) {
 
 	$post_args = array(
 		'post_title'  => (string) $request->get_param( 'title' ),
-		'post_status' => (string) $request->get_param( 'status' ),
-		'post_type'   => (string) $request->get_param( 'post_type' ),
+		'post_status' => (string) ( $request['status'] ?? 'publish' ),
+		'post_type'   => (string) ( $request['post_type'] ?? 'post' ),
 	);
 
 	if ( null !== $request->get_param( 'content' ) ) {
@@ -390,6 +323,9 @@ function dwpb_test_api_create_post( WP_REST_Request $request ) {
 	);
 }
 
+/**
+ * WordPress's REST API refuses comment types other than `comment`.
+ */
 function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 
 	$post_id = (int) $request->get_param( 'post_id' );
@@ -408,7 +344,8 @@ function dwpb_test_api_create_comment( WP_REST_Request $request ) {
 			'comment_author'       => (string) $request->get_param( 'author_name' ),
 			'comment_author_email' => (string) $request->get_param( 'author_email' ),
 			'comment_approved'     => $approved ? 1 : 0,
-			'comment_type'         => 'comment',
+			'comment_type'         => $request->get_param( 'type' ) ? sanitize_key( $request->get_param( 'type' ) ) : 'comment',
+			'comment_parent'       => (int) $request->get_param( 'parent' ),
 		)
 	);
 
@@ -478,27 +415,6 @@ function dwpb_test_api_create_term( WP_REST_Request $request ) {
 }
 
 /**
- * Copied by hand, because the plugin prints these strings without a function
- * that returns them.
- */
-function dwpb_test_api_strings() {
-
-	$page_type_object         = get_post_type_object( 'page' );
-	$users_pages_column_label = isset( $page_type_object->labels->name ) ? $page_type_object->labels->name : '';
-
-	return array(
-		'no_front_page_notice'      => __( 'Disable Blog is not fully active until a static page is selected for the site\'s homepage.', 'disable-blog' ),
-		'front_equals_posts_notice' => __( 'Disable Blog requires a homepage that is different from the post page. The "posts page" will be redirected to the homepage.', 'disable-blog' ),
-		'posts_page_edit_notice'    => __( 'You are currently editing the page that shows your latest posts, which is redirected to the homepage because the blog is disabled.', 'disable-blog' ),
-		// Not translated in the plugin either.
-		'press_this_disabled'       => '"Press This" functionality has been disabled.',
-		'page_post_state'           => __( 'Redirected to the homepage', 'disable-blog' ),
-		'users_pages_column_label'  => $users_pages_column_label,
-		'homepage_settings_text'    => __( 'You can choose what\'s displayed on the homepage of your site. To set a static homepage, create or select the page below.', 'disable-blog' ),
-	);
-}
-
-/**
  * The Widgets screen doesn't load with the pinned theme, which has no sidebars.
  */
 function dwpb_test_api_widget_state() {
@@ -509,324 +425,38 @@ function dwpb_test_api_widget_state() {
 	);
 }
 
-/**
- * Skips the check on the hook's name, which only a real hook can show. The
- * functions are in dwpb-test-filters.php, which loads after this file but
- * before any REST request runs.
- */
-function dwpb_test_api_resolve_filter_override( WP_REST_Request $request ) {
+function dwpb_test_api_flush_rewrites() {
+	flush_rewrite_rules( false );
 
-	$override = $request->get_param( 'override' );
-	$incoming = $request->get_param( 'incoming' );
-
-	$resolved = dwpb_test_filters_resolve_spec( $override );
-
-	if ( null === $resolved ) {
-		return array(
-			'skipped'  => true,
-			'output'   => null,
-			'priority' => null,
-		);
-	}
-
-	return array(
-		'skipped'  => false,
-		'output'   => dwpb_test_filters_transform( $resolved['mode'], $resolved['value'], $incoming ),
-		'priority' => $resolved['priority'],
-	);
+	return array( 'flushed' => true );
 }
 
 function dwpb_test_api_register_routes() {
 
-	register_rest_route(
-		'dwpb-test/v1',
-		'/setup',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				$result = dwpb_test_api_setup();
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
+	$routes = array(
+		'/setup'                   => array( 'POST', 'dwpb_test_api_setup' ),
+		'/reset-content'           => array( 'POST', 'dwpb_test_api_reset_content' ),
+		'/post/(?P<id>\d+)'       => array( 'DELETE', 'dwpb_test_api_delete_post' ),
+		'/term/(?P<id>\d+)'       => array( 'DELETE', 'dwpb_test_api_delete_term' ),
+		'/create-post'             => array( 'POST', 'dwpb_test_api_create_post' ),
+		'/create-comment'          => array( 'POST', 'dwpb_test_api_create_comment' ),
+		'/create-term'             => array( 'POST', 'dwpb_test_api_create_term' ),
+		'/post-state/(?P<id>\d+)' => array( 'GET', 'dwpb_test_api_describe_post_state' ),
+		'/flush-rewrites'          => array( 'POST', 'dwpb_test_api_flush_rewrites' ),
+		'/reading-settings'        => array( 'POST', 'dwpb_test_api_set_reading_settings' ),
+		'/widgets'                 => array( 'GET', 'dwpb_test_api_widget_state' ),
 	);
 
-	register_rest_route(
-		'dwpb-test/v1',
-		'/reset-content',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				$result = dwpb_test_api_reset_content();
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/delete-all-posts',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_delete_all_posts() );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/post/(?P<id>\d+)',
-		array(
-			'methods'             => 'DELETE',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_delete_post( (int) $request['id'] ) );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/term/(?P<id>\d+)',
-		array(
-			'methods'             => 'DELETE',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_delete_term( (int) $request['id'] ) );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-post',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'title'          => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'status'         => array(
-					'type'    => 'string',
-					'default' => 'publish',
-				),
-				'content'        => array(
-					'type' => 'string',
-				),
-				'author'         => array(
-					'type' => 'integer',
-				),
-				'comment_status' => array(
-					'type' => 'string',
-				),
-				'ping_status'    => array(
-					'type' => 'string',
-				),
-				'post_type'      => array(
-					'type'    => 'string',
-					'default' => 'post',
-				),
-				'post_date'      => array(
-					'type' => 'string',
-				),
-				'categories'     => array(
-					'type'  => 'array',
-					'items' => array( 'type' => 'integer' ),
-				),
-				'tags'           => array(
-					'type'  => 'array',
-					'items' => array( 'type' => 'integer' ),
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_post( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-comment',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'post_id'      => array(
-					'required' => true,
-					'type'     => 'integer',
-				),
-				'content'      => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-				'approved'     => array(
-					'type'    => 'boolean',
-					'default' => true,
-				),
-				'author_name'  => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-				'author_email' => array(
-					'type'    => 'string',
-					'default' => '',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_comment( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/create-term',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'taxonomy'  => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'name'      => array(
-					'required' => true,
-					'type'     => 'string',
-				),
-				'assign_to' => array(
-					'type' => 'integer',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_create_term( $request );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/post-state/(?P<id>\d+)',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				$result = dwpb_test_api_describe_post_state( (int) $request['id'] );
-
-				if ( is_wp_error( $result ) ) {
-					return $result;
-				}
-
-				return rest_ensure_response( $result );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/flush-rewrites',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				flush_rewrite_rules( false );
-
-				return rest_ensure_response( array( 'flushed' => true ) );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/reading-settings',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'args'                => array(
-				'show_on_front'  => array(
-					'type' => 'string',
-				),
-				'page_on_front'  => array(
-					'type' => 'integer',
-				),
-				'page_for_posts' => array(
-					'type' => 'integer',
-				),
-			),
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_set_reading_settings( $request ) );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/strings',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_strings() );
-			},
-		)
-	);
-
-	register_rest_route(
-		'dwpb-test/v1',
-		'/widgets',
-		array(
-			'methods'             => 'GET',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function () {
-				return rest_ensure_response( dwpb_test_api_widget_state() );
-			},
-		)
-	);
-
-	// No required arguments, because core's check treats an explicit null as
-	// missing and null is a valid value here.
-	register_rest_route(
-		'dwpb-test/v1',
-		'/resolve-filter-override',
-		array(
-			'methods'             => 'POST',
-			'permission_callback' => 'dwpb_test_api_can_manage',
-			'callback'            => static function ( WP_REST_Request $request ) {
-				return rest_ensure_response( dwpb_test_api_resolve_filter_override( $request ) );
-			},
-		)
-	);
+	foreach ( $routes as $route => $handler ) {
+		register_rest_route(
+			'dwpb-test/v1',
+			$route,
+			array(
+				'methods'             => $handler[0],
+				'permission_callback' => 'dwpb_test_api_can_manage',
+				'callback'            => $handler[1],
+			)
+		);
+	}
 }
 add_action( 'rest_api_init', 'dwpb_test_api_register_routes' );

@@ -1,7 +1,8 @@
 <?php
 /**
- * Not named WP_Query, because PHPStan would then use this class in place of the
- * real one.
+ * A real class rather than a bare mock, because the plugin calls method_exists(
+ * $query, 'set' ), which doesn't see methods that Mockery answers through
+ * __call().
  *
  * @package DisableBlog
  */

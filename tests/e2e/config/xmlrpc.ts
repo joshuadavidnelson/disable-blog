@@ -12,15 +12,33 @@ export function escapeXml( value: string ): string {
 		.replace( />/g, '&gt;' );
 }
 
-export function xmlRpcParam( value: string | number ): string {
+export type XmlRpcValue = string | number | XmlRpcValue[] | { [ member: string ]: XmlRpcValue };
+
+function xmlRpcValue( value: XmlRpcValue ): string {
 	if ( 'number' === typeof value ) {
-		return `<param><value><int>${ value }</int></value></param>`;
+		return `<value><int>${ value }</int></value>`;
 	}
 
-	return `<param><value><string>${ escapeXml( value ) }</string></value></param>`;
+	if ( 'string' === typeof value ) {
+		return `<value><string>${ escapeXml( value ) }</string></value>`;
+	}
+
+	if ( Array.isArray( value ) ) {
+		return `<value><array><data>${ value.map( xmlRpcValue ).join( '' ) }</data></array></value>`;
+	}
+
+	const members = Object.entries( value )
+		.map( ( [ name, member ] ) => `<member><name>${ escapeXml( name ) }</name>${ xmlRpcValue( member ) }</member>` )
+		.join( '' );
+
+	return `<value><struct>${ members }</struct></value>`;
 }
 
-export function methodCallXml( methodName: string, params: ( string | number )[] = [] ): string {
+export function xmlRpcParam( value: XmlRpcValue ): string {
+	return `<param>${ xmlRpcValue( value ) }</param>`;
+}
+
+export function methodCallXml( methodName: string, params: XmlRpcValue[] = [] ): string {
 	const paramsXml = params.map( xmlRpcParam ).join( '' );
 
 	return (
@@ -33,7 +51,7 @@ export function methodCallXml( methodName: string, params: ( string | number )[]
 export async function callXmlRpc(
 	request: APIRequestContext,
 	methodName: string,
-	params: ( string | number )[] = []
+	params: XmlRpcValue[] = []
 ): Promise< string > {
 	const response = await request.post( '/xmlrpc.php', {
 		headers: { 'Content-Type': 'text/xml' },

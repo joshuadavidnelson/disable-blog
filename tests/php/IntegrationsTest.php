@@ -9,8 +9,7 @@
 class IntegrationsTest extends TestCase {
 
 	private function invoke_woocommerce_version_check( Disable_Blog_Integrations $integrations, array $args ) {
-		$method = new ReflectionMethod( $integrations, 'woocommerce_version_check' );
-		$this->make_accessible( $method );
+		$method = $this->accessible( new ReflectionMethod( $integrations, 'woocommerce_version_check' ) );
 
 		return $method->invokeArgs( $integrations, $args );
 	}

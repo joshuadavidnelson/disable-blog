@@ -3,9 +3,6 @@
  * @package DisableBlog
  */
 
-// Not in bootstrap.php, so that LoaderTest can show that the autoloader loads
-// it.
-require_once __DIR__ . '/../../includes/class-disable-blog-functions.php';
 require_once __DIR__ . '/Support/fixtures/class-public-functions-double.php';
 
 /**
@@ -46,8 +43,7 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	private function invoke_is_post_feed_request( Disable_Blog_Public $public ) {
-		$reflection = new ReflectionMethod( $public, 'is_post_feed_request' );
-		$this->make_accessible( $reflection );
+		$reflection = $this->accessible( new ReflectionMethod( $public, 'is_post_feed_request' ) );
 
 		return $reflection->invoke( $public );
 	}
@@ -113,10 +109,13 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_returns_early_for_comment_feed_when_other_post_types_support_comments() {
+		global $post;
+		$post = new WP_Post();
 		$this->stub_post_types_with_feature_result( 'comments', array( 'book' ) );
 
-		$functions = new Disable_Blog_Public_Functions_Double();
-		$public    = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$functions                       = new Disable_Blog_Public_Functions_Double();
+		$functions->disable_feeds_return = true;
+		$public                          = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( true );
 
@@ -126,7 +125,7 @@ class PublicFeedsTest extends TestCase {
 	public function test_disable_feed_post_feed_never_checks_post_types_with_feature() {
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = false;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( false );
 
@@ -134,11 +133,13 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_does_nothing_when_functions_disable_feeds_returns_false() {
+		global $post;
+		$post = new WP_Post();
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = false;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( true );
 
@@ -146,16 +147,11 @@ class PublicFeedsTest extends TestCase {
 	}
 
 	public function test_disable_feed_does_nothing_when_not_a_post_feed_request() {
-		$this->set_main_query(
-			array(
-				'is_singular' => true,
-				'post'        => new WP_Post( array( 'post_type' => 'page' ) ),
-			)
-		);
+		$this->set_main_query( array( 'post_type' => 'page' ) );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( false );
 
@@ -171,7 +167,7 @@ class PublicFeedsTest extends TestCase {
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( false );
 
@@ -181,19 +177,17 @@ class PublicFeedsTest extends TestCase {
 	public function test_disable_feed_dwpb_redirect_feeds_filter_overrides_url() {
 		$this->stub_post_types_with_feature_result( 'comments', false );
 
-		global $post;
-		$post = new WP_Post();
 		$this->set_main_query();
 
 		WP_Mock::userFunction( 'home_url' )->once()->andReturn( 'https://example.test/' );
 		WP_Mock::onFilter( 'dwpb_redirect_feeds' )
-			->with( 'https://example.test/', $post, true )
+			->with( 'https://example.test/', null, true )
 			->reply( 'https://example.test/custom-feed-redirect/' );
-		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, $post, true )->reply( false );
+		WP_Mock::onFilter( 'dwpb_feed_message' )->with( false, null, true )->reply( false );
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$public->disable_feed( true );
 
@@ -219,7 +213,7 @@ class PublicFeedsTest extends TestCase {
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( $expected_message );
@@ -247,13 +241,14 @@ class PublicFeedsTest extends TestCase {
 
 		$functions                     = new Disable_Blog_Public_Functions_Double();
 		$functions->disable_feeds_return = true;
-		$public                         = new Disable_Blog_Public( 'disable-blog', '0.5.6', $functions );
+		$public                         = $this->with_functions( new Disable_Blog_Public( 'disable-blog', '0.5.6' ), $functions );
 
 		$this->expectException( Exception::class );
 		$this->expectExceptionMessage( $expected_message );
 
 		$public->disable_feed( false );
 	}
+
 	public function test_is_post_feed_request_false_without_a_main_query() {
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );
 
@@ -329,9 +324,9 @@ class PublicFeedsTest extends TestCase {
 				'taxonomies' => array_keys( $taxonomies ),
 			)
 		);
-		WP_Mock::userFunction( 'get_post_types' )->with( array(), 'names' )->andReturn( array() );
+		$this->stub_tax_lookup_plumbing();
 		foreach ( $taxonomies as $taxonomy => $post_types ) {
-			WP_Mock::onFilter( 'dwpb_taxonomy_support' )->with( null, $taxonomy, array(), array(), 'names' )->reply( $post_types );
+			$this->stub_post_types_with_tax_result( $taxonomy, $post_types );
 		}
 
 		$public = new Disable_Blog_Public( 'disable-blog', '0.5.6' );

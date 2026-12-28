@@ -67,9 +67,14 @@ class Disable_Blog_Deactivator {
 		 * The plugin is now safely deactivated.
 		 */
 
-		wp_cache_delete( 'comments-0', 'counts' );
+		// The plugin's own files are not loaded in the request that (de)activates it.
+		require_once __DIR__ . '/functions.php';
+		dwpb_flush_comment_caches();
 		delete_transient( 'wc_count_comments' );
-		flush_rewrite_rules();
+
+		// The plugin's hooks are still active in this request, so rules built now would keep
+		// its changes. WordPress rebuilds the rules when this option is missing.
+		delete_option( 'rewrite_rules' );
 	}
 
 	/**

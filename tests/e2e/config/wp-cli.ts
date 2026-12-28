@@ -1,6 +1,6 @@
 /**
- * For what only the command line can show. Seeding goes through the faster REST
- * fixture.
+ * Seed through the test API where possible, which is much faster than starting
+ * WP-CLI.
  */
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -9,13 +9,13 @@ import { expect } from '@playwright/test';
 
 const execFileAsync = promisify( execFile );
 
-/** `wp-env` finds its config relative to the working directory. */
+/** wp-env looks for its config in the working directory. */
 const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
 
 /** Skips npx's package lookup on every call. */
 const WP_ENV_BIN = path.join( REPO_ROOT, 'node_modules', '.bin', 'wp-env' );
 
-export const CLI_CONTAINER = 'tests-cli';
+const WP_ENV_CONFIG = '.wp-env.test.json';
 
 export interface WpCliResult {
 	exitCode: number;
@@ -28,7 +28,7 @@ export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	try {
 		const { stdout, stderr } = await execFileAsync(
 			WP_ENV_BIN,
-			[ 'run', CLI_CONTAINER, '--', 'wp', ...args ],
+			[ `--config=${ WP_ENV_CONFIG }`, 'run', 'cli', '--', 'wp', ...args ],
 			{ cwd: REPO_ROOT, maxBuffer: 10 * 1024 * 1024 }
 		);
 

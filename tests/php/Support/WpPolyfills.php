@@ -25,8 +25,9 @@ function wp_parse_str( $string, &$array ) {
 }
 
 /**
- * PHP 8 throws when array_map() gets the name of a missing function, even for
- * an empty array.
+ * Passed to array_map() by name, which PHP 8 rejects while the function is
+ * undeclared. A stub per test would make that depend on the order of the tests.
+ * WP_Mock::userFunction() can't override this one.
  */
 function sanitize_key( $key ) {
 	return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );

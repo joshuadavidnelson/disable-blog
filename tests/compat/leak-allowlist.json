@@ -1,0 +1,14 @@
+[
+	{
+		"surface": "front",
+		"actor": "anon",
+		"urlPattern": "/?author=",
+		"reason": "author archives list posts unless dwpb_author_archive_post_types names other post types"
+	},
+	{
+		"surface": "front",
+		"actor": "admin",
+		"urlPattern": "/?author=",
+		"reason": "author archives list posts unless dwpb_author_archive_post_types names other post types"
+	}
+]

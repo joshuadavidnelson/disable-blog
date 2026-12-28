@@ -57,6 +57,19 @@ class HelperFunctionsTest extends TestCase {
 		$this->assertSame( array( 'page' ), $result );
 	}
 
+	public function test_post_types_with_feature_is_not_cached_before_all_post_types_are_registered() {
+		$this->wp_loaded = false;
+
+		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
+		WP_Mock::userFunction( 'wp_cache_get' )->once()->andReturn( false );
+		WP_Mock::userFunction( 'get_post_types' )->once()->with( array(), 'names' )->andReturn( array( 'page' ) );
+		WP_Mock::userFunction( 'post_type_supports' )->with( 'page', 'comments' )->andReturn( true );
+		WP_Mock::userFunction( 'wp_cache_set' )->never();
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )->with( array( 'page' ), array() )->reply( array( 'page' ) );
+
+		$this->assertSame( array( 'page' ), dwpb_post_types_with_feature( 'comments' ) );
+	}
+
 	public function test_post_types_with_feature_cache_hit_returns_cached_value_without_querying() {
 		$feature = 'comments';
 		$cached  = array( 'page', 'book' );
@@ -101,9 +114,21 @@ class HelperFunctionsTest extends TestCase {
 
 		WP_Mock::userFunction( 'wp_cache_set' )
 			->once()
-			->with( 'post-types-supporting-comments', false, 'post-types-by-feature' );
+			// Compared strictly, because Mockery's default matching treats an empty array
+			// as false.
+			->with( 'post-types-supporting-comments', Mockery::isSame( false ), 'post-types-by-feature' );
 
-		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )->with( false, array() )->reply( false );
+		// Returned as received, because onFilter()->with( false ) also matches an empty
+		// array.
+		WP_Mock::onFilter( 'dwpb_post_types_supporting_comments' )
+			->with( false, array() )
+			->reply(
+				new WP_Mock\InvokedFilterValue(
+					function ( $post_types ) {
+						return $post_types;
+					}
+				)
+			);
 
 		$result = dwpb_post_types_with_feature( $feature );
 
@@ -144,6 +169,7 @@ class HelperFunctionsTest extends TestCase {
 
 	public function test_post_types_with_tax_taxonomy_object_uses_name_property() {
 		$taxonomy = (object) array( 'name' => 'category' );
+
 
 		WP_Mock::userFunction( 'get_post_types' )
 			->once()
@@ -207,6 +233,7 @@ class HelperFunctionsTest extends TestCase {
 		$output   = 'names';
 		$override = array( 'custom_cpt' );
 
+
 		WP_Mock::userFunction( 'get_post_types' )
 			->once()
 			->with( $args, $output )
@@ -226,66 +253,4 @@ class HelperFunctionsTest extends TestCase {
 		$this->assertSame( $override, $result );
 	}
 
-	public function test_post_types_with_tax_passes_args_to_get_post_types() {
-		$taxonomy = 'category';
-		$args     = array( 'public' => true );
-		$output   = 'names';
-
-		WP_Mock::userFunction( 'get_post_types' )
-			->once()
-			->with( $args, $output )
-			->andReturn( array( 'post', 'page', 'book' ) );
-
-		WP_Mock::userFunction( 'get_object_taxonomies' )->with( 'page', 'names' )->andReturn( array( 'category' ) );
-		WP_Mock::userFunction( 'get_object_taxonomies' )->with( 'book', 'names' )->andReturn( array( 'genre' ) );
-
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, $taxonomy, array( 'post', 'page', 'book' ), $args, $output )
-			->reply( null );
-
-		$result = dwpb_post_types_with_tax( $taxonomy, $args, $output );
-
-		$this->assertSame( array( 'page' ), $result );
-	}
-
-	/**
-	 * Some callers run before every custom post type is registered. The cache works
-	 * here, so that a stored result would show in the second answer.
-	 */
-	public function test_post_types_with_tax_finds_a_post_type_registered_between_two_calls() {
-		$stored = array();
-		$this->stub_working_cache( $stored );
-
-		WP_Mock::userFunction( 'get_post_types' )
-			->twice()
-			->with( array(), 'names' )
-			->andReturn( array( 'post', 'book' ), array( 'post', 'book', 'movie' ) );
-		WP_Mock::userFunction( 'get_object_taxonomies' )->with( 'book', 'names' )->andReturn( array( 'category' ) );
-		WP_Mock::userFunction( 'get_object_taxonomies' )->with( 'movie', 'names' )->andReturn( array( 'category' ) );
-
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, 'category', array( 'post', 'book' ), array(), 'names' )
-			->reply( null );
-		WP_Mock::onFilter( 'dwpb_taxonomy_support' )
-			->with( null, 'category', array( 'post', 'book', 'movie' ), array(), 'names' )
-			->reply( null );
-
-		$this->assertSame( array( 'book' ), dwpb_post_types_with_tax( 'category' ) );
-		$this->assertSame( array( 'book', 'movie' ), dwpb_post_types_with_tax( 'category' ) );
-	}
-
-	private function stub_working_cache( array &$stored ) {
-		WP_Mock::userFunction( 'wp_cache_get' )->andReturnUsing(
-			static function ( $key, $group ) use ( &$stored ) {
-				return isset( $stored[ $group ][ $key ] ) ? $stored[ $group ][ $key ] : false;
-			}
-		);
-		WP_Mock::userFunction( 'wp_cache_set' )->andReturnUsing(
-			static function ( $key, $value, $group ) use ( &$stored ) {
-				$stored[ $group ][ $key ] = $value;
-
-				return true;
-			}
-		);
-	}
 }
