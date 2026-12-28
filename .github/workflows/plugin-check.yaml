@@ -19,7 +19,7 @@ jobs:
     runs-on: "ubuntu-latest"
     steps:
     - name: "Checkout"
-      uses: "actions/checkout@v6"
+      uses: "actions/checkout@v7"
 
     # Plugin Check scans the checkout, not the WordPress.org zip, so exclude
     # what .distignore keeps out of the zip and keep the two lists in step.
