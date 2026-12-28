@@ -100,6 +100,10 @@ jobs:
       if: "${{ !cancelled() && steps.wp-env.outcome == 'success' }}"
       run: |
         mkdir -p artifacts
+        if ! npx wp-env --config=.wp-env.test.json run cli -- sh -c 'wp config is-true WP_DEBUG && wp config is-true WP_DEBUG_LOG'; then
+          echo "::error title=Debug log::WP_DEBUG_LOG isn't enabled on the test site."
+          exit 1
+        fi
         npx wp-env --config=.wp-env.test.json run cli -- sh -c 'if [ -f /var/www/html/wp-content/debug.log ]; then cat /var/www/html/wp-content/debug.log; else echo "WordPress wrote no debug log."; fi' > artifacts/debug.log
         test -s artifacts/debug.log
         echo "Lines collected: $(wc -l < artifacts/debug.log)"
@@ -113,6 +117,9 @@ jobs:
         PLUGIN_ERRORS="$(grep -E "PHP (Warning|Deprecated|Notice).*/plugins/disable-blog/" artifacts/debug.log || true)"
         FATAL_ERRORS="$(grep -E "PHP (Fatal|Parse) error" artifacts/debug.log || true)"
 
+        # A logged query can span several lines, so each entry is joined first.
+        DB_ERRORS="$(awk '/^\[/ { print entry; entry = "" } { entry = entry " " $0 } END { print entry }' artifacts/debug.log | grep "WordPress database error.*Disable_Blog" || true)"
+
         if [ -n "${PLUGIN_ERRORS}" ]; then
           echo "::error title=PHP diagnostics::The plugin logged PHP warnings, notices or deprecations."
           echo "${PLUGIN_ERRORS}" | head -40
@@ -123,7 +130,12 @@ jobs:
           echo "${FATAL_ERRORS}" | head -20
         fi
 
-        test -z "${PLUGIN_ERRORS}${FATAL_ERRORS}"
+        if [ -n "${DB_ERRORS}" ]; then
+          echo "::error title=Database errors::The plugin logged database errors."
+          echo "${DB_ERRORS}" | head -20
+        fi
+
+        test -z "${PLUGIN_ERRORS}${FATAL_ERRORS}${DB_ERRORS}"
 
     - name: "Upload artifacts"
       if: always()

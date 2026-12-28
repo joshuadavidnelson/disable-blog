@@ -57,7 +57,7 @@ class AdminCommentsTest extends TestCase {
 
 		WP_Mock::userFunction( 'esc_sql' )->andReturnUsing(
 			function ( $value ) {
-				return $value;
+				return addslashes( $value );
 			}
 		);
 	}
@@ -99,6 +99,21 @@ class AdminCommentsTest extends TestCase {
 			'all'                 => 0,
 		);
 		$this->assertSame( $expected, $admin->get_comment_counts() );
+	}
+
+	public function test_get_comment_counts_queries_published_posts_of_the_escaped_post_types() {
+		$this->stub_feature_cache_hit( 'comments', array( 'page', "bo'ok" ) );
+		$this->stub_wpdb_get_results( array() );
+
+		$admin = new Disable_Blog_Admin( 'disable-blog', '0.5.6' );
+		$admin->get_comment_counts();
+
+		global $wpdb;
+		$query = preg_replace( '/\s+/', ' ', $wpdb->last_query );
+		$this->assertStringContainsString( 'FROM wp_comments WHERE comment_post_ID in ( SELECT ID FROM wp_posts', $query );
+		$this->assertStringContainsString( "post_type in ('page','bo\\'ok')", $query );
+		$this->assertStringContainsString( "AND post_status = 'publish'", $query );
+		$this->assertStringContainsString( 'GROUP BY comment_approved', $query );
 	}
 
 	public function test_get_comment_counts_trash_row_only() {

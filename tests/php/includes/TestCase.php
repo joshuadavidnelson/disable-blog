@@ -83,15 +83,24 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	}
 
 	protected function with_functions( $instance, $functions ) {
-		$property = new ReflectionProperty(
-			$instance instanceof Disable_Blog_Admin ? Disable_Blog_Admin::class : Disable_Blog_Public::class,
-			'functions'
-		);
-		if ( PHP_VERSION_ID < 80100 ) {
-			$property->setAccessible( true );
-		}
+		$class    = $instance instanceof Disable_Blog_Admin ? Disable_Blog_Admin::class : Disable_Blog_Public::class;
+		$property = $this->accessible( new ReflectionProperty( $class, 'functions' ) );
 		$property->setValue( $instance, $functions );
 
 		return $instance;
+	}
+
+	/**
+	 * setAccessible() is required before PHP 8.1 and deprecated since 8.5.
+	 *
+	 * @param ReflectionMethod|ReflectionProperty $member
+	 * @return ReflectionMethod|ReflectionProperty
+	 */
+	protected function accessible( $member ) {
+		if ( PHP_VERSION_ID < 80100 ) {
+			$member->setAccessible( true );
+		}
+
+		return $member;
 	}
 }

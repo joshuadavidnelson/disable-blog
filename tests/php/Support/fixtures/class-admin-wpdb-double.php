@@ -19,6 +19,11 @@ class Disable_Blog_Admin_Wpdb_Double {
 	public $posts = 'wp_posts';
 
 	/**
+	 * @var string
+	 */
+	public $last_query = '';
+
+	/**
 	 * @var array
 	 */
 	private $rows;
@@ -28,6 +33,8 @@ class Disable_Blog_Admin_Wpdb_Double {
 	}
 
 	public function get_results( $query, $output = null ) {
+		$this->last_query = $query;
+
 		return $this->rows;
 	}
 }

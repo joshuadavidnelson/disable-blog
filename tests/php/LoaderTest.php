@@ -72,8 +72,7 @@ class LoaderTest extends TestCase {
 	}
 
 	private function get_loader_property( $name ) {
-		$property = new ReflectionProperty( Disable_Blog_Loader::class, $name );
-		$property->setAccessible( true );
+		$property = $this->accessible( new ReflectionProperty( Disable_Blog_Loader::class, $name ) );
 
 		return $property->getValue( $this->loader );
 	}
