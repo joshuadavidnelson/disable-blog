@@ -400,9 +400,6 @@ class Disable_Blog {
 
 		$plugin_integrations = new Disable_Blog_Integrations();
 
-		// Plugins that disable comments need nothing here: they remove comment support
-		// from the post types they manage, and dwpb_post_types_with_feature() checks for it.
-
 		// WooCommerce.
 		if ( $plugin_integrations->is_woocommerce_active() && dwpb_post_types_with_feature( 'comments' ) ) {
 
