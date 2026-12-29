@@ -29,7 +29,9 @@
 - Fix the category and tag counts stopping at 100 on the terms screens.
 - Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
 - Hide comments on posts, of every comment type and from every user: in comment lists and counts, the comments feed, the REST API, XML-RPC, the admin comment edit and moderation screens, and WP-CLI's `wp comment list`. A request for a single comment on a post gets WordPress's own "Invalid comment ID." error. Comments on every other post type, and comments with no parent post, are returned as WordPress returns them, whether or not the post type supports comments.
-- **New filter:** `dwpb_filter_comment_queries` (default `true`). Return `false` to leave comment queries, counts, the comments feed and single comment requests to WordPress. The plugin also leaves them alone while Disable Comments is active.
+- **New filter:** `dwpb_filter_comment_queries` (default `true`). Return `false` to leave comment queries, counts, the comments feed and single comment requests to WordPress.
+- Fix comments being accepted on posts, and the Comments screen being removed, while Disable Comments is active but not set to disable comments everywhere. Disable Blog now always handles comments on posts, and leaves the other post types to Disable Comments.
+- **Removed:** `Disable_Blog_Integrations::is_disable_comments_active()`, which nothing uses any more.
 - Privacy exports and erasures include a person's comments on posts. Trashing or deleting a note on a post takes its replies and reactions with it.
 - Empty Spam and Empty Trash on the Comments screen delete every spam or trashed comment on the site, including those on posts, which the screen does not list.
 - **Removed:** `Disable_Blog_Admin::comment_filter()` and its `pre_get_comments` hook. `filter_comment_clauses()` on `comments_clauses` covers every comment query.

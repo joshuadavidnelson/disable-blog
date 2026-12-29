@@ -107,12 +107,9 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	}
 
 	/**
-	 * Whether the comment rule applies, by way of Disable Comments and the filter.
+	 * Whether the comment rule applies, by way of the filter.
 	 */
-	protected function stub_comment_rule( $applies = true, $disable_comments_active = false ) {
-		WP_Mock::userFunction( 'is_plugin_active' )
-			->with( 'disable-comments/disable-comments.php' )
-			->andReturn( $disable_comments_active );
+	protected function stub_comment_rule( $applies = true ) {
 		WP_Mock::onFilter( 'dwpb_filter_comment_queries' )->with( true )->reply( $applies );
 	}
 
