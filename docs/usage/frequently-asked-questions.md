@@ -4,7 +4,7 @@
 
 <summary>Can I disable comments?</summary>
 
-Disable Blog leaves comments turned on, because pages and other post types can use comments independently of posts. If you want to turn comments off across your whole site, use the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin. Disable Blog detects when Disable Comments is active and turns off its own comment handling, so the two plugins do not overlap.
+Disable Blog leaves comments turned on, because pages and other post types can use comments independently of posts. If you want to turn comments off across your whole site, use the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin. The two work together: Disable Blog keeps hiding comments on posts, and Disable Comments handles every other post type.
 
 </details>
 

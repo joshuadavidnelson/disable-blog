@@ -1,15 +1,15 @@
 # Plugin Integrations
 
-Disable Blog changes its own behavior when certain other plugins are active. Two integrations ship with the plugin: Disable Comments and WooCommerce. Both are automatic. There is nothing to configure.
+Disable Blog has one built-in integration, for WooCommerce. It is automatic, and there is nothing to configure. [Disable Comments](https://wordpress.org/plugins/disable-comments/) works alongside Disable Blog without one.
 
 ### Disable Comments
 
-If [Disable Comments](https://wordpress.org/plugins/disable-comments/) is active, Disable Blog steps back from comments in two ways.
+The two plugins cover different post types, so you can run them together.
 
-* It stops hiding comments on posts. Comment queries, counts, the comments feed, and single comment requests over the REST API and XML-RPC are left to WordPress and Disable Comments, the same as returning `false` from [`dwpb_filter_comment_queries`](hooks-filters-and-actions.md#dwpb_filter_comment_queries).
-* It forces its own `dwpb_post_types_supporting_comments` filter to return `false`, as if no post type supported comments at all. The Comments menu item and Settings > Discussion are removed, and visiting either page directly redirects to the dashboard, the same as on a site where nothing but `post` supports comments.
+* Disable Blog hides comments on posts, whether or not Disable Comments is active.
+* Disable Comments decides about every other post type, such as pages.
 
-Disable Blog checks for Disable Comments on every request, so this holds whichever plugin loads first. When Disable Comments is activated or deactivated, Disable Blog clears its cached comment queries and counts with [`dwpb_flush_comment_caches()`](functions.md), so lists and counts match right away.
+Disable Blog removes the Comments screen and Settings > Discussion only when no post type other than `post` supports comments. It checks that itself, so both stay if Disable Comments leaves comments on for pages, for example.
 
 ### WooCommerce
 
@@ -17,11 +17,11 @@ On WooCommerce 2.6.2 or earlier, Disable Blog adjusts the format of the site-wid
 
 ### Writing your own integration
 
-`Disable_Blog_Integrations` is a small class of plugin-detection helpers, the same class behind both integrations above. Its `is_plugin_active()` method wraps WordPress's own `is_plugin_active()` function, loading `wp-admin/includes/plugin.php` first if it is not already available, since that function does not normally exist outside `wp-admin`. `is_disable_comments_active()` and `is_woocommerce_active()` both build on that one method, each checking a known plugin path and, as a fallback, a class or function the other plugin defines.
+`Disable_Blog_Integrations` is a small class of plugin-detection helpers, the same class behind the WooCommerce integration above. Its `is_plugin_active()` method wraps WordPress's own `is_plugin_active()` function, loading `wp-admin/includes/plugin.php` first if it is not already available, since that function does not normally exist outside `wp-admin`. `is_woocommerce_active()` builds on that method, checking WooCommerce's plugin path and, as a fallback, whether WooCommerce itself has loaded.
 
-The Disable Comments setup lives in `plugin_integrations()` on the main plugin class, which runs once when Disable Blog boots, plus a check inside each comment callback. There is no formal registration API for third-party integrations. The supported way to make Disable Blog aware of another plugin is the same filters covered in [Hooks, Filters, and Actions](hooks-filters-and-actions.md), combined with your own `is_plugin_active()` check, the same approach used above for Disable Comments and WooCommerce.
+The WooCommerce setup lives in `plugin_integrations()` on the main plugin class, which runs once when Disable Blog boots. There is no formal registration API for third-party integrations. The supported way to make Disable Blog aware of another plugin is the same filters covered in [Hooks, Filters, and Actions](hooks-filters-and-actions.md), combined with your own `is_plugin_active()` check.
 
-For example, to make Disable Blog back off its own comment handling whenever some other comment-management plugin is active, add this as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/). It does not work from a theme's `functions.php` file, because themes load after `plugins_loaded` has run:
+For example, to stop Disable Blog hiding comments on posts whenever some other comment-management plugin is active, add this as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/). It does not work from a theme's `functions.php` file, because themes load after `plugins_loaded` has run:
 
 {% code overflow="wrap" %}
 ```php
@@ -32,7 +32,6 @@ function my_dwpb_defer_to_comments_plugin() {
 
     if ( is_plugin_active( 'some-other-comments-plugin/plugin.php' ) ) {
         add_filter( 'dwpb_filter_comment_queries', '__return_false' );
-        add_filter( 'dwpb_post_types_supporting_comments', '__return_false' );
     }
 }
 // Priority 5 so this runs before Disable Blog's own setup, which hooks
@@ -41,4 +40,4 @@ add_action( 'plugins_loaded', 'my_dwpb_defer_to_comments_plugin', 5 );
 ```
 {% endcode %}
 
-This is the same pattern Disable Blog uses for Disable Comments, aimed at whichever plugin you need to detect. Swap in its real plugin path, and swap the filter for whichever behavior in [Hooks, Filters, and Actions](hooks-filters-and-actions.md) you want to switch off.
+Swap in the real path of the plugin you need to detect, and swap the filter for whichever behavior in [Hooks, Filters, and Actions](hooks-filters-and-actions.md) you want to switch off.

@@ -75,7 +75,7 @@ Comments on pages, and on any other post type, are not affected. They show and w
 **Changed in 0.5.7.** Comments on posts are hidden across the whole site.
 {% endhint %}
 
-The comments stay in the database. Deactivate the plugin and they come back. To show comments on posts again while the plugin is active, return `false` from the `dwpb_filter_comment_queries` filter. While the Disable Comments plugin is active, Disable Blog leaves comments alone entirely.
+The comments stay in the database. Deactivate the plugin and they come back. To show comments on posts again while the plugin is active, return `false` from the `dwpb_filter_comment_queries` filter.
 
 ### Blocks
 

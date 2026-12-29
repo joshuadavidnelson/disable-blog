@@ -36,7 +36,7 @@ Two filters apply across the whole list: `dwpb_redirect_admin` turns off admin r
 
 Comments stay on. Pages support comments by default in WordPress, and so does the built-in Attachment type, so Disable Blog leaves the Comments screen, Settings > Discussion, and the Comments item in the admin toolbar alone unless nothing other than `post` actually supports comments.
 
-If you want to turn comments off across your whole site, use the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin rather than looking for that option here. When Disable Comments is active, Disable Blog stops adjusting comments itself and treats them as unsupported, which removes the Comments screen, Settings > Discussion, and the toolbar item. The same thing happens if anything else on your site removes comment support from every post type except `post`.
+If you want to turn comments off across your whole site, use the [Disable Comments](https://wordpress.org/plugins/disable-comments/) plugin rather than looking for that option here. Once it, or anything else on your site, has removed comment support from every post type except `post`, Disable Blog removes the Comments screen, Settings > Discussion, and the toolbar item. If any other post type still supports comments, they stay.
 
 Comments left on posts are hidden for every user, administrators included, everywhere in the admin:
 

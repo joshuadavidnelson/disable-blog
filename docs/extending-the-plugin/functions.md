@@ -23,7 +23,7 @@ This returns `false`, not an empty array, when nothing matches. Check the result
 
 Results are cached per `$feature`, in the `post-types-by-feature` cache group, under the key `post-types-supporting-{$feature}`. The `$args` you pass are not part of the cache key, so two calls with the same `$feature` but different `$args` share whichever result was cached first. The cache lasts for the current request, and it starts once WordPress has loaded (`wp_loaded`), so post types registered on `init` are always found.
 
-Before returning, the result passes through [`dwpb_post_types_supporting_{$feature}`](hooks-filters-and-actions.md), with `{$feature}` replaced by the feature you passed in, for example `dwpb_post_types_supporting_comments`. This runs on every call, cached or not. Disable Blog's own Disable Comments integration uses this filter to turn off its comment handling; see [Plugin Integrations](plugin-integrations.md). Full filter parameters are on the [Hooks, Filters, and Actions](hooks-filters-and-actions.md) page.
+Before returning, the result passes through [`dwpb_post_types_supporting_{$feature}`](hooks-filters-and-actions.md), with `{$feature}` replaced by the feature you passed in, for example `dwpb_post_types_supporting_comments`. This runs on every call, cached or not. Full filter parameters are on the [Hooks, Filters, and Actions](hooks-filters-and-actions.md) page.
 
 Add this to your theme's `functions.php` file or as an [MU plugin](https://wordpress.org/documentation/article/must-use-plugins/):
 
@@ -85,7 +85,7 @@ add_action( 'init', 'my_dwpb_list_category_post_types', 20 );
 
 Clear cached comment queries and comment counts, including the per-status comment counts WooCommerce keeps. Takes no parameters and returns nothing. Added in 0.5.7.
 
-The plugin calls this itself on activation, on deactivation, after the plugin is updated, and when Disable Comments is activated or deactivated. Call it yourself after you add or remove a `dwpb_filter_comment_queries` callback on a site with WooCommerce, which keeps its own cached comment counts.
+The plugin calls this itself on activation, on deactivation, and after the plugin is updated. Call it yourself after you add or remove a `dwpb_filter_comment_queries` callback on a site with WooCommerce, which keeps its own cached comment counts.
 
 It only needs to run once after the change. With WP-CLI:
 

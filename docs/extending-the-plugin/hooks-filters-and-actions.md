@@ -711,7 +711,7 @@ This filter controls how the plugin hides comments left on posts.
 
 Toggles hiding comments on posts. When `true`, no comment of any type on a post is returned by a comment query, the comments feed, the REST API, XML-RPC, the admin comment screens, or `wp comment list`, and comment counts leave them out. Comments on every other post type are returned as usual. Return `false` to leave comments to WordPress.
 
-The plugin also skips this while the Disable Comments plugin is active, whatever this filter returns. Privacy exports and erasures always include comments on posts.
+Privacy exports and erasures always include comments on posts.
 
 **Since:** 0.5.7
 
