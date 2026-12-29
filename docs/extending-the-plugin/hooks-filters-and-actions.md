@@ -599,7 +599,7 @@ add_filter( 'dwpb_unregister_blocks', function( $unregister, $block ) {
 ```
 {% endcode %}
 
-#### **`dwpb_disable_{$metabox_id}`**
+#### **`dwpb_disable_{$metabox_id}`** <a href="#dwpb_disable_metabox_id" id="dwpb_disable_metabox_id"></a>
 
 Toggles a single dashboard widget. `{$metabox_id}` is either `dashboard_quick_press` (Quick Draft) or `dashboard_activity` (Activity), the two dashboard widgets the plugin removes. That makes two filters: `dwpb_disable_dashboard_quick_press` and `dwpb_disable_dashboard_activity`.
 
@@ -678,7 +678,7 @@ add_filter( 'dwpb_disable_user_post_column', '__return_false' );
 **Changed in 0.5.7.** The correct filter name is `dwpb_disable_user_post_column`. The misspelled `dpwb_disable_user_post_column` still works. See [Deprecated](#deprecated).
 {% endhint %}
 
-#### **`dwpb_create_user_{$post_type}_column`**
+#### **`dwpb_create_user_{$post_type}_column`** <a href="#dwpb_create_user_post_type_column" id="dwpb_create_user_post_type_column"></a>
 
 Toggles the column the plugin adds to the Users screen for each post type in [`dwpb_admin_user_post_types`](#dwpb_admin_user_post_types), for example `page` or a custom post type added to author archives.
 
@@ -738,7 +738,7 @@ WooCommerce keeps its own cached comment counts. After adding or removing this f
 
 These filters control how the plugin detects which post types, other than `post`, support a given feature or taxonomy. That detection decides what stays enabled throughout the plugin.
 
-#### **`dwpb_post_types_supporting_{$feature}`**
+#### **`dwpb_post_types_supporting_{$feature}`** <a href="#dwpb_post_types_supporting_feature" id="dwpb_post_types_supporting_feature"></a>
 
 Filters the list of post types, other than `post`, that support a given `$feature`. The plugin uses this internally, for example `dwpb_post_types_supporting_comments`, to decide whether related admin screens, menus, and widgets stay active.
 
