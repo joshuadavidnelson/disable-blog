@@ -74,7 +74,7 @@ class CommentRuleTest extends TestCase {
 		WP_Mock::userFunction( 'get_post_type' )->with( 2 )->andReturn( 'page' );
 	}
 
-	public function test_should_filter_comments_follows_disable_comments_and_the_filter() {
+	public function test_should_filter_comments_follows_the_filter() {
 		$functions = new Disable_Blog_Functions();
 
 		$this->stub_comment_rule();
@@ -82,12 +82,6 @@ class CommentRuleTest extends TestCase {
 
 		$this->stub_comment_rule( false );
 		$this->assertFalse( $functions->should_filter_comments() );
-	}
-
-	public function test_should_filter_comments_is_false_while_disable_comments_is_active() {
-		$this->stub_comment_rule( true, true );
-
-		$this->assertFalse( ( new Disable_Blog_Functions() )->should_filter_comments() );
 	}
 
 	public function test_run_unfiltered_switches_the_rule_off_until_the_outer_call_ends() {
@@ -224,16 +218,6 @@ class CommentRuleTest extends TestCase {
 		$this->expect_flush( $flushes );
 
 		$this->admin()->flush_comment_caches_on_update( null, $hook_extra );
-	}
-
-	/**
-	 * @testWith ["disable-comments/disable-comments.php", true]
-	 *           ["other/other.php", false]
-	 */
-	public function test_flush_comment_caches_on_toggle( $plugin, $flushes ) {
-		$this->expect_flush( $flushes );
-
-		( new Disable_Blog_Integrations() )->flush_comment_caches_on_toggle( $plugin );
 	}
 
 	private function expect_flush( $flushes ) {

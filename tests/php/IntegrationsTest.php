@@ -51,48 +51,6 @@ class IntegrationsTest extends TestCase {
 		$this->assertFalse( $integrations->is_plugin_active( 'something-else/something-else.php' ) );
 	}
 
-	public function test_is_disable_comments_active_true_when_plugin_reports_active() {
-		WP_Mock::userFunction( 'is_plugin_active' )
-			->once()
-			->with( 'disable-comments/disable-comments.php' )
-			->andReturn( true );
-
-		$integrations = new Disable_Blog_Integrations();
-
-		$this->assertTrue( $integrations->is_disable_comments_active() );
-	}
-
-	public function test_is_disable_comments_active_false_when_plugin_inactive_and_class_missing() {
-		WP_Mock::userFunction( 'is_plugin_active' )
-			->once()
-			->with( 'disable-comments/disable-comments.php' )
-			->andReturn( false );
-
-		$integrations = new Disable_Blog_Integrations();
-
-		$this->assertFalse( $integrations->is_disable_comments_active() );
-	}
-
-	/**
-	 * Isolated, because a declared class stays for the rest of the process and
-	 * would make class_exists() true in later tests.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_is_disable_comments_active_true_when_class_exists_even_if_plugin_inactive() {
-		require __DIR__ . '/Support/fixtures/class-disable-comments-stub.php';
-
-		WP_Mock::userFunction( 'is_plugin_active' )
-			->once()
-			->with( 'disable-comments/disable-comments.php' )
-			->andReturn( false );
-
-		$integrations = new Disable_Blog_Integrations();
-
-		$this->assertTrue( $integrations->is_disable_comments_active() );
-	}
-
 	public function test_is_woocommerce_active_true_when_plugin_reports_active() {
 		WP_Mock::userFunction( 'is_plugin_active' )
 			->once()

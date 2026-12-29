@@ -123,6 +123,7 @@ There are numerous filters available to change the way this plugin works. Refer 
 - Fix the category and tag counts stopping at 100 on the terms screens.
 - Site Health's REST API check now runs WordPress's own test against the page type, so it shows core's current wording and error details.
 - Comments on posts no longer appear in comment lists, counts, feeds and WP-CLI. Comments on pages and other post types are not affected. **New filter:** return `false` from `dwpb_filter_comment_queries` to turn this off.
+- Fix comments being accepted on posts, and the Comments screen being removed, while Disable Comments is active but not set to disable comments everywhere.
 - Privacy exports and erasures include a person's comments on posts.
 - Posts no longer appear in the Dashboard Activity widget when `dwpb_disable_dashboard_activity` keeps it.
 - The Latest Posts and Calendar blocks, which only list posts, render nothing, and the editor no longer offers them. **New filter:** return `false` from `dwpb_unregister_blocks` to turn this off.

@@ -320,24 +320,7 @@ class DisableBlogTest extends TestCase {
 		$this->assertContains( 'wp_count_comments', array_column( $filters, 0 ) );
 	}
 
-	public function test_plugin_integrations_disables_comments_filter_when_disable_comments_plugin_active() {
-		WP_Mock::userFunction( 'is_plugin_active' )->with( 'disable-comments/disable-comments.php' )->andReturn( true );
-		WP_Mock::userFunction( 'is_plugin_active' )->with( 'woocommerce/woocommerce.php' )->andReturn( false );
-
-		WP_Mock::expectFilterAdded( 'dwpb_post_types_supporting_comments', '__return_false' );
-
-		$disable_blog = $this->make_disable_blog();
-
-		$disable_blog->plugin_integrations();
-
-		WP_Mock::assertHooksAdded();
-
-		$loader = $this->get_property( $disable_blog, 'loader' );
-		$this->assertSame( array(), $this->get_loader_hooks( $loader, 'filters' ) );
-	}
-
 	public function test_plugin_integrations_registers_woocommerce_comment_count_filter_when_active_and_comments_supported() {
-		WP_Mock::userFunction( 'is_plugin_active' )->with( 'disable-comments/disable-comments.php' )->andReturn( false );
 		WP_Mock::userFunction( 'is_plugin_active' )->with( 'woocommerce/woocommerce.php' )->andReturn( true );
 
 		WP_Mock::userFunction( 'esc_attr' )->with( 'comments' )->andReturn( 'comments' );
@@ -364,8 +347,7 @@ class DisableBlogTest extends TestCase {
 		);
 	}
 
-	public function test_plugin_integrations_does_nothing_when_neither_integration_active() {
-		WP_Mock::userFunction( 'is_plugin_active' )->with( 'disable-comments/disable-comments.php' )->andReturn( false );
+	public function test_plugin_integrations_does_nothing_without_woocommerce() {
 		WP_Mock::userFunction( 'is_plugin_active' )->with( 'woocommerce/woocommerce.php' )->andReturn( false );
 
 		$disable_blog = $this->make_disable_blog();

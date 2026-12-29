@@ -11,7 +11,6 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Admin, RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
 import { createContentTracker } from '../../config/content-tracker';
-import { FIXTURE_TOGGLES, resetFixtures, setFixtures } from '../../config/fixtures';
 import { resetFilterOverrides, setFilterOverrides } from '../../config/filter-overrides';
 import { CUSTOM_COMMENT_TYPE, adminFetch, makeMarker, versionAtLeast, wpVersion } from '../../config/leak';
 import { DASHBOARD_RIGHT_NOW } from '../../config/admin';
@@ -217,7 +216,6 @@ test.describe( 'compat: comment scope', () => {
 
 	test.afterEach( async ( { requestUtils } ) => {
 		await resetFilterOverrides( requestUtils );
-		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.integrationsDisableComments ] );
 	} );
 
 	test.afterAll( async ( { requestUtils } ) => {
@@ -329,16 +327,6 @@ test.describe( 'compat: comment scope', () => {
 		}
 	} );
 
-	test( 'with Disable Comments active, comment requests are untouched', async ( { request, requestUtils } ) => {
-		await setFixtures( requestUtils, { [ FIXTURE_TOGGLES.integrationsDisableComments ]: true } );
-
-		expect( await visible( { type: 'all' }, postMarker ) ).toBe( true );
-		expect( ( await singleComment( postCommentIds[ 0 ], 'PUT' ) ).status ).toBe( 200 );
-		expect( await callXmlRpc( request, 'wp.getComment', xmlrpcArgs( 'wp.getComment', postCommentIds[ 0 ] ) ) ).toContain(
-			postMarker
-		);
-	} );
-
 	test( 'cached comment queries and counts are cleared when the rule can change', async () => {
 		const result = await evalJson( [
 			"require_once DWPB_DIR . '/includes/class-disable-blog-activator.php';",
@@ -352,18 +340,12 @@ test.describe( 'compat: comment scope', () => {
 			"	return array( wp_cache_get_last_changed( 'comment' ) !== $before, false === wp_cache_get( 'comments-0', 'counts' ), false === wp_cache_get( 'wc_count_comments_approved', 'wc_comment_counts' ) );",
 			'};',
 			'echo wp_json_encode( array(',
-			"	'disable comments on' => $probe( function () { do_action( 'activated_plugin', 'disable-comments/disable-comments.php', false ); } ),",
-			"	'disable comments off' => $probe( function () { do_action( 'deactivated_plugin', 'disable-comments/disable-comments.php', false ); } ),",
-			"	'another plugin' => $probe( function () { do_action( 'activated_plugin', 'hello-dolly/hello.php', false ); } ),",
 			"	'activate' => $probe( array( 'Disable_Blog_Activator', 'activate' ) ),",
 			"	'deactivate' => $probe( array( 'Disable_Blog_Deactivator', 'deactivate' ) ),",
 			') );',
 		] );
 
 		expect( result ).toEqual( {
-			'disable comments on': [ true, true, true ],
-			'disable comments off': [ true, true, true ],
-			'another plugin': [ false, false, false ],
 			activate: [ true, true, true ],
 			deactivate: [ true, true, true ],
 		} );
@@ -641,7 +623,6 @@ test.describe( 'compat: comment scope', () => {
 			'echo wp_json_encode( array(',
 			"	'bulk' => $probe( array( 'action' => 'update', 'type' => 'plugin', 'bulk' => true, 'plugins' => array( 'hello-dolly/hello.php', $self ) ) ),",
 			"	'single' => $probe( array( 'action' => 'update', 'type' => 'plugin', 'plugin' => $self ) ),",
-			"	'another plugin' => $probe( array( 'action' => 'update', 'type' => 'plugin', 'bulk' => true, 'plugins' => array( 'hello-dolly/hello.php' ) ) ),",
 			"	'install' => $probe( array( 'action' => 'install', 'type' => 'plugin' ) ),",
 			"	'theme' => $probe( array( 'action' => 'update', 'type' => 'theme', 'themes' => array( 'twentytwentytwo' ) ) ),",
 			') );',
@@ -650,7 +631,6 @@ test.describe( 'compat: comment scope', () => {
 		expect( result ).toEqual( {
 			bulk: [ true, true, true ],
 			single: [ true, true, true ],
-			'another plugin': [ false, false, false ],
 			install: [ false, false, false ],
 			theme: [ false, false, false ],
 		} );
@@ -738,23 +718,5 @@ test.describe( 'compat: comment scope', () => {
 		] );
 
 		expect( result ).toEqual( { custom: 1, discussion: 1 } );
-	} );
-
-	test( 'with Disable Comments active, comment counts are left to core', async ( { requestUtils } ) => {
-		await setFixtures( requestUtils, { [ FIXTURE_TOGGLES.integrationsDisableComments ]: true } );
-
-		const result = ( await evalJson( [
-			'$site = (array) wp_count_comments();',
-			'$core = get_comment_count();',
-			`$post = (array) wp_count_comments( ${ post.id } );`,
-			'echo wp_json_encode( array(',
-			"	'site' => array( $site['approved'], $site['moderated'], $site['total_comments'] ),",
-			"	'core' => array( $core['approved'], $core['awaiting_moderation'], $core['total_comments'] ),",
-			"	'post' => (int) $post['approved'],",
-			') );',
-		] ) ) as { site: number[]; core: number[]; post: number };
-
-		expect( result.site ).toEqual( result.core );
-		expect( result.post ).toBeGreaterThan( 0 );
 	} );
 } );

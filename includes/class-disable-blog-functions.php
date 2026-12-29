@@ -310,7 +310,7 @@ class Disable_Blog_Functions {
 	 * Whether the plugin narrows comment queries, counts and comment requests.
 	 *
 	 * Checked inside each callback rather than when hooks are registered, because
-	 * Disable Comments can load after this plugin.
+	 * run_unfiltered() switches it off for part of a request.
 	 *
 	 * @since 0.5.7
 	 * @return bool
@@ -318,12 +318,6 @@ class Disable_Blog_Functions {
 	public function should_filter_comments() {
 
 		if ( self::$unfiltered > 0 ) {
-			return false;
-		}
-
-		$integrations = new Disable_Blog_Integrations();
-
-		if ( $integrations->is_disable_comments_active() ) {
 			return false;
 		}
 
